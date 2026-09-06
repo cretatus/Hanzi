@@ -1,0 +1,17 @@
+Общий китайский — источники данных
+
+Состав словаря: 8 000 наиболее частотных слов современного китайского,
+которых нет в поставляемых словарях HSK. Словарь работает полностью офлайн.
+
+Частотность и пиньинь:
+SUBTLEX-CH — Cai, Q., & Brysbaert, M. (2010), Chinese character and word
+frequencies based on film subtitles. PLOS ONE 5(6), e10729.
+
+Русские переводы:
+FreeDict Chinese–Russian (zho-rus), release 2025.11.23,
+https://freedict.org/zh_cn/downloads/
+License: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0).
+The source dictionary is generated from WikDict/Wiktionary material.
+
+Преобразование традиционных иероглифов в упрощённые:
+OpenCC, Apache License 2.0, https://github.com/BYVoid/OpenCC

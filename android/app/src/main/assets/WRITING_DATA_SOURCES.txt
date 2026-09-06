@@ -1,0 +1,10 @@
+HSK-1…HSK-6 writing data
+
+The stroke outlines and medians in hsk_writing_strokes.json are a subset of
+Make Me a Hanzi graphics.txt:
+https://github.com/skishore/makemeahanzi
+
+Source data licence: Arphic Public License (APL).
+This application bundles only the unique Hanzi characters used by its
+HSK-1 through HSK-6 dictionaries. The source data has been reduced to stroke outlines and
+stroke medians needed for the offline writing exercise.

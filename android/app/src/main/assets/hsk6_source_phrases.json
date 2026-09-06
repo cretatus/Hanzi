@@ -1,0 +1,291 @@
+{
+  "format": "hanzi-hsk6-source-phrases",
+  "version": 1,
+  "source": "HSK-3 фразы.txt",
+  "phrases": [
+    {
+      "textKey": "H3_HIGHER_H6_001",
+      "number": 1,
+      "content": "春天来了，天气变暖了。",
+      "pinyin": "Chūntiān lái le, tiānqì biàn nuǎn le.",
+      "translation": "Пришла весна, погода потеплела.",
+      "construction": "Дополнительная фраза из проверенного источника HSK-3; распределена по фактическому уровню слов",
+      "cardKeys": [
+        {
+          "hanzi": "春天",
+          "pinyin": "chūntiān"
+        },
+        {
+          "hanzi": "来",
+          "pinyin": "lái"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        },
+        {
+          "hanzi": "天气",
+          "pinyin": "tiānqì"
+        },
+        {
+          "hanzi": "变",
+          "pinyin": "biàn"
+        },
+        {
+          "hanzi": "暖",
+          "pinyin": "nuǎn"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H3_HIGHER_H6_002",
+      "number": 1,
+      "content": "这栋楼有三十层。",
+      "pinyin": "Zhè dòng lóu yǒu sānshí céng.",
+      "translation": "В этом здании тридцать этажей.",
+      "construction": "Дополнительная фраза из проверенного источника HSK-3; распределена по фактическому уровню слов",
+      "cardKeys": [
+        {
+          "hanzi": "这",
+          "pinyin": "zhè"
+        },
+        {
+          "hanzi": "栋",
+          "pinyin": "dòng"
+        },
+        {
+          "hanzi": "楼",
+          "pinyin": "lóu"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "三",
+          "pinyin": "sān"
+        },
+        {
+          "hanzi": "十",
+          "pinyin": "shí"
+        },
+        {
+          "hanzi": "层",
+          "pinyin": "céng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H3_HIGHER_H6_003",
+      "number": 1,
+      "content": "大熊猫是中国的国宝。",
+      "pinyin": "Dàxióngmāo shì Zhōngguó de guó bǎo.",
+      "translation": "Большая панда – национальное сокровище Китая.",
+      "construction": "Дополнительная фраза из проверенного источника HSK-3; распределена по фактическому уровню слов",
+      "cardKeys": [
+        {
+          "hanzi": "大熊猫",
+          "pinyin": "dàxióngmāo"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "中国",
+          "pinyin": "Zhōngguó"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "国宝",
+          "pinyin": "guóbǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H3_HIGHER_H6_004",
+      "number": 1,
+      "content": "冬天我喜欢滑雪。",
+      "pinyin": "Dōngtiān wǒ xǐhuan huáxuě.",
+      "translation": "Зимой я люблю кататься на лыжах.",
+      "construction": "Дополнительная фраза из проверенного источника HSK-3; распределена по фактическому уровню слов",
+      "cardKeys": [
+        {
+          "hanzi": "冬天",
+          "pinyin": "dōngtiān"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "喜欢",
+          "pinyin": "xǐhuan"
+        },
+        {
+          "hanzi": "滑雪",
+          "pinyin": "huáxuě"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H3_HIGHER_H6_005",
+      "number": 1,
+      "content": "请出示你的检票。",
+      "pinyin": "Qǐng chūshì nǐ de jiǎnpiào.",
+      "translation": "Предъявите ваш билет для проверки.",
+      "construction": "Дополнительная фраза из проверенного источника HSK-3; распределена по фактическому уровню слов",
+      "cardKeys": [
+        {
+          "hanzi": "请",
+          "pinyin": "qǐng"
+        },
+        {
+          "hanzi": "出示",
+          "pinyin": "chūshì"
+        },
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "检票",
+          "pinyin": "jiǎnpiào"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H3_HIGHER_H6_006",
+      "number": 1,
+      "content": "我们经过了一个小镇。",
+      "pinyin": "Wǒmen jīngguò le yī gè xiǎo zhèn.",
+      "translation": "Мы проезжали через маленький городок.",
+      "construction": "Дополнительная фраза из проверенного источника HSK-3; распределена по фактическому уровню слов",
+      "cardKeys": [
+        {
+          "hanzi": "我们",
+          "pinyin": "wǒmen"
+        },
+        {
+          "hanzi": "经过",
+          "pinyin": "jīngguò"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        },
+        {
+          "hanzi": "小",
+          "pinyin": "xiǎo"
+        },
+        {
+          "hanzi": "镇",
+          "pinyin": "zhèn"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H3_HIGHER_H6_007",
+      "number": 1,
+      "content": "请出示你的银行卡。",
+      "pinyin": "Qǐng chūshì nǐ de yínhángkǎ.",
+      "translation": "Предъявите вашу банковскую карту.",
+      "construction": "Дополнительная фраза из проверенного источника HSK-3; распределена по фактическому уровню слов",
+      "cardKeys": [
+        {
+          "hanzi": "请",
+          "pinyin": "qǐng"
+        },
+        {
+          "hanzi": "出示",
+          "pinyin": "chūshì"
+        },
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "银行卡",
+          "pinyin": "yínhángkǎ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H3_HIGHER_H6_008",
+      "number": 1,
+      "content": "请刻一个章。",
+      "pinyin": "Qǐng kè yī gè zhāng.",
+      "translation": "Вырежьте печать.",
+      "construction": "Дополнительная фраза из проверенного источника HSK-3; распределена по фактическому уровню слов",
+      "cardKeys": [
+        {
+          "hanzi": "请",
+          "pinyin": "qǐng"
+        },
+        {
+          "hanzi": "刻",
+          "pinyin": "kè"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        },
+        {
+          "hanzi": "章",
+          "pinyin": "zhāng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    }
+  ]
+}

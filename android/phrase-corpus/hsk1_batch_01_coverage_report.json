@@ -1,0 +1,425 @@
+{
+  "hskLevel": "HSK-1",
+  "basePhrases": 27,
+  "draftBatchPhrases": 42,
+  "coveredCards": 217,
+  "totalCards": 300,
+  "pendingCards": 83,
+  "pending": [
+    {
+      "hanzi": "边",
+      "pinyin": "biān",
+      "translation": "сторона; край; возле"
+    },
+    {
+      "hanzi": "病",
+      "pinyin": "bìng",
+      "translation": "болезнь; болеть"
+    },
+    {
+      "hanzi": "不客气",
+      "pinyin": "bú kèqi",
+      "translation": "не за что; пожалуйста"
+    },
+    {
+      "hanzi": "车",
+      "pinyin": "chē",
+      "translation": "машина; транспорт"
+    },
+    {
+      "hanzi": "大家",
+      "pinyin": "dàjiā",
+      "translation": "все; все люди"
+    },
+    {
+      "hanzi": "店",
+      "pinyin": "diàn",
+      "translation": "магазин; заведение"
+    },
+    {
+      "hanzi": "电影院",
+      "pinyin": "diànyǐngyuàn",
+      "translation": "кинотеатр"
+    },
+    {
+      "hanzi": "读",
+      "pinyin": "dú",
+      "translation": "читать"
+    },
+    {
+      "hanzi": "对",
+      "pinyin": "duì",
+      "translation": "правильный; по отношению к; пара"
+    },
+    {
+      "hanzi": "多",
+      "pinyin": "duō",
+      "translation": "много; более; насколько"
+    },
+    {
+      "hanzi": "饭",
+      "pinyin": "fàn",
+      "translation": "еда; приготовленный рис"
+    },
+    {
+      "hanzi": "分",
+      "pinyin": "fēn",
+      "translation": "минута; часть; делить"
+    },
+    {
+      "hanzi": "还",
+      "pinyin": "hái",
+      "translation": "ещё; также; всё ещё"
+    },
+    {
+      "hanzi": "好看",
+      "pinyin": "hǎokàn",
+      "translation": "красивый; хорошо выглядящий"
+    },
+    {
+      "hanzi": "好听",
+      "pinyin": "hǎotīng",
+      "translation": "приятный на слух"
+    },
+    {
+      "hanzi": "好玩儿",
+      "pinyin": "hǎowánr",
+      "translation": "интересный; увлекательный"
+    },
+    {
+      "hanzi": "鸡蛋",
+      "pinyin": "jīdàn",
+      "translation": "куриное яйцо"
+    },
+    {
+      "hanzi": "见",
+      "pinyin": "jiàn",
+      "translation": "видеть; встречать"
+    },
+    {
+      "hanzi": "饺子",
+      "pinyin": "jiǎozi",
+      "translation": "цзяоцзы; китайские пельмени"
+    },
+    {
+      "hanzi": "看见",
+      "pinyin": "kànjiàn",
+      "translation": "увидеть"
+    },
+    {
+      "hanzi": "来",
+      "pinyin": "lái",
+      "translation": "приходить; приезжать"
+    },
+    {
+      "hanzi": "零",
+      "pinyin": "líng",
+      "translation": "ноль"
+    },
+    {
+      "hanzi": "六",
+      "pinyin": "liù",
+      "translation": "шесть"
+    },
+    {
+      "hanzi": "卖",
+      "pinyin": "mài",
+      "translation": "продавать"
+    },
+    {
+      "hanzi": "没关系",
+      "pinyin": "méi guānxi",
+      "translation": "ничего; неважно; всё в порядке"
+    },
+    {
+      "hanzi": "没事",
+      "pinyin": "méishì",
+      "translation": "ничего; всё нормально"
+    },
+    {
+      "hanzi": "妹妹",
+      "pinyin": "mèimei",
+      "translation": "младшая сестра"
+    },
+    {
+      "hanzi": "们",
+      "pinyin": "men",
+      "translation": "суффикс множественного числа лиц"
+    },
+    {
+      "hanzi": "面包",
+      "pinyin": "miànbāo",
+      "translation": "хлеб"
+    },
+    {
+      "hanzi": "明年",
+      "pinyin": "míngnián",
+      "translation": "следующий год"
+    },
+    {
+      "hanzi": "哪",
+      "pinyin": "nǎ",
+      "translation": "какой; который"
+    },
+    {
+      "hanzi": "哪个",
+      "pinyin": "nǎge",
+      "translation": "какой; который (из)"
+    },
+    {
+      "hanzi": "哪些",
+      "pinyin": "nǎxiē",
+      "translation": "какие; которые"
+    },
+    {
+      "hanzi": "那里",
+      "pinyin": "nàlǐ",
+      "translation": "там"
+    },
+    {
+      "hanzi": "那儿",
+      "pinyin": "nàr",
+      "translation": "там"
+    },
+    {
+      "hanzi": "那些",
+      "pinyin": "nàxiē",
+      "translation": "те"
+    },
+    {
+      "hanzi": "呢",
+      "pinyin": "ne",
+      "translation": "вопросительная/тематическая частица"
+    },
+    {
+      "hanzi": "能",
+      "pinyin": "néng",
+      "translation": "мочь; быть способным"
+    },
+    {
+      "hanzi": "年",
+      "pinyin": "nián",
+      "translation": "год"
+    },
+    {
+      "hanzi": "女",
+      "pinyin": "nǚ",
+      "translation": "женский; женщина"
+    },
+    {
+      "hanzi": "女儿",
+      "pinyin": "nǚ’ér",
+      "translation": "дочь"
+    },
+    {
+      "hanzi": "女士",
+      "pinyin": "nǚshì",
+      "translation": "госпожа; дама"
+    },
+    {
+      "hanzi": "漂亮",
+      "pinyin": "piàoliang",
+      "translation": "красивый"
+    },
+    {
+      "hanzi": "千",
+      "pinyin": "qiān",
+      "translation": "тысяча"
+    },
+    {
+      "hanzi": "前",
+      "pinyin": "qián",
+      "translation": "перед; до; впереди"
+    },
+    {
+      "hanzi": "日",
+      "pinyin": "rì",
+      "translation": "день; число (дата)"
+    },
+    {
+      "hanzi": "少",
+      "pinyin": "shǎo",
+      "translation": "мало; немного"
+    },
+    {
+      "hanzi": "时候",
+      "pinyin": "shíhou",
+      "translation": "время; момент"
+    },
+    {
+      "hanzi": "时间",
+      "pinyin": "shíjiān",
+      "translation": "время"
+    },
+    {
+      "hanzi": "事",
+      "pinyin": "shì",
+      "translation": "дело; событие"
+    },
+    {
+      "hanzi": "睡",
+      "pinyin": "shuì",
+      "translation": "спать"
+    },
+    {
+      "hanzi": "它",
+      "pinyin": "tā",
+      "translation": "оно; он/она (о неживом/животном)"
+    },
+    {
+      "hanzi": "他们",
+      "pinyin": "tāmen",
+      "translation": "они (мужчины/смешанная группа)"
+    },
+    {
+      "hanzi": "它们",
+      "pinyin": "tāmen",
+      "translation": "они (о животных/предметах)"
+    },
+    {
+      "hanzi": "她们",
+      "pinyin": "tāmen",
+      "translation": "они (женщины)"
+    },
+    {
+      "hanzi": "天",
+      "pinyin": "tiān",
+      "translation": "день; небо"
+    },
+    {
+      "hanzi": "听",
+      "pinyin": "tīng",
+      "translation": "слушать"
+    },
+    {
+      "hanzi": "同学",
+      "pinyin": "tóngxué",
+      "translation": "одноклассник; однокурсник"
+    },
+    {
+      "hanzi": "外",
+      "pinyin": "wài",
+      "translation": "снаружи; внешний"
+    },
+    {
+      "hanzi": "晚",
+      "pinyin": "wǎn",
+      "translation": "поздний; поздно"
+    },
+    {
+      "hanzi": "五",
+      "pinyin": "wǔ",
+      "translation": "пять"
+    },
+    {
+      "hanzi": "些",
+      "pinyin": "xiē",
+      "translation": "немного; несколько (счётное слово)"
+    },
+    {
+      "hanzi": "谢谢",
+      "pinyin": "xièxie",
+      "translation": "спасибо; благодарить"
+    },
+    {
+      "hanzi": "新",
+      "pinyin": "xīn",
+      "translation": "новый"
+    },
+    {
+      "hanzi": "学",
+      "pinyin": "xué",
+      "translation": "учиться; изучать"
+    },
+    {
+      "hanzi": "学生",
+      "pinyin": "xuéshēng",
+      "translation": "ученик; студент"
+    },
+    {
+      "hanzi": "医生",
+      "pinyin": "yīshēng",
+      "translation": "врач"
+    },
+    {
+      "hanzi": "一半",
+      "pinyin": "yíbàn",
+      "translation": "половина"
+    },
+    {
+      "hanzi": "有的",
+      "pinyin": "yǒude",
+      "translation": "некоторые"
+    },
+    {
+      "hanzi": "有些",
+      "pinyin": "yǒuxiē",
+      "translation": "некоторые; несколько"
+    },
+    {
+      "hanzi": "雨",
+      "pinyin": "yǔ",
+      "translation": "дождь"
+    },
+    {
+      "hanzi": "元",
+      "pinyin": "yuán",
+      "translation": "юань"
+    },
+    {
+      "hanzi": "月",
+      "pinyin": "yuè",
+      "translation": "месяц; луна"
+    },
+    {
+      "hanzi": "早",
+      "pinyin": "zǎo",
+      "translation": "ранний; рано"
+    },
+    {
+      "hanzi": "早饭",
+      "pinyin": "zǎofàn",
+      "translation": "завтрак"
+    },
+    {
+      "hanzi": "这儿",
+      "pinyin": "zhèr",
+      "translation": "здесь"
+    },
+    {
+      "hanzi": "这些",
+      "pinyin": "zhèxiē",
+      "translation": "эти"
+    },
+    {
+      "hanzi": "真",
+      "pinyin": "zhēn",
+      "translation": "действительно; настоящий"
+    },
+    {
+      "hanzi": "中学",
+      "pinyin": "zhōngxué",
+      "translation": "средняя школа"
+    },
+    {
+      "hanzi": "中学生",
+      "pinyin": "zhōngxuéshēng",
+      "translation": "ученик средней школы"
+    },
+    {
+      "hanzi": "住",
+      "pinyin": "zhù",
+      "translation": "жить; проживать"
+    },
+    {
+      "hanzi": "桌子",
+      "pinyin": "zhuōzi",
+      "translation": "стол"
+    },
+    {
+      "hanzi": "字",
+      "pinyin": "zì",
+      "translation": "иероглиф; письменный знак"
+    }
+  ]
+}

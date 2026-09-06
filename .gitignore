@@ -1,0 +1,15 @@
+# Generated Android Studio and Gradle files: recreated locally on every computer.
+**/.gradle/
+**/.kotlin/
+**/build/
+**/local.properties
+**/.idea/
+*.iml
+
+# Local tools, caches and generated artefacts outside the Android module.
+/.cache/
+/.gradle-user/
+/node_modules/
+/outputs/
+/tmp/
+/tools/__pycache__/

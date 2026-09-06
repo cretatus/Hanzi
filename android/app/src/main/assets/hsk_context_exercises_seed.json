@@ -1,0 +1,697 @@
+{
+  "phrases": [
+    {
+      "hskLevel": 1,
+      "textKey": "H1_EX_GAP",
+      "number": 1,
+      "content": "我很口渴，所以我想喝茶。",
+      "pinyin": "Wǒ hěn kǒukě, suǒyǐ wǒ xiǎng hē chá.",
+      "translation": "Я очень хочу пить, поэтому хочу выпить чаю.",
+      "translationEn": "I am very thirsty, so I want to drink tea.",
+      "construction": "причина + 所以 + 想 + глагол",
+      "exerciseTypes": [
+        "SENTENCE_GAP"
+      ],
+      "exerciseData": {
+        "SENTENCE_GAP": {
+          "question": "我很口渴，所以我____喝茶。",
+          "correct": "想",
+          "options": [
+            "书",
+            "茶",
+            "家"
+          ]
+        }
+      },
+      "cardKeys": [
+        {
+          "hanzi": "想",
+          "pinyin": "xiǎng"
+        }
+      ]
+    },
+    {
+      "hskLevel": 1,
+      "textKey": "H1_EX_ORDER",
+      "number": 1,
+      "content": "今天我在学校学习汉语。",
+      "pinyin": "Jīntiān wǒ zài xuéxiào xuéxí Hànyǔ.",
+      "translation": "Сегодня я изучаю китайский язык в школе.",
+      "translationEn": "Today I study Chinese at school.",
+      "construction": "время + подлежащее + 在 + место + глагол + дополнение",
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ],
+      "exerciseData": {
+        "SENTENCE_ORDER": {
+          "question": "Сегодня я изучаю китайский язык в школе.",
+          "correct": "今天我在学校学习汉语",
+          "orderingTokens": [
+            "0|今天",
+            "1|我",
+            "2|在",
+            "3|学校",
+            "4|学习",
+            "5|汉语"
+          ]
+        }
+      },
+      "cardKeys": [
+        {
+          "hanzi": "学习",
+          "pinyin": "xuéxí"
+        }
+      ]
+    },
+    {
+      "hskLevel": 1,
+      "textKey": "H1_EX_MATCH",
+      "number": 1,
+      "content": "天气很冷，所以我穿很多衣服。",
+      "pinyin": "Tiānqì hěn lěng, suǒyǐ wǒ chuān hěn duō yīfu.",
+      "translation": "Погода очень холодная, поэтому я надеваю много одежды.",
+      "translationEn": "The weather is very cold, so I wear a lot of clothes.",
+      "construction": "причина + 所以 + следствие",
+      "exerciseTypes": [
+        "SENTENCE_MATCH"
+      ],
+      "exerciseData": {
+        "SENTENCE_MATCH": {
+          "question": "天气很冷，",
+          "correct": "所以我穿很多衣服。",
+          "options": [
+            "所以我喝茶。",
+            "所以我去学校。",
+            "所以我看电影。"
+          ]
+        }
+      },
+      "cardKeys": [
+        {
+          "hanzi": "冷",
+          "pinyin": "lěng"
+        }
+      ]
+    },
+    {
+      "hskLevel": 1,
+      "textKey": "H1_EX_TEXT",
+      "number": 1,
+      "content": "今天是星期日。我和朋友去公园。",
+      "pinyin": "Jīntiān shì xīngqīrì. Wǒ hé péngyou qù gōngyuán.",
+      "translation": "Сегодня воскресенье. Я иду в парк с другом.",
+      "translationEn": "Today is Sunday. I am going to the park with a friend.",
+      "construction": "мини-текст: время + действие",
+      "exerciseTypes": [
+        "MINI_TEXT"
+      ],
+      "exerciseData": {
+        "MINI_TEXT": {
+          "question": "Куда сегодня идут друзья?",
+          "correct": "В парк.",
+          "options": [
+            "В школу.",
+            "В магазин.",
+            "Домой."
+          ]
+        }
+      },
+      "cardKeys": [
+        {
+          "hanzi": "今天",
+          "pinyin": "jīntiān"
+        }
+      ]
+    },
+    {
+      "hskLevel": 1,
+      "textKey": "H1_EX_COLLOCATION",
+      "number": 1,
+      "content": "我买了一本书。",
+      "pinyin": "Wǒ mǎi le yì běn shū.",
+      "translation": "Я купил одну книгу.",
+      "translationEn": "I bought one book.",
+      "construction": "一 + счётное слово 本 + книга",
+      "exerciseTypes": [
+        "COLLOCATION"
+      ],
+      "exerciseData": {
+        "COLLOCATION": {
+          "question": "我买了一___书。",
+          "correct": "本",
+          "options": [
+            "个",
+            "杯",
+            "只"
+          ]
+        }
+      },
+      "cardKeys": [
+        {
+          "hanzi": "本",
+          "pinyin": "běn"
+        }
+      ]
+    },
+    {
+      "hskLevel": 1,
+      "textKey": "H1_EX_CONFUSABLE",
+      "number": 1,
+      "content": "我想明天去北京。",
+      "pinyin": "Wǒ xiǎng míngtiān qù Běijīng.",
+      "translation": "Я хочу завтра поехать в Пекин.",
+      "translationEn": "I want to go to Beijing tomorrow.",
+      "construction": "想 + время + 去 + место",
+      "exerciseTypes": [
+        "CONFUSABLE_WORDS"
+      ],
+      "exerciseData": {
+        "CONFUSABLE_WORDS": {
+          "question": "我____明天去北京。",
+          "correct": "想",
+          "options": [
+            "书",
+            "茶",
+            "冷"
+          ]
+        }
+      },
+      "cardKeys": [
+        {
+          "hanzi": "想",
+          "pinyin": "xiǎng"
+        }
+      ]
+    },
+    {
+      "hskLevel": 1,
+      "textKey": "H1_EX_ERROR",
+      "number": 1,
+      "content": "我昨天买了一本书。",
+      "pinyin": "Wǒ zuótiān mǎi le yì běn shū.",
+      "translation": "Вчера я купил одну книгу.",
+      "translationEn": "Yesterday I bought one book.",
+      "construction": "время + подлежащее + 买了 + 一 + 本 + 书",
+      "exerciseTypes": [
+        "SENTENCE_ERROR"
+      ],
+      "exerciseData": {
+        "SENTENCE_ERROR": {
+          "question": "Выберите грамматически правильное предложение.",
+          "correct": "我昨天买了一本书。",
+          "options": [
+            "我昨天一本书买了。",
+            "我昨天买了书一本。",
+            "我昨天买一本了书。"
+          ]
+        }
+      },
+      "cardKeys": [
+        {
+          "hanzi": "买",
+          "pinyin": "mǎi"
+        }
+      ]
+    },
+    {
+      "hskLevel": 2,
+      "textKey": "H2_EX_ALL",
+      "number": 1,
+      "content": "我的爱好是唱歌。",
+      "pinyin": "Wǒ de àihào shì chànggē.",
+      "translation": "Моё хобби — пение.",
+      "translationEn": "My hobby is singing.",
+      "construction": "специально подготовленный набор контекстных упражнений",
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER",
+        "SENTENCE_MATCH",
+        "MINI_TEXT",
+        "COLLOCATION",
+        "CONFUSABLE_WORDS",
+        "SENTENCE_ERROR"
+      ],
+      "exerciseData": {
+        "SENTENCE_GAP": {
+          "question": "我的____是唱歌。",
+          "correct": "爱好",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "SENTENCE_ORDER": {
+          "question": "Моё хобби — пение.",
+          "correct": "我的爱好是唱歌",
+          "orderingTokens": [
+            "0|我",
+            "1|的",
+            "2|爱",
+            "3|好",
+            "4|是",
+            "5|唱",
+            "6|歌"
+          ]
+        },
+        "SENTENCE_MATCH": {
+          "question": "我的爱好是 …",
+          "correct": "唱歌。",
+          "options": [
+            "很好。",
+            "去学校。",
+            "喝茶。"
+          ]
+        },
+        "MINI_TEXT": {
+          "question": "Какое у него хобби?",
+          "correct": "Пение。",
+          "options": [
+            "因为天气很好。",
+            "因为他很忙。",
+            "因为朋友来了。"
+          ]
+        },
+        "COLLOCATION": {
+          "question": "我的____是唱歌。",
+          "correct": "爱好",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "CONFUSABLE_WORDS": {
+          "question": "我的____是唱歌。",
+          "correct": "爱好",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "SENTENCE_ERROR": {
+          "question": "Выберите грамматически правильное предложение。",
+          "correct": "我的爱好是唱歌。",
+          "options": [
+            "我的唱歌是爱好。",
+            "爱好我的唱歌是。",
+            "我的爱好唱歌是。"
+          ]
+        }
+      },
+      "cardKeys": [
+        {
+          "hanzi": "爱好",
+          "pinyin": "àihào"
+        }
+      ]
+    },
+    {
+      "hskLevel": 3,
+      "textKey": "H3_EX_ALL",
+      "number": 1,
+      "content": "晚上一个人回家不安全。",
+      "pinyin": "Wǎnshang yí ge rén huí jiā bù ānquán.",
+      "translation": "Ночью небезопасно возвращаться домой одному.",
+      "translationEn": "It is unsafe to go home alone at night.",
+      "construction": "специально подготовленный набор контекстных упражнений",
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER",
+        "SENTENCE_MATCH",
+        "MINI_TEXT",
+        "COLLOCATION",
+        "CONFUSABLE_WORDS",
+        "SENTENCE_ERROR"
+      ],
+      "exerciseData": {
+        "SENTENCE_GAP": {
+          "question": "晚上一个人回家不____。",
+          "correct": "安全",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "SENTENCE_ORDER": {
+          "question": "Ночью небезопасно возвращаться домой одному.",
+          "correct": "晚上一个人回家不安全",
+          "orderingTokens": [
+            "0|晚",
+            "1|上",
+            "2|一",
+            "3|个",
+            "4|人",
+            "5|回",
+            "6|家",
+            "7|不",
+            "8|安",
+            "9|全"
+          ]
+        },
+        "SENTENCE_MATCH": {
+          "question": "晚上一个人回家 …",
+          "correct": "不安全。",
+          "options": [
+            "很好。",
+            "去学校。",
+            "喝茶。"
+          ]
+        },
+        "MINI_TEXT": {
+          "question": "Почему ему не стоит идти домой одному ночью?",
+          "correct": "Потому что это небезопасно。",
+          "options": [
+            "因为天气很好。",
+            "因为他很忙。",
+            "因为朋友来了。"
+          ]
+        },
+        "COLLOCATION": {
+          "question": "注意____。",
+          "correct": "安全",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "CONFUSABLE_WORDS": {
+          "question": "晚上一个人回家不____。",
+          "correct": "安全",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "SENTENCE_ERROR": {
+          "question": "Выберите грамматически правильное предложение。",
+          "correct": "晚上一个人回家不安全。",
+          "options": [
+            "晚上一个人安全不回家。",
+            "晚上一个人回家安全不。",
+            "晚上不安全一个人回家。"
+          ]
+        }
+      },
+      "cardKeys": [
+        {
+          "hanzi": "安全",
+          "pinyin": "ānquán"
+        }
+      ]
+    },
+    {
+      "hskLevel": 4,
+      "textKey": "H4_EX_ALL",
+      "number": 1,
+      "content": "老师安排我们明天考试。",
+      "pinyin": "Lǎoshī ānpái wǒmen míngtiān kǎoshì.",
+      "translation": "Учитель назначил нам экзамен на завтра.",
+      "translationEn": "The teacher arranged an exam for us tomorrow.",
+      "construction": "специально подготовленный набор контекстных упражнений",
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER",
+        "SENTENCE_MATCH",
+        "MINI_TEXT",
+        "COLLOCATION",
+        "CONFUSABLE_WORDS",
+        "SENTENCE_ERROR"
+      ],
+      "exerciseData": {
+        "SENTENCE_GAP": {
+          "question": "老师____我们明天考试。",
+          "correct": "安排",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "SENTENCE_ORDER": {
+          "question": "Учитель назначил нам экзамен на завтра.",
+          "correct": "老师安排我们明天考试",
+          "orderingTokens": [
+            "0|老",
+            "1|师",
+            "2|安",
+            "3|排",
+            "4|我",
+            "5|们",
+            "6|明",
+            "7|天",
+            "8|考",
+            "9|试"
+          ]
+        },
+        "SENTENCE_MATCH": {
+          "question": "老师安排我们 …",
+          "correct": "明天考试。",
+          "options": [
+            "很好。",
+            "去学校。",
+            "喝茶。"
+          ]
+        },
+        "MINI_TEXT": {
+          "question": "Что учитель назначил на завтра?",
+          "correct": "Экзамен。",
+          "options": [
+            "因为天气很好。",
+            "因为他很忙。",
+            "因为朋友来了。"
+          ]
+        },
+        "COLLOCATION": {
+          "question": "老师____了明天的考试。",
+          "correct": "安排",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "CONFUSABLE_WORDS": {
+          "question": "老师____我们明天考试。",
+          "correct": "安排",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "SENTENCE_ERROR": {
+          "question": "Выберите грамматически правильное предложение。",
+          "correct": "老师安排我们明天考试。",
+          "options": [
+            "老师我们安排明天考试。",
+            "老师安排明天我们考试。",
+            "安排老师我们明天考试。"
+          ]
+        }
+      },
+      "cardKeys": [
+        {
+          "hanzi": "安排",
+          "pinyin": "ānpái"
+        }
+      ]
+    },
+    {
+      "hskLevel": 5,
+      "textKey": "H5_EX_ALL",
+      "number": 1,
+      "content": "明天要早起，今晚别熬夜。",
+      "pinyin": "Míngtiān yào zǎoqǐ, jīnwǎn bié áoyè.",
+      "translation": "Завтра нужно рано вставать, поэтому сегодня не засиживайся допоздна.",
+      "translationEn": "You need to get up early tomorrow, so do not stay up late tonight.",
+      "construction": "специально подготовленный набор контекстных упражнений",
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER",
+        "SENTENCE_MATCH",
+        "MINI_TEXT",
+        "COLLOCATION",
+        "CONFUSABLE_WORDS",
+        "SENTENCE_ERROR"
+      ],
+      "exerciseData": {
+        "SENTENCE_GAP": {
+          "question": "明天要早起，今晚别____。",
+          "correct": "熬夜",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "SENTENCE_ORDER": {
+          "question": "Завтра нужно рано вставать, поэтому сегодня не засиживайся допоздна.",
+          "correct": "明天要早起今晚别熬夜",
+          "orderingTokens": [
+            "0|明",
+            "1|天",
+            "2|要",
+            "3|早",
+            "4|起",
+            "5|今",
+            "6|晚",
+            "7|别",
+            "8|熬",
+            "9|夜"
+          ]
+        },
+        "SENTENCE_MATCH": {
+          "question": "明天要早起， …",
+          "correct": "今晚别熬夜。",
+          "options": [
+            "很好。",
+            "去学校。",
+            "喝茶。"
+          ]
+        },
+        "MINI_TEXT": {
+          "question": "Почему сегодня не стоит засиживаться допоздна?",
+          "correct": "Завтра нужно рано вставать。",
+          "options": [
+            "因为天气很好。",
+            "因为他很忙。",
+            "因为朋友来了。"
+          ]
+        },
+        "COLLOCATION": {
+          "question": "别____。",
+          "correct": "熬夜",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "CONFUSABLE_WORDS": {
+          "question": "明天要早起，今晚别____。",
+          "correct": "熬夜",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "SENTENCE_ERROR": {
+          "question": "Выберите грамматически правильное предложение。",
+          "correct": "明天要早起，今晚别熬夜。",
+          "options": [
+            "明天要早起，熬夜别今晚。",
+            "明天早起要，今晚别熬夜。",
+            "今晚别熬夜，明天要早起别。"
+          ]
+        }
+      },
+      "cardKeys": [
+        {
+          "hanzi": "熬夜",
+          "pinyin": "áoyè"
+        }
+      ]
+    },
+    {
+      "hskLevel": 6,
+      "textKey": "H6_EX_ALL",
+      "number": 1,
+      "content": "这台设备太昂贵了。",
+      "pinyin": "Zhè tái shèbèi tài ángguì le.",
+      "translation": "Это оборудование слишком дорогое.",
+      "translationEn": "This equipment is too expensive.",
+      "construction": "специально подготовленный набор контекстных упражнений",
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER",
+        "SENTENCE_MATCH",
+        "MINI_TEXT",
+        "COLLOCATION",
+        "CONFUSABLE_WORDS",
+        "SENTENCE_ERROR"
+      ],
+      "exerciseData": {
+        "SENTENCE_GAP": {
+          "question": "这台设备太____了。",
+          "correct": "昂贵",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "SENTENCE_ORDER": {
+          "question": "Это оборудование слишком дорогое.",
+          "correct": "这台设备太昂贵了",
+          "orderingTokens": [
+            "0|这",
+            "1|台",
+            "2|设",
+            "3|备",
+            "4|太",
+            "5|昂",
+            "6|贵",
+            "7|了"
+          ]
+        },
+        "SENTENCE_MATCH": {
+          "question": "这台设备 …",
+          "correct": "太昂贵了。",
+          "options": [
+            "很好。",
+            "去学校。",
+            "喝茶。"
+          ]
+        },
+        "MINI_TEXT": {
+          "question": "Почему покупка оборудования вызывает сомнения?",
+          "correct": "Оно слишком дорогое。",
+          "options": [
+            "因为天气很好。",
+            "因为他很忙。",
+            "因为朋友来了。"
+          ]
+        },
+        "COLLOCATION": {
+          "question": "价格很____。",
+          "correct": "昂贵",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "CONFUSABLE_WORDS": {
+          "question": "这台设备太____了。",
+          "correct": "昂贵",
+          "options": [
+            "书",
+            "茶",
+            "学校"
+          ]
+        },
+        "SENTENCE_ERROR": {
+          "question": "Выберите грамматически правильное предложение。",
+          "correct": "这台设备太昂贵了。",
+          "options": [
+            "这台设备昂贵太了。",
+            "太这台设备昂贵了。",
+            "这台设备太了昂贵。"
+          ]
+        }
+      },
+      "cardKeys": [
+        {
+          "hanzi": "昂贵",
+          "pinyin": "ángguì"
+        }
+      ]
+    }
+  ]
+}

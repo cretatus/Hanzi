@@ -1,0 +1,59 @@
+{
+  "phrases": [
+    {
+      "hskLevel": 3,
+      "textKey": "H3_STUDY_01",
+      "number": 1,
+      "content": "为了明天的考试，他认真复习了两个小时。",
+      "pinyin": "Wèile míngtiān de kǎoshì, tā rènzhēn fùxí le liǎng ge xiǎoshí.",
+      "translation": "Ради завтрашнего экзамена он старательно повторял материал два часа.",
+      "translationEn": "For tomorrow's exam, he reviewed carefully for two hours.",
+      "construction": "为了 + цель；认真 + глагол；длительность + 小时",
+      "exerciseTypes": ["SENTENCE_GAP", "SENTENCE_ORDER", "SENTENCE_MATCH", "MINI_TEXT", "COLLOCATION", "CONFUSABLE_WORDS", "SENTENCE_ERROR"],
+      "cardKeys": [
+        { "hanzi": "考试", "pinyin": "kǎoshì" },
+        { "hanzi": "认真", "pinyin": "rènzhēn" },
+        { "hanzi": "为了", "pinyin": "wèile" },
+        { "hanzi": "复习", "pinyin": "fùxí" }
+      ],
+      "cardExerciseData": {
+        "考试\u0000kǎoshì": {
+          "SENTENCE_GAP": { "question": "为了明天的____，他认真复习了两个小时。", "correct": "考试", "options": ["会议", "作业", "比赛"] },
+          "SENTENCE_ORDER": { "question": "Ради завтрашнего экзамена он старательно повторял материал два часа.", "correct": "为了明天的考试他认真复习了两个小时", "orderingTokens": ["0|为了", "1|明天", "2|的", "3|考试", "4|他", "5|认真", "6|复习了", "7|两个", "8|小时"] },
+          "SENTENCE_MATCH": { "question": "为了明天的考试，…", "correct": "他认真复习了两个小时。", "options": ["天气很好。", "他去买衣服。", "朋友来了。"] },
+          "MINI_TEXT": { "question": "Почему он повторял материал?", "correct": "Потому что завтра экзамен.", "options": ["Потому что он хочет отдыхать.", "Потому что сегодня выходной.", "Потому что он ищет работу."] },
+          "COLLOCATION": { "question": "明天的____", "correct": "考试", "options": ["朋友", "天气", "衣服"] },
+          "CONFUSABLE_WORDS": { "question": "为了明天的____，他认真复习了两个小时。", "correct": "考试", "options": ["作业", "会议", "比赛"] },
+          "SENTENCE_ERROR": { "question": "Выберите грамматически правильное предложение.", "correct": "为了明天的考试，他认真复习了两个小时。", "options": ["为了明天的考试，他两个小时认真复习了。", "为了明天的考试，他认真了复习两个小时。", "为了明天的考试，他复习认真了两个小时。"] }
+        },
+        "为了\u0000wèile": {
+          "SENTENCE_GAP": { "question": "____明天的考试，他认真复习了两个小时。", "correct": "为了", "options": ["除了", "关于", "按照"] },
+          "SENTENCE_ORDER": { "question": "Ради завтрашнего экзамена он старательно повторял материал два часа.", "correct": "为了明天的考试他认真复习了两个小时", "orderingTokens": ["0|为了", "1|明天", "2|的", "3|考试", "4|他", "5|认真", "6|复习了", "7|两个", "8|小时"] },
+          "SENTENCE_MATCH": { "question": "为了明天的考试，…", "correct": "他认真复习了两个小时。", "options": ["他已经回家了。", "天气变冷了。", "朋友正在唱歌。"] },
+          "MINI_TEXT": { "question": "Какова цель его подготовки?", "correct": "Сдать завтрашний экзамен.", "options": ["Купить новую книгу.", "Позвонить другу.", "Поехать в другой город."] },
+          "COLLOCATION": { "question": "____明天的考试", "correct": "为了", "options": ["关于", "除了", "按照"] },
+          "CONFUSABLE_WORDS": { "question": "____明天的考试，他认真复习了两个小时。", "correct": "为了", "options": ["除了", "关于", "按照"] },
+          "SENTENCE_ERROR": { "question": "Выберите грамматически правильное предложение.", "correct": "为了明天的考试，他认真复习了两个小时。", "options": ["为了明天的考试，他认真两个小时复习了。", "为了明天的考试，他复习了认真两个小时。", "为了明天的考试，他两个小时了认真复习。"] }
+        },
+        "复习\u0000fùxí": {
+          "SENTENCE_GAP": { "question": "为了明天的考试，他认真____了两个小时。", "correct": "复习", "options": ["休息", "参加", "准备"] },
+          "SENTENCE_ORDER": { "question": "Ради завтрашнего экзамена он старательно повторял материал два часа.", "correct": "为了明天的考试他认真复习了两个小时", "orderingTokens": ["0|为了", "1|明天", "2|的", "3|考试", "4|他", "5|认真", "6|复习了", "7|两个", "8|小时"] },
+          "SENTENCE_MATCH": { "question": "他认真复习了…", "correct": "两个小时。", "options": ["明天的天气。", "一个朋友。", "这件衣服。"] },
+          "MINI_TEXT": { "question": "Что он делал два часа?", "correct": "Повторял материал.", "options": ["Смотрел фильм.", "Готовил ужин.", "Ждал автобус."] },
+          "COLLOCATION": { "question": "认真____", "correct": "复习", "options": ["休息", "参加", "准备"] },
+          "CONFUSABLE_WORDS": { "question": "为了考试，他认真____了两个小时。", "correct": "复习", "options": ["休息", "参加", "准备"] },
+          "SENTENCE_ERROR": { "question": "Выберите грамматически правильное предложение.", "correct": "他认真复习了两个小时。", "options": ["他认真了复习两个小时。", "他复习认真了两个小时。", "他两个小时了认真复习。"] }
+        },
+        "认真\u0000rènzhēn": {
+          "SENTENCE_GAP": { "question": "为了明天的考试，他____复习了两个小时。", "correct": "认真", "options": ["马上", "一起", "已经"] },
+          "SENTENCE_ORDER": { "question": "Ради завтрашнего экзамена он старательно повторял материал два часа.", "correct": "为了明天的考试他认真复习了两个小时", "orderingTokens": ["0|为了", "1|明天", "2|的", "3|考试", "4|他", "5|认真", "6|复习了", "7|两个", "8|小时"] },
+          "SENTENCE_MATCH": { "question": "他认真…", "correct": "复习了两个小时。", "options": ["去找朋友。", "买了一件衣服。", "在家休息。"] },
+          "MINI_TEXT": { "question": "Как он готовился к экзамену?", "correct": "Он старательно повторял материал.", "options": ["Он сразу ушёл домой.", "Он не хотел учиться.", "Он ждал друга."] },
+          "COLLOCATION": { "question": "____复习", "correct": "认真", "options": ["一起", "已经", "马上"] },
+          "CONFUSABLE_WORDS": { "question": "他____复习了两个小时。", "correct": "认真", "options": ["随便", "马虎", "停止"] },
+          "SENTENCE_ERROR": { "question": "Выберите грамматически правильное предложение.", "correct": "他认真复习了两个小时。", "options": ["他认真了复习两个小时。", "他复习认真了两个小时。", "他两个小时了认真复习。"] }
+        }
+      }
+    }
+  ]
+}

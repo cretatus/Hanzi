@@ -1,0 +1,36 @@
+{
+  "phrases": [
+    {
+      "hskLevel": 1,
+      "textKey": "H1_HOME_02",
+      "number": 1,
+      "content": "我爱我的家人。",
+      "pinyin": "Wǒ ài wǒ de jiārén.",
+      "translation": "Я люблю свою семью.",
+      "translationEn": "I love my family.",
+      "construction": "主语 + 爱 + 的 + 家人",
+      "exerciseTypes": ["SENTENCE_GAP", "SENTENCE_ORDER", "SENTENCE_MATCH", "MINI_TEXT", "COLLOCATION", "CONFUSABLE_WORDS", "SENTENCE_ERROR"],
+      "cardKeys": [{ "hanzi": "爱", "pinyin": "ài" }, { "hanzi": "家人", "pinyin": "jiārén" }],
+      "cardExerciseData": {
+        "爱\u0000ài": {
+          "SENTENCE_GAP": { "question": "我____我的家人。", "correct": "爱", "options": ["看", "问", "找"] },
+          "SENTENCE_ORDER": { "question": "Я люблю свою семью.", "correct": "我爱我的家人", "orderingTokens": ["0|我", "1|爱", "2|我的", "3|家人"] },
+          "SENTENCE_MATCH": { "question": "我爱…", "correct": "我的家人。", "options": ["去学校。", "喝茶。", "看电影。"] },
+          "MINI_TEXT": { "question": "Кого любит говорящий?", "correct": "Свою семью.", "options": ["Своего учителя.", "Свою школу.", "Свою собаку."] },
+          "COLLOCATION": { "question": "____家人", "correct": "爱", "options": ["看", "问", "找"] },
+          "CONFUSABLE_WORDS": { "question": "我____我的家人。", "correct": "爱", "options": ["看", "问", "找"] },
+          "SENTENCE_ERROR": { "question": "Выберите грамматически правильное предложение.", "correct": "我爱我的家人。", "options": ["我我的家人爱。", "我爱家人我的。", "爱我我的家人。"] }
+        },
+        "家人\u0000jiārén": {
+          "SENTENCE_GAP": { "question": "我爱我的____。", "correct": "家人", "options": ["朋友", "老师", "同学"] },
+          "SENTENCE_ORDER": { "question": "Я люблю свою семью.", "correct": "我爱我的家人", "orderingTokens": ["0|我", "1|爱", "2|我的", "3|家人"] },
+          "SENTENCE_MATCH": { "question": "我爱我的…", "correct": "家人。", "options": ["学校。", "茶。", "电影。"] },
+          "MINI_TEXT": { "question": "Кого любит говорящий?", "correct": "Свою семью.", "options": ["Своего учителя.", "Свою школу.", "Свою собаку."] },
+          "COLLOCATION": { "question": "我的____", "correct": "家人", "options": ["学校", "朋友", "老师"] },
+          "CONFUSABLE_WORDS": { "question": "我爱我的____。", "correct": "家人", "options": ["朋友", "老师", "同学"] },
+          "SENTENCE_ERROR": { "question": "Выберите грамматически правильное предложение.", "correct": "我爱我的家人。", "options": ["我爱我的人家。", "我我的家人爱。", "我爱家人我的。"] }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+Порядок поступления новых карточек HSK
+
+Для ранжирования новых карточек используется офлайн-таблица частотности
+SUBTLEX-CH (Chinese word frequencies from film and television subtitles).
+
+Источник данных:
+https://www.ugent.be/plone_portal/pp/experimentele-psychologie/en/research/documents/subtlexch/overview.htm
+Публикация: Cai & Brysbaert (2010), PLOS ONE.
+https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0010729
+
+Файл hsk_frequency_ranks.json содержит только ранги слов из встроенных
+словарей HSK. Чем меньше ранг, тем раньше слово попадает в обучение.
+Слова, отсутствующие в корпусе, идут после ранжированных слов в стабильном
+порядке встроенного словаря.

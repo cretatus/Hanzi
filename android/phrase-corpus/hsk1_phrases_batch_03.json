@@ -1,0 +1,188 @@
+{
+  "status": "draft_for_language_review",
+  "phrases": [
+    {
+      "textKey": "H1_REMAINING_12",
+      "number": 1,
+      "content": "明年同学们来这儿学习汉语，真好。",
+      "pinyin": "Míngnián tóngxuémen lái zhèr xuéxí Hànyǔ, zhēn hǎo.",
+      "translation": "В следующем году однокурсники приедут сюда изучать китайский язык — это здорово.",
+      "translationEn": "Next year the classmates will come here to study Chinese; that is great.",
+      "construction": "время + люди + 来 + место + 学习；真 + 好",
+      "cardKeys": [
+        {
+          "hanzi": "明年",
+          "pinyin": "míngnián"
+        },
+        {
+          "hanzi": "同学",
+          "pinyin": "tóngxué"
+        },
+        {
+          "hanzi": "们",
+          "pinyin": "men"
+        },
+        {
+          "hanzi": "来",
+          "pinyin": "lái"
+        },
+        {
+          "hanzi": "这儿",
+          "pinyin": "zhèr"
+        },
+        {
+          "hanzi": "学",
+          "pinyin": "xué"
+        },
+        {
+          "hanzi": "真",
+          "pinyin": "zhēn"
+        },
+        {
+          "hanzi": "好",
+          "pinyin": "hǎo"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_REMAINING_12",
+      "number": 2,
+      "content": "你哪年去那里？",
+      "pinyin": "Nǐ nǎ nián qù nàlǐ?",
+      "translation": "В каком году ты поедешь туда?",
+      "translationEn": "Which year will you go there?",
+      "construction": "哪 + 年 + 去 + 那里",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "哪",
+          "pinyin": "nǎ"
+        },
+        {
+          "hanzi": "年",
+          "pinyin": "nián"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "那里",
+          "pinyin": "nàlǐ"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_REMAINING_12",
+      "number": 3,
+      "content": "晚上在外边听同学说话。",
+      "pinyin": "Wǎnshang zài wàibian tīng tóngxué shuōhuà.",
+      "translation": "Вечером я слушаю, как разговаривает однокурсник, на улице.",
+      "translationEn": "In the evening, I listen to a classmate speaking outside.",
+      "construction": "время + 在 + место + 听 + человек + 说话",
+      "cardKeys": [
+        {
+          "hanzi": "晚上",
+          "pinyin": "wǎnshang"
+        },
+        {
+          "hanzi": "晚",
+          "pinyin": "wǎn"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "外边",
+          "pinyin": "wàibian"
+        },
+        {
+          "hanzi": "外",
+          "pinyin": "wài"
+        },
+        {
+          "hanzi": "听",
+          "pinyin": "tīng"
+        },
+        {
+          "hanzi": "同学",
+          "pinyin": "tóngxué"
+        },
+        {
+          "hanzi": "说话",
+          "pinyin": "shuōhuà"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_REMAINING_13",
+      "number": 1,
+      "content": "它在吃饭。",
+      "pinyin": "Tā zài chī fàn.",
+      "translation": "Оно ест.",
+      "translationEn": "It is eating.",
+      "construction": "подлежащее + 在 + глагол",
+      "cardKeys": [
+        {
+          "hanzi": "它",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "饭",
+          "pinyin": "fàn"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_REMAINING_13",
+      "number": 2,
+      "content": "我学了一些新字。",
+      "pinyin": "Wǒ xué le yìxiē xīn zì.",
+      "translation": "Я выучил несколько новых иероглифов.",
+      "translationEn": "I learned some new characters.",
+      "construction": "глагол + 了 + 一些 + определение + существительное",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "学",
+          "pinyin": "xué"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        },
+        {
+          "hanzi": "一些",
+          "pinyin": "yìxiē"
+        },
+        {
+          "hanzi": "些",
+          "pinyin": "xiē"
+        },
+        {
+          "hanzi": "新",
+          "pinyin": "xīn"
+        },
+        {
+          "hanzi": "字",
+          "pinyin": "zì"
+        }
+      ]
+    }
+  ]
+}

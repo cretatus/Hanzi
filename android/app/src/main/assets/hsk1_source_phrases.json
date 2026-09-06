@@ -1,0 +1,4398 @@
+{
+  "format": "hanzi-hsk1-source-phrases",
+  "version": 1,
+  "source": "HSK-1 фразы.txt",
+  "phrases": [
+    {
+      "textKey": "H1_SOURCE_001",
+      "number": 1,
+      "content": "你好！",
+      "pinyin": "Nǐ hǎo!",
+      "translation": "Здравствуй! / Привет!",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "你好",
+          "pinyin": "nǐ hǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_002",
+      "number": 1,
+      "content": "您好！",
+      "pinyin": "Nín hǎo!",
+      "translation": "Здравствуйте! (вежливо)",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "您",
+          "pinyin": "nín"
+        },
+        {
+          "hanzi": "好",
+          "pinyin": "hǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_003",
+      "number": 1,
+      "content": "大家好！",
+      "pinyin": "Dàjiā hǎo!",
+      "translation": "Всем привет!",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "大家",
+          "pinyin": "dàjiā"
+        },
+        {
+          "hanzi": "好",
+          "pinyin": "hǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_004",
+      "number": 1,
+      "content": "你们好！",
+      "pinyin": "Nǐmen hǎo!",
+      "translation": "Вы (мн.ч.) привет!",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "你们",
+          "pinyin": "nǐmen"
+        },
+        {
+          "hanzi": "好",
+          "pinyin": "hǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_005",
+      "number": 1,
+      "content": "他是我朋友。",
+      "pinyin": "Tā shì wǒ péngyou.",
+      "translation": "Он мой друг.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "朋友",
+          "pinyin": "péngyou"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_006",
+      "number": 1,
+      "content": "她是我姐姐。",
+      "pinyin": "Tā shì wǒ jiějie.",
+      "translation": "Она моя старшая сестра.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "她",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "姐姐",
+          "pinyin": "jiějie"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_007",
+      "number": 1,
+      "content": "我弟弟是中学生。",
+      "pinyin": "Wǒ dìdi shì zhōngxuéshēng.",
+      "translation": "Мой младший брат – ученик средней школы.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "弟弟",
+          "pinyin": "dìdi"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "中学生",
+          "pinyin": "zhōngxuéshēng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_008",
+      "number": 1,
+      "content": "我妹妹是小学生。",
+      "pinyin": "Wǒ mèimei shì xiǎoxuéshēng.",
+      "translation": "Моя младшая сестра – ученица начальной школы.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "妹妹",
+          "pinyin": "mèimei"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "小学生",
+          "pinyin": "xiǎoxuéshēng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_009",
+      "number": 1,
+      "content": "我哥哥是大学生。",
+      "pinyin": "Wǒ gēge shì dàxuéshēng.",
+      "translation": "Мой старший брат – студент университета.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "哥哥",
+          "pinyin": "gēge"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "大学生",
+          "pinyin": "dàxuéshēng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_010",
+      "number": 1,
+      "content": "我爸爸是医生。",
+      "pinyin": "Wǒ bàba shì yīshēng.",
+      "translation": "Мой папа – врач.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "爸爸",
+          "pinyin": "bàba"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "医生",
+          "pinyin": "yīshēng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_011",
+      "number": 1,
+      "content": "我妈妈在家。",
+      "pinyin": "Wǒ māma zài jiā.",
+      "translation": "Моя мама дома.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "妈妈",
+          "pinyin": "māma"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "家",
+          "pinyin": "jiā"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_012",
+      "number": 1,
+      "content": "我的家人都很忙。",
+      "pinyin": "Wǒ de jiārén dōu hěn máng.",
+      "translation": "Все члены моей семьи очень заняты.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "家人",
+          "pinyin": "jiārén"
+        },
+        {
+          "hanzi": "都",
+          "pinyin": "dōu"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "忙",
+          "pinyin": "máng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_013",
+      "number": 1,
+      "content": "我家有五口人。",
+      "pinyin": "Wǒ jiā yǒu wǔ kǒu rén.",
+      "translation": "В моей семье пять человек.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "家",
+          "pinyin": "jiā"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "五",
+          "pinyin": "wǔ"
+        },
+        {
+          "hanzi": "口",
+          "pinyin": "kǒu"
+        },
+        {
+          "hanzi": "人",
+          "pinyin": "rén"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_014",
+      "number": 1,
+      "content": "我有一个儿子和一个女儿。",
+      "pinyin": "Wǒ yǒu yī gè érzi hé yī gè nǚ'ér.",
+      "translation": "У меня есть сын и дочь.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        },
+        {
+          "hanzi": "儿子",
+          "pinyin": "érzi"
+        },
+        {
+          "hanzi": "和",
+          "pinyin": "hé"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        },
+        {
+          "hanzi": "女儿",
+          "pinyin": "nǚ’ér"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_015",
+      "number": 1,
+      "content": "我的孩子喜欢猫。",
+      "pinyin": "Wǒ de háizi xǐhuan māo.",
+      "translation": "Мои дети любят кошек.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "孩子",
+          "pinyin": "háizi"
+        },
+        {
+          "hanzi": "喜欢",
+          "pinyin": "xǐhuan"
+        },
+        {
+          "hanzi": "猫",
+          "pinyin": "māo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_016",
+      "number": 1,
+      "content": "我没有狗。",
+      "pinyin": "Wǒ méiyǒu gǒu.",
+      "translation": "У меня нет собаки.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "没有",
+          "pinyin": "méiyǒu"
+        },
+        {
+          "hanzi": "狗",
+          "pinyin": "gǒu"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_017",
+      "number": 1,
+      "content": "我有一只猫。",
+      "pinyin": "Wǒ yǒu yī zhī māo.",
+      "translation": "У меня есть одна кошка.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "只",
+          "pinyin": "zhī"
+        },
+        {
+          "hanzi": "猫",
+          "pinyin": "māo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_018",
+      "number": 1,
+      "content": "我喜欢吃苹果。",
+      "pinyin": "Wǒ xǐhuan chī píngguǒ.",
+      "translation": "Я люблю есть яблоки.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "喜欢",
+          "pinyin": "xǐhuan"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "苹果",
+          "pinyin": "píngguǒ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_019",
+      "number": 1,
+      "content": "我吃鸡蛋和面包。",
+      "pinyin": "Wǒ chī jīdàn hé miànbāo.",
+      "translation": "Я ем яйца и хлеб.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "鸡蛋",
+          "pinyin": "jīdàn"
+        },
+        {
+          "hanzi": "和",
+          "pinyin": "hé"
+        },
+        {
+          "hanzi": "面包",
+          "pinyin": "miànbāo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_020",
+      "number": 1,
+      "content": "我吃米饭和面条儿。",
+      "pinyin": "Wǒ chī mǐfàn hé miàntiáor.",
+      "translation": "Я ем рис и лапшу.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "米饭",
+          "pinyin": "mǐfàn"
+        },
+        {
+          "hanzi": "和",
+          "pinyin": "hé"
+        },
+        {
+          "hanzi": "面条儿",
+          "pinyin": "miàntiáor"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_021",
+      "number": 1,
+      "content": "我吃饺子，也吃包子。",
+      "pinyin": "Wǒ chī jiǎozi, yě chī bāozi.",
+      "translation": "Я ем пельмени, также ем булочки баоцзы.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "饺子",
+          "pinyin": "jiǎozi"
+        },
+        {
+          "hanzi": "也",
+          "pinyin": "yě"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "包子",
+          "pinyin": "bāozi"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_022",
+      "number": 1,
+      "content": "我喝水、茶和牛奶。",
+      "pinyin": "Wǒ hē shuǐ, chá hé niúnǎi.",
+      "translation": "Я пью воду, чай и молоко.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "喝",
+          "pinyin": "hē"
+        },
+        {
+          "hanzi": "水",
+          "pinyin": "shuǐ"
+        },
+        {
+          "hanzi": "茶",
+          "pinyin": "chá"
+        },
+        {
+          "hanzi": "和",
+          "pinyin": "hé"
+        },
+        {
+          "hanzi": "牛奶",
+          "pinyin": "niúnǎi"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_023",
+      "number": 1,
+      "content": "水果很好吃。",
+      "pinyin": "Shuǐguǒ hěn hǎochī.",
+      "translation": "Фрукты очень вкусные.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "水果",
+          "pinyin": "shuǐguǒ"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "好吃",
+          "pinyin": "hǎochī"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_024",
+      "number": 1,
+      "content": "这件衣服很漂亮。",
+      "pinyin": "Zhè jiàn yīfu hěn piàoliang.",
+      "translation": "Эта одежда красивая.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "这",
+          "pinyin": "zhè"
+        },
+        {
+          "hanzi": "件",
+          "pinyin": "jiàn"
+        },
+        {
+          "hanzi": "衣服",
+          "pinyin": "yīfu"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "漂亮",
+          "pinyin": "piàoliang"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_025",
+      "number": 1,
+      "content": "这本书很新。",
+      "pinyin": "Zhè běn shū hěn xīn.",
+      "translation": "Эта книга новая.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "这",
+          "pinyin": "zhè"
+        },
+        {
+          "hanzi": "本",
+          "pinyin": "běn"
+        },
+        {
+          "hanzi": "书",
+          "pinyin": "shū"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "新",
+          "pinyin": "xīn"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_026",
+      "number": 1,
+      "content": "这些是什么？",
+      "pinyin": "Zhèxiē shì shénme?",
+      "translation": "Что это (за вещи)?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "这些",
+          "pinyin": "zhèxiē"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "什么",
+          "pinyin": "shénme"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_027",
+      "number": 1,
+      "content": "那些是电脑。",
+      "pinyin": "Nàxiē shì diànnǎo.",
+      "translation": "Те – компьютеры.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "那些",
+          "pinyin": "nàxiē"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "电脑",
+          "pinyin": "diànnǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_028",
+      "number": 1,
+      "content": "这是我的手机。",
+      "pinyin": "Zhè shì wǒ de shǒujī.",
+      "translation": "Это мой мобильный телефон.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "这",
+          "pinyin": "zhè"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "手机",
+          "pinyin": "shǒujī"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_029",
+      "number": 1,
+      "content": "那是他的电视。",
+      "pinyin": "Nà shì tā de diànshì.",
+      "translation": "То – его телевизор.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "那",
+          "pinyin": "nà"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "电视",
+          "pinyin": "diànshì"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_030",
+      "number": 1,
+      "content": "我们去电影院看电影。",
+      "pinyin": "Wǒmen qù diànyǐngyuàn kàn diànyǐng.",
+      "translation": "Мы идём в кинотеатр смотреть фильм.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我们",
+          "pinyin": "wǒmen"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "电影院",
+          "pinyin": "diànyǐngyuàn"
+        },
+        {
+          "hanzi": "看",
+          "pinyin": "kàn"
+        },
+        {
+          "hanzi": "电影",
+          "pinyin": "diànyǐng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_031",
+      "number": 1,
+      "content": "他坐飞机去中国。",
+      "pinyin": "Tā zuò fēijī qù Zhōngguó.",
+      "translation": "Он летит на самолёте в Китай.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "坐",
+          "pinyin": "zuò"
+        },
+        {
+          "hanzi": "飞机",
+          "pinyin": "fēijī"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "中国",
+          "pinyin": "Zhōngguó"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_032",
+      "number": 1,
+      "content": "我坐出租车去超市。",
+      "pinyin": "Wǒ zuò chūzūchē qù chāoshì.",
+      "translation": "Я еду на такси в супермаркет.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "坐",
+          "pinyin": "zuò"
+        },
+        {
+          "hanzi": "出租车",
+          "pinyin": "chūzūchē"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "超市",
+          "pinyin": "chāoshì"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_033",
+      "number": 1,
+      "content": "我在商店买东西。",
+      "pinyin": "Wǒ zài shāngdiàn mǎi dōngxi.",
+      "translation": "Я покупаю вещи в магазине.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "商店",
+          "pinyin": "shāngdiàn"
+        },
+        {
+          "hanzi": "买",
+          "pinyin": "mǎi"
+        },
+        {
+          "hanzi": "东西",
+          "pinyin": "dōngxi"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_034",
+      "number": 1,
+      "content": "他去书店买书。",
+      "pinyin": "Tā qù shūdiàn mǎi shū.",
+      "translation": "Он идёт в книжный магазин купить книгу.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "书店",
+          "pinyin": "shūdiàn"
+        },
+        {
+          "hanzi": "买",
+          "pinyin": "mǎi"
+        },
+        {
+          "hanzi": "书",
+          "pinyin": "shū"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_035",
+      "number": 1,
+      "content": "我打电话给老师。",
+      "pinyin": "Wǒ dǎ diànhuà gěi lǎoshī.",
+      "translation": "Я звоню учителю.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "打电话",
+          "pinyin": "dǎ diànhuà"
+        },
+        {
+          "hanzi": "给",
+          "pinyin": "gěi"
+        },
+        {
+          "hanzi": "老师",
+          "pinyin": "lǎoshī"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_036",
+      "number": 1,
+      "content": "老师，请问，这个字怎么读？",
+      "pinyin": "Lǎoshī, qǐngwèn, zhège zì zěnme dú?",
+      "translation": "Учитель, скажите, пожалуйста, как читается этот иероглиф?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "老师",
+          "pinyin": "lǎoshī"
+        },
+        {
+          "hanzi": "请问",
+          "pinyin": "qǐngwèn"
+        },
+        {
+          "hanzi": "这个",
+          "pinyin": "zhège"
+        },
+        {
+          "hanzi": "字",
+          "pinyin": "zì"
+        },
+        {
+          "hanzi": "怎么",
+          "pinyin": "zěnme"
+        },
+        {
+          "hanzi": "读",
+          "pinyin": "dú"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_037",
+      "number": 1,
+      "content": "我认识那个汉字。",
+      "pinyin": "Wǒ rènshi nàge Hànzì.",
+      "translation": "Я знаю тот иероглиф.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "认识",
+          "pinyin": "rènshi"
+        },
+        {
+          "hanzi": "那个",
+          "pinyin": "nàge"
+        },
+        {
+          "hanzi": "汉字",
+          "pinyin": "Hànzì"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_038",
+      "number": 1,
+      "content": "我会写中文。",
+      "pinyin": "Wǒ huì xiě Zhōngwén.",
+      "translation": "Я умею писать по-китайски.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "会",
+          "pinyin": "huì"
+        },
+        {
+          "hanzi": "写",
+          "pinyin": "xiě"
+        },
+        {
+          "hanzi": "中文",
+          "pinyin": "Zhōngwén"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_039",
+      "number": 1,
+      "content": "他会说汉语。",
+      "pinyin": "Tā huì shuō Hànyǔ.",
+      "translation": "Он умеет говорить по-китайски.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "会",
+          "pinyin": "huì"
+        },
+        {
+          "hanzi": "说",
+          "pinyin": "shuō"
+        },
+        {
+          "hanzi": "汉语",
+          "pinyin": "Hànyǔ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_040",
+      "number": 1,
+      "content": "我们在学校学习。",
+      "pinyin": "Wǒmen zài xuéxiào xuéxí.",
+      "translation": "Мы учимся в школе.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我们",
+          "pinyin": "wǒmen"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "学校",
+          "pinyin": "xuéxiào"
+        },
+        {
+          "hanzi": "学习",
+          "pinyin": "xuéxí"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_041",
+      "number": 1,
+      "content": "现在在上课。",
+      "pinyin": "Xiànzài zài shàngkè.",
+      "translation": "Сейчас идёт урок.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "现在",
+          "pinyin": "xiànzài"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "上课",
+          "pinyin": "shàngkè"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_042",
+      "number": 1,
+      "content": "下课了。",
+      "pinyin": "Xiàkè le.",
+      "translation": "Урок закончился.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "下课",
+          "pinyin": "xiàkè"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_043",
+      "number": 1,
+      "content": "我上午上班，下午休息。",
+      "pinyin": "Wǒ shàngwǔ shàngbān, xiàwǔ xiūxi.",
+      "translation": "Утром я работаю, днём отдыхаю.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "上午",
+          "pinyin": "shàngwǔ"
+        },
+        {
+          "hanzi": "上班",
+          "pinyin": "shàngbān"
+        },
+        {
+          "hanzi": "下午",
+          "pinyin": "xiàwǔ"
+        },
+        {
+          "hanzi": "休息",
+          "pinyin": "xiūxi"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_044",
+      "number": 1,
+      "content": "他晚上睡觉。",
+      "pinyin": "Tā wǎnshang shuìjiào.",
+      "translation": "Он вечером спит.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "晚上",
+          "pinyin": "wǎnshang"
+        },
+        {
+          "hanzi": "睡觉",
+          "pinyin": "shuìjiào"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_045",
+      "number": 1,
+      "content": "我早上起床很早。",
+      "pinyin": "Wǒ zǎoshang qǐchuáng hěn zǎo.",
+      "translation": "Я утром встаю очень рано.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "早上",
+          "pinyin": "zǎoshang"
+        },
+        {
+          "hanzi": "起床",
+          "pinyin": "qǐchuáng"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "早",
+          "pinyin": "zǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_046",
+      "number": 1,
+      "content": "今天天气很好。",
+      "pinyin": "Jīntiān tiānqì hěn hǎo.",
+      "translation": "Сегодня погода хорошая.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "今天",
+          "pinyin": "jīntiān"
+        },
+        {
+          "hanzi": "天气",
+          "pinyin": "tiānqì"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "好",
+          "pinyin": "hǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_047",
+      "number": 1,
+      "content": "昨天很热。",
+      "pinyin": "Zuótiān hěn rè.",
+      "translation": "Вчера было жарко.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "昨天",
+          "pinyin": "zuótiān"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "热",
+          "pinyin": "rè"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_048",
+      "number": 1,
+      "content": "明天会冷吗？",
+      "pinyin": "Míngtiān huì lěng ma?",
+      "translation": "Завтра будет холодно?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "明天",
+          "pinyin": "míngtiān"
+        },
+        {
+          "hanzi": "会",
+          "pinyin": "huì"
+        },
+        {
+          "hanzi": "冷",
+          "pinyin": "lěng"
+        },
+        {
+          "hanzi": "吗",
+          "pinyin": "ma"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_049",
+      "number": 1,
+      "content": "去年我去了中国。",
+      "pinyin": "Qùnián wǒ qùle Zhōngguó.",
+      "translation": "В прошлом году я ездил в Китай.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "去年",
+          "pinyin": "qùnián"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        },
+        {
+          "hanzi": "中国",
+          "pinyin": "Zhōngguó"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_050",
+      "number": 1,
+      "content": "明年我要学中文。",
+      "pinyin": "Míngnián wǒ yào xué Zhōngwén.",
+      "translation": "В следующем году я буду учить китайский.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "明年",
+          "pinyin": "míngnián"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "要",
+          "pinyin": "yào"
+        },
+        {
+          "hanzi": "学",
+          "pinyin": "xué"
+        },
+        {
+          "hanzi": "中文",
+          "pinyin": "Zhōngwén"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_051",
+      "number": 1,
+      "content": "现在几点了？",
+      "pinyin": "Xiànzài jǐ diǎn le?",
+      "translation": "Сейчас который час?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "现在",
+          "pinyin": "xiànzài"
+        },
+        {
+          "hanzi": "几",
+          "pinyin": "jǐ"
+        },
+        {
+          "hanzi": "点",
+          "pinyin": "diǎn"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_052",
+      "number": 1,
+      "content": "现在八点十分。",
+      "pinyin": "Xiànzài bā diǎn shí fēn.",
+      "translation": "Сейчас 8:10.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "现在",
+          "pinyin": "xiànzài"
+        },
+        {
+          "hanzi": "八",
+          "pinyin": "bā"
+        },
+        {
+          "hanzi": "点",
+          "pinyin": "diǎn"
+        },
+        {
+          "hanzi": "十",
+          "pinyin": "shí"
+        },
+        {
+          "hanzi": "分",
+          "pinyin": "fēn"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_053",
+      "number": 1,
+      "content": "我休息十分钟。",
+      "pinyin": "Wǒ xiūxi shí fēnzhōng.",
+      "translation": "Я отдыхаю десять минут.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "休息",
+          "pinyin": "xiūxi"
+        },
+        {
+          "hanzi": "十",
+          "pinyin": "shí"
+        },
+        {
+          "hanzi": "分钟",
+          "pinyin": "fēnzhōng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_054",
+      "number": 1,
+      "content": "我工作两小时。",
+      "pinyin": "Wǒ gōngzuò liǎng xiǎoshí.",
+      "translation": "Я работаю два часа.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "工作",
+          "pinyin": "gōngzuò"
+        },
+        {
+          "hanzi": "两",
+          "pinyin": "liǎng"
+        },
+        {
+          "hanzi": "小时",
+          "pinyin": "xiǎoshí"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_055",
+      "number": 1,
+      "content": "今天几号？",
+      "pinyin": "Jīntiān jǐ hào?",
+      "translation": "Какое сегодня число?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "今天",
+          "pinyin": "jīntiān"
+        },
+        {
+          "hanzi": "几",
+          "pinyin": "jǐ"
+        },
+        {
+          "hanzi": "号",
+          "pinyin": "hào"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_056",
+      "number": 1,
+      "content": "今天是星期日。",
+      "pinyin": "Jīntiān shì xīngqīrì.",
+      "translation": "Сегодня воскресенье.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "今天",
+          "pinyin": "jīntiān"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "星期日",
+          "pinyin": "xīngqīrì"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_057",
+      "number": 1,
+      "content": "星期天我不上班。",
+      "pinyin": "Xīngqītiān wǒ bù shàngbān.",
+      "translation": "В воскресенье я не работаю.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "星期天",
+          "pinyin": "xīngqītiān"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "不",
+          "pinyin": "bù"
+        },
+        {
+          "hanzi": "上班",
+          "pinyin": "shàngbān"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_058",
+      "number": 1,
+      "content": "你多大了？",
+      "pinyin": "Nǐ duō dà le?",
+      "translation": "Сколько тебе лет?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "多",
+          "pinyin": "duō"
+        },
+        {
+          "hanzi": "大",
+          "pinyin": "dà"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_059",
+      "number": 1,
+      "content": "我二十岁。",
+      "pinyin": "Wǒ èrshí suì.",
+      "translation": "Мне двадцать лет.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "二",
+          "pinyin": "èr"
+        },
+        {
+          "hanzi": "十",
+          "pinyin": "shí"
+        },
+        {
+          "hanzi": "岁",
+          "pinyin": "suì"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_060",
+      "number": 1,
+      "content": "这本书多少钱？",
+      "pinyin": "Zhè běn shū duōshao qián?",
+      "translation": "Сколько стоит эта книга?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "这",
+          "pinyin": "zhè"
+        },
+        {
+          "hanzi": "本",
+          "pinyin": "běn"
+        },
+        {
+          "hanzi": "书",
+          "pinyin": "shū"
+        },
+        {
+          "hanzi": "多少",
+          "pinyin": "duōshao"
+        },
+        {
+          "hanzi": "钱",
+          "pinyin": "qián"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_061",
+      "number": 1,
+      "content": "我有一百零一块钱。",
+      "pinyin": "Wǒ yǒu yībǎi líng yī kuài qián.",
+      "translation": "У меня есть 101 юань.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "百",
+          "pinyin": "bǎi"
+        },
+        {
+          "hanzi": "零",
+          "pinyin": "líng"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "块",
+          "pinyin": "kuài"
+        },
+        {
+          "hanzi": "钱",
+          "pinyin": "qián"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_062",
+      "number": 1,
+      "content": "我有点儿忙。",
+      "pinyin": "Wǒ yǒudiǎnr máng.",
+      "translation": "Я немного занят.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "有点儿",
+          "pinyin": "yǒudiǎnr"
+        },
+        {
+          "hanzi": "忙",
+          "pinyin": "máng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_063",
+      "number": 1,
+      "content": "我想吃一些水果。",
+      "pinyin": "Wǒ xiǎng chī yīxiē shuǐguǒ.",
+      "translation": "Я хочу съесть немного фруктов.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "想",
+          "pinyin": "xiǎng"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "一些",
+          "pinyin": "yìxiē"
+        },
+        {
+          "hanzi": "水果",
+          "pinyin": "shuǐguǒ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_064",
+      "number": 1,
+      "content": "他吃了半个苹果。",
+      "pinyin": "Tā chīle bàn gè píngguǒ.",
+      "translation": "Он съел пол-яблока.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        },
+        {
+          "hanzi": "半",
+          "pinyin": "bàn"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        },
+        {
+          "hanzi": "苹果",
+          "pinyin": "píngguǒ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_065",
+      "number": 1,
+      "content": "我看一下。",
+      "pinyin": "Wǒ kàn yīxià.",
+      "translation": "Я посмотрю (немного).",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "看",
+          "pinyin": "kàn"
+        },
+        {
+          "hanzi": "一下",
+          "pinyin": "yíxià"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_066",
+      "number": 1,
+      "content": "你听见了吗？",
+      "pinyin": "Nǐ tīngjiàn le ma?",
+      "translation": "Ты услышал?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "听见",
+          "pinyin": "tīngjiàn"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        },
+        {
+          "hanzi": "吗",
+          "pinyin": "ma"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_067",
+      "number": 1,
+      "content": "我看见一只小狗。",
+      "pinyin": "Wǒ kànjiàn yī zhī xiǎo gǒu.",
+      "translation": "Я увидел маленькую собаку.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "看见",
+          "pinyin": "kànjiàn"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "只",
+          "pinyin": "zhī"
+        },
+        {
+          "hanzi": "小",
+          "pinyin": "xiǎo"
+        },
+        {
+          "hanzi": "狗",
+          "pinyin": "gǒu"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_068",
+      "number": 1,
+      "content": "他生病了。",
+      "pinyin": "Tā shēngbìng le.",
+      "translation": "Он заболел.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "生病",
+          "pinyin": "shēngbìng"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_069",
+      "number": 1,
+      "content": "我去医院看病。",
+      "pinyin": "Wǒ qù yīyuàn kànbìng.",
+      "translation": "Я иду в больницу (лечиться).",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "医院",
+          "pinyin": "yīyuàn"
+        },
+        {
+          "hanzi": "看病",
+          "pinyin": "kànbìng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_070",
+      "number": 1,
+      "content": "请坐。",
+      "pinyin": "Qǐng zuò.",
+      "translation": "Садитесь, пожалуйста.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "请",
+          "pinyin": "qǐng"
+        },
+        {
+          "hanzi": "坐",
+          "pinyin": "zuò"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_071",
+      "number": 1,
+      "content": "再见。",
+      "pinyin": "Zàijiàn.",
+      "translation": "До свидания.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "再见",
+          "pinyin": "zàijiàn"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_072",
+      "number": 1,
+      "content": "对不起。",
+      "pinyin": "Duìbuqǐ.",
+      "translation": "Извините.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "对不起",
+          "pinyin": "duìbuqǐ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_073",
+      "number": 1,
+      "content": "没关系。",
+      "pinyin": "Méi guānxi.",
+      "translation": "Ничего страшного.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "没关系",
+          "pinyin": "méi guānxi"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_074",
+      "number": 1,
+      "content": "没事。",
+      "pinyin": "Méishì.",
+      "translation": "Всё нормально.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "没事",
+          "pinyin": "méishì"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_075",
+      "number": 1,
+      "content": "不客气。",
+      "pinyin": "Bú kèqi.",
+      "translation": "Пожалуйста (в ответ на спасибо).",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "不客气",
+          "pinyin": "bú kèqi"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_076",
+      "number": 1,
+      "content": "喂，你好。",
+      "pinyin": "Wèi, nǐ hǎo.",
+      "translation": "Алло, привет.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "喂",
+          "pinyin": "wèi"
+        },
+        {
+          "hanzi": "你好",
+          "pinyin": "nǐ hǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_077",
+      "number": 1,
+      "content": "你怎么样？",
+      "pinyin": "Nǐ zěnmeyàng?",
+      "translation": "Как ты?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "怎么样",
+          "pinyin": "zěnmeyàng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_078",
+      "number": 1,
+      "content": "他是谁？",
+      "pinyin": "Tā shì shéi?",
+      "translation": "Кто он?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "谁",
+          "pinyin": "shéi/shuí"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_079",
+      "number": 1,
+      "content": "哪个是你的？",
+      "pinyin": "Nǎge shì nǐ de?",
+      "translation": "Какой (из них) твой?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "哪个",
+          "pinyin": "nǎge"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_080",
+      "number": 1,
+      "content": "你在哪里？",
+      "pinyin": "Nǐ zài nǎlǐ?",
+      "translation": "Где ты?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "哪里",
+          "pinyin": "nǎlǐ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_081",
+      "number": 1,
+      "content": "他在哪儿？",
+      "pinyin": "Tā zài nǎr?",
+      "translation": "Где он?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "哪儿",
+          "pinyin": "nǎr"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_082",
+      "number": 1,
+      "content": "哪些是你的书？",
+      "pinyin": "Nǎxiē shì nǐ de shū?",
+      "translation": "Какие (из них) твои книги?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "哪些",
+          "pinyin": "nǎxiē"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "书",
+          "pinyin": "shū"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_083",
+      "number": 1,
+      "content": "这边很热。",
+      "pinyin": "Zhèbiān hěn rè.",
+      "translation": "Здесь (с этой стороны) жарко.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "这边",
+          "pinyin": "zhèbiān"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "热",
+          "pinyin": "rè"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_084",
+      "number": 1,
+      "content": "那边有商店吗？",
+      "pinyin": "Nàbiān yǒu shāngdiàn ma?",
+      "translation": "Там есть магазин?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "那边",
+          "pinyin": "nàbiān"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "商店",
+          "pinyin": "shāngdiàn"
+        },
+        {
+          "hanzi": "吗",
+          "pinyin": "ma"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_085",
+      "number": 1,
+      "content": "这儿有很多人。",
+      "pinyin": "Zhèr yǒu hěnduō rén.",
+      "translation": "Здесь много людей.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "这儿",
+          "pinyin": "zhèr"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "多",
+          "pinyin": "duō"
+        },
+        {
+          "hanzi": "人",
+          "pinyin": "rén"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_086",
+      "number": 1,
+      "content": "那里是学校。",
+      "pinyin": "Nàlǐ shì xuéxiào.",
+      "translation": "Там школа.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "那里",
+          "pinyin": "nàlǐ"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "学校",
+          "pinyin": "xuéxiào"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_087",
+      "number": 1,
+      "content": "他唱歌很好听。",
+      "pinyin": "Tā chànggē hěn hǎotīng.",
+      "translation": "Он поёт очень приятно.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "唱",
+          "pinyin": "chàng"
+        },
+        {
+          "hanzi": "歌",
+          "pinyin": "gē"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "好听",
+          "pinyin": "hǎotīng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_088",
+      "number": 1,
+      "content": "我们玩吧！",
+      "pinyin": "Wǒmen wán ba!",
+      "translation": "Давайте поиграем!",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我们",
+          "pinyin": "wǒmen"
+        },
+        {
+          "hanzi": "玩",
+          "pinyin": "wán"
+        },
+        {
+          "hanzi": "吧",
+          "pinyin": "ba"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_089",
+      "number": 1,
+      "content": "他真忙。",
+      "pinyin": "Tā zhēn máng.",
+      "translation": "Он действительно занят.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "真",
+          "pinyin": "zhēn"
+        },
+        {
+          "hanzi": "忙",
+          "pinyin": "máng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_090",
+      "number": 1,
+      "content": "她非常漂亮。",
+      "pinyin": "Tā fēicháng piàoliang.",
+      "translation": "Она очень красивая.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "她",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "非常",
+          "pinyin": "fēicháng"
+        },
+        {
+          "hanzi": "漂亮",
+          "pinyin": "piàoliang"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_091",
+      "number": 1,
+      "content": "我也喜欢她。",
+      "pinyin": "Wǒ yě xǐhuan tā.",
+      "translation": "Я тоже люблю её.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "也",
+          "pinyin": "yě"
+        },
+        {
+          "hanzi": "喜欢",
+          "pinyin": "xǐhuan"
+        },
+        {
+          "hanzi": "她",
+          "pinyin": "tā"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_092",
+      "number": 1,
+      "content": "他还想要钱吗？",
+      "pinyin": "Tā hái xiǎng yào qián ma?",
+      "translation": "Он ещё хочет денег?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "还",
+          "pinyin": "hái"
+        },
+        {
+          "hanzi": "想",
+          "pinyin": "xiǎng"
+        },
+        {
+          "hanzi": "要",
+          "pinyin": "yào"
+        },
+        {
+          "hanzi": "钱",
+          "pinyin": "qián"
+        },
+        {
+          "hanzi": "吗",
+          "pinyin": "ma"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_093",
+      "number": 1,
+      "content": "我们都爱你。",
+      "pinyin": "Wǒmen dōu ài nǐ.",
+      "translation": "Мы все тебя любим.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我们",
+          "pinyin": "wǒmen"
+        },
+        {
+          "hanzi": "都",
+          "pinyin": "dōu"
+        },
+        {
+          "hanzi": "爱",
+          "pinyin": "ài"
+        },
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_094",
+      "number": 1,
+      "content": "你什么时候来？",
+      "pinyin": "Nǐ shénme shíhou lái?",
+      "translation": "Когда ты придёшь?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "什么",
+          "pinyin": "shénme"
+        },
+        {
+          "hanzi": "时候",
+          "pinyin": "shíhou"
+        },
+        {
+          "hanzi": "来",
+          "pinyin": "lái"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_095",
+      "number": 1,
+      "content": "我没有时间。",
+      "pinyin": "Wǒ méiyǒu shíjiān.",
+      "translation": "У меня нет времени.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "没有",
+          "pinyin": "méiyǒu"
+        },
+        {
+          "hanzi": "时间",
+          "pinyin": "shíjiān"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_096",
+      "number": 1,
+      "content": "有的人喜欢狗。",
+      "pinyin": "Yǒude rén xǐhuan gǒu.",
+      "translation": "Некоторые люди любят собак.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "有的",
+          "pinyin": "yǒude"
+        },
+        {
+          "hanzi": "人",
+          "pinyin": "rén"
+        },
+        {
+          "hanzi": "喜欢",
+          "pinyin": "xǐhuan"
+        },
+        {
+          "hanzi": "狗",
+          "pinyin": "gǒu"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_097",
+      "number": 1,
+      "content": "有些水果很贵。",
+      "pinyin": "Yǒuxiē shuǐguǒ hěn guì.",
+      "translation": "Некоторые фрукты дорогие.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "有些",
+          "pinyin": "yǒuxiē"
+        },
+        {
+          "hanzi": "水果",
+          "pinyin": "shuǐguǒ"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "贵",
+          "pinyin": "guì"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_098",
+      "number": 1,
+      "content": "我知道。",
+      "pinyin": "Wǒ zhīdào.",
+      "translation": "Я знаю.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "知道",
+          "pinyin": "zhīdào"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_099",
+      "number": 1,
+      "content": "他在说话。",
+      "pinyin": "Tā zài shuōhuà.",
+      "translation": "Он разговаривает.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "说话",
+          "pinyin": "shuōhuà"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_100",
+      "number": 1,
+      "content": "我在读书。",
+      "pinyin": "Wǒ zài dúshū.",
+      "translation": "Я читаю книгу.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "读书",
+          "pinyin": "dúshū"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_101",
+      "number": 1,
+      "content": "我下午五点下班。",
+      "pinyin": "Wǒ xiàwǔ wǔ diǎn xiàbān.",
+      "translation": "Я заканчиваю работу в пять часов вечера.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "下午",
+          "pinyin": "xiàwǔ"
+        },
+        {
+          "hanzi": "五",
+          "pinyin": "wǔ"
+        },
+        {
+          "hanzi": "点",
+          "pinyin": "diǎn"
+        },
+        {
+          "hanzi": "下班",
+          "pinyin": "xiàbān"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_102",
+      "number": 1,
+      "content": "我早上八点上学。",
+      "pinyin": "Wǒ zǎoshang bā diǎn shàngxué.",
+      "translation": "Я иду в школу в восемь утра.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "早上",
+          "pinyin": "zǎoshang"
+        },
+        {
+          "hanzi": "八",
+          "pinyin": "bā"
+        },
+        {
+          "hanzi": "点",
+          "pinyin": "diǎn"
+        },
+        {
+          "hanzi": "上学",
+          "pinyin": "shàngxué"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_103",
+      "number": 1,
+      "content": "妈妈做饭。",
+      "pinyin": "Māma zuò fàn.",
+      "translation": "Мама готовит еду.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "妈妈",
+          "pinyin": "māma"
+        },
+        {
+          "hanzi": "做饭",
+          "pinyin": "zuò fàn"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_104",
+      "number": 1,
+      "content": "我会开车。",
+      "pinyin": "Wǒ huì kāichē.",
+      "translation": "Я умею водить машину.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "会",
+          "pinyin": "huì"
+        },
+        {
+          "hanzi": "开车",
+          "pinyin": "kāichē"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_105",
+      "number": 1,
+      "content": "今天下雨。",
+      "pinyin": "Jīntiān xià yǔ.",
+      "translation": "Сегодня идёт дождь.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "今天",
+          "pinyin": "jīntiān"
+        },
+        {
+          "hanzi": "下雨",
+          "pinyin": "xià yǔ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_106",
+      "number": 1,
+      "content": "我听老师说话。",
+      "pinyin": "Wǒ tīng lǎoshī shuōhuà.",
+      "translation": "Я слушаю, что говорит учитель.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "听",
+          "pinyin": "tīng"
+        },
+        {
+          "hanzi": "老师",
+          "pinyin": "lǎoshī"
+        },
+        {
+          "hanzi": "说话",
+          "pinyin": "shuōhuà"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_107",
+      "number": 1,
+      "content": "我穿衣服。",
+      "pinyin": "Wǒ chuān yīfu.",
+      "translation": "Я одеваюсь.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "穿",
+          "pinyin": "chuān"
+        },
+        {
+          "hanzi": "衣服",
+          "pinyin": "yīfu"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_108",
+      "number": 1,
+      "content": "我找我的手机。",
+      "pinyin": "Wǒ zhǎo wǒ de shǒujī.",
+      "translation": "Я ищу свой мобильный телефон.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "找",
+          "pinyin": "zhǎo"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "手机",
+          "pinyin": "shǒujī"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_109",
+      "number": 1,
+      "content": "我问老师一个问题。",
+      "pinyin": "Wǒ wèn lǎoshī yī gè wèntí.",
+      "translation": "Я задаю учителю один вопрос.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "问",
+          "pinyin": "wèn"
+        },
+        {
+          "hanzi": "老师",
+          "pinyin": "lǎoshī"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        },
+        {
+          "hanzi": "问题",
+          "pinyin": "wèntí"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_110",
+      "number": 1,
+      "content": "你来吗？",
+      "pinyin": "Nǐ lái ma?",
+      "translation": "Ты придёшь?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "来",
+          "pinyin": "lái"
+        },
+        {
+          "hanzi": "吗",
+          "pinyin": "ma"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_111",
+      "number": 1,
+      "content": "我到家了。",
+      "pinyin": "Wǒ dào jiā le.",
+      "translation": "Я пришёл домой.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "到",
+          "pinyin": "dào"
+        },
+        {
+          "hanzi": "家",
+          "pinyin": "jiā"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_112",
+      "number": 1,
+      "content": "我住在中国。",
+      "pinyin": "Wǒ zhù zài Zhōngguó.",
+      "translation": "Я живу в Китае.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "住",
+          "pinyin": "zhù"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "中国",
+          "pinyin": "Zhōngguó"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_113",
+      "number": 1,
+      "content": "我很高兴。",
+      "pinyin": "Wǒ hěn gāoxìng.",
+      "translation": "Я очень рад.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "高兴",
+          "pinyin": "gāoxìng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_114",
+      "number": 1,
+      "content": "我的房间小。",
+      "pinyin": "Wǒ de fángjiān xiǎo.",
+      "translation": "Моя комната маленькая.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "房间",
+          "pinyin": "fángjiān"
+        },
+        {
+          "hanzi": "小",
+          "pinyin": "xiǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_115",
+      "number": 1,
+      "content": "看电影好玩儿。",
+      "pinyin": "Kàn diànyǐng hǎowánr.",
+      "translation": "Смотреть кино интересно.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "看",
+          "pinyin": "kàn"
+        },
+        {
+          "hanzi": "电影",
+          "pinyin": "diànyǐng"
+        },
+        {
+          "hanzi": "好玩儿",
+          "pinyin": "hǎowánr"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_116",
+      "number": 1,
+      "content": "太贵了。",
+      "pinyin": "Tài guì le.",
+      "translation": "Слишком дорого.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "太",
+          "pinyin": "tài"
+        },
+        {
+          "hanzi": "贵",
+          "pinyin": "guì"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_117",
+      "number": 1,
+      "content": "你呢？",
+      "pinyin": "Nǐ ne?",
+      "translation": "А ты?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "呢",
+          "pinyin": "ne"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_118",
+      "number": 1,
+      "content": "我不要钱。",
+      "pinyin": "Wǒ bùyào qián.",
+      "translation": "Мне не нужны деньги.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "不要",
+          "pinyin": "búyào"
+        },
+        {
+          "hanzi": "钱",
+          "pinyin": "qián"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_119",
+      "number": 1,
+      "content": "这个菜很好吃。",
+      "pinyin": "Zhège cài hěn hǎochī.",
+      "translation": "Это блюдо очень вкусное.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "这个",
+          "pinyin": "zhège"
+        },
+        {
+          "hanzi": "菜",
+          "pinyin": "cài"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "好吃",
+          "pinyin": "hǎochī"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_120",
+      "number": 1,
+      "content": "他是第一个。",
+      "pinyin": "Tā shì dì yī gè.",
+      "translation": "Он первый.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "第",
+          "pinyin": "dì"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_121",
+      "number": 1,
+      "content": "我们去饭店吃饭。",
+      "pinyin": "Wǒmen qù fàndiàn chīfàn.",
+      "translation": "Мы идём в ресторан поесть.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我们",
+          "pinyin": "wǒmen"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "饭店",
+          "pinyin": "fàndiàn"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "饭",
+          "pinyin": "fàn"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_122",
+      "number": 1,
+      "content": "他对你好吗？",
+      "pinyin": "Tā duì nǐ hǎo ma?",
+      "translation": "Он к тебе хорошо относится?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "对",
+          "pinyin": "duì"
+        },
+        {
+          "hanzi": "你好",
+          "pinyin": "nǐ hǎo"
+        },
+        {
+          "hanzi": "吗",
+          "pinyin": "ma"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_123",
+      "number": 1,
+      "content": "我吃午饭。",
+      "pinyin": "Wǒ chī wǔfàn.",
+      "translation": "Я обедаю.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "午饭",
+          "pinyin": "wǔfàn"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_124",
+      "number": 1,
+      "content": "我吃晚饭。",
+      "pinyin": "Wǒ chī wǎnfàn.",
+      "translation": "Я ужинаю.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "晚饭",
+          "pinyin": "wǎnfàn"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_125",
+      "number": 1,
+      "content": "他在公司工作。",
+      "pinyin": "Tā zài gōngsī gōngzuò.",
+      "translation": "Он работает в компании.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "公司",
+          "pinyin": "gōngsī"
+        },
+        {
+          "hanzi": "工作",
+          "pinyin": "gōngzuò"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_126",
+      "number": 1,
+      "content": "我后天去。",
+      "pinyin": "Wǒ hòutiān qù.",
+      "translation": "Я поеду послезавтра.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "后",
+          "pinyin": "hòu"
+        },
+        {
+          "hanzi": "天",
+          "pinyin": "tiān"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_127",
+      "number": 1,
+      "content": "我有九个朋友。",
+      "pinyin": "Wǒ yǒu jiǔ gè péngyou.",
+      "translation": "У меня девять друзей.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "九",
+          "pinyin": "jiǔ"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        },
+        {
+          "hanzi": "朋友",
+          "pinyin": "péngyou"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_128",
+      "number": 1,
+      "content": "我可以吃吗？",
+      "pinyin": "Wǒ kěyǐ chī ma?",
+      "translation": "Можно мне поесть?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "可以",
+          "pinyin": "kěyǐ"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "吗",
+          "pinyin": "ma"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_129",
+      "number": 1,
+      "content": "我有六个苹果。",
+      "pinyin": "Wǒ yǒu liù gè píngguǒ.",
+      "translation": "У меня шесть яблок.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "六",
+          "pinyin": "liù"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        },
+        {
+          "hanzi": "苹果",
+          "pinyin": "píngguǒ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_130",
+      "number": 1,
+      "content": "他卖水果。",
+      "pinyin": "Tā mài shuǐguǒ.",
+      "translation": "Он продаёт фрукты.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "卖",
+          "pinyin": "mài"
+        },
+        {
+          "hanzi": "水果",
+          "pinyin": "shuǐguǒ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_131",
+      "number": 1,
+      "content": "他在那儿。",
+      "pinyin": "Tā zài nàr.",
+      "translation": "Он там.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "那儿",
+          "pinyin": "nàr"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_132",
+      "number": 1,
+      "content": "他是我的男朋友。",
+      "pinyin": "Tā shì wǒ de nánpéngyou.",
+      "translation": "Он мой парень.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "男朋友",
+          "pinyin": "nánpéngyou"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_133",
+      "number": 1,
+      "content": "我能来。",
+      "pinyin": "Wǒ néng lái.",
+      "translation": "Я могу прийти.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "能",
+          "pinyin": "néng"
+        },
+        {
+          "hanzi": "来",
+          "pinyin": "lái"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_134",
+      "number": 1,
+      "content": "她是我的女朋友。",
+      "pinyin": "Tā shì wǒ de nǚpéngyou.",
+      "translation": "Она моя девушка.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "她",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "女朋友",
+          "pinyin": "nǚpéngyou"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_135",
+      "number": 1,
+      "content": "她是女士。",
+      "pinyin": "Tā shì nǚshì.",
+      "translation": "Она дама.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "她",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "女士",
+          "pinyin": "nǚshì"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_136",
+      "number": 1,
+      "content": "我有七本书。",
+      "pinyin": "Wǒ yǒu qī běn shū.",
+      "translation": "У меня семь книг.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "七",
+          "pinyin": "qī"
+        },
+        {
+          "hanzi": "本",
+          "pinyin": "běn"
+        },
+        {
+          "hanzi": "书",
+          "pinyin": "shū"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_137",
+      "number": 1,
+      "content": "我前天去。",
+      "pinyin": "Wǒ qiántiān qù.",
+      "translation": "Я поехал позавчера.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "前",
+          "pinyin": "qián"
+        },
+        {
+          "hanzi": "天",
+          "pinyin": "tiān"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_138",
+      "number": 1,
+      "content": "我有三个朋友。",
+      "pinyin": "Wǒ yǒu sān gè péngyou.",
+      "translation": "У меня три друга.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "三",
+          "pinyin": "sān"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        },
+        {
+          "hanzi": "朋友",
+          "pinyin": "péngyou"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_139",
+      "number": 1,
+      "content": "我有四本书。",
+      "pinyin": "Wǒ yǒu sì běn shū.",
+      "translation": "У меня четыре книги.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "四",
+          "pinyin": "sì"
+        },
+        {
+          "hanzi": "本",
+          "pinyin": "běn"
+        },
+        {
+          "hanzi": "书",
+          "pinyin": "shū"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_140",
+      "number": 1,
+      "content": "它是我的手机。",
+      "pinyin": "Tā shì wǒ de shǒujī.",
+      "translation": "Это (неодуш.) мой телефон.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "它",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "手机",
+          "pinyin": "shǒujī"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_141",
+      "number": 1,
+      "content": "他们是我的同学。",
+      "pinyin": "Tāmen shì wǒ de tóngxué.",
+      "translation": "Они (муж./смеш.) мои одноклассники.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他们",
+          "pinyin": "tāmen"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "同学",
+          "pinyin": "tóngxué"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_142",
+      "number": 1,
+      "content": "它们是猫。",
+      "pinyin": "Tāmen shì māo.",
+      "translation": "Они (животные) – кошки.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "它们",
+          "pinyin": "tāmen"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "猫",
+          "pinyin": "māo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_143",
+      "number": 1,
+      "content": "她们是医生。",
+      "pinyin": "Tāmen shì yīshēng.",
+      "translation": "Они (женщины) – врачи.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "她们",
+          "pinyin": "tāmen"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "医生",
+          "pinyin": "yīshēng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_144",
+      "number": 1,
+      "content": "他在外边。",
+      "pinyin": "Tā zài wàibian.",
+      "translation": "Он снаружи.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "外边",
+          "pinyin": "wàibian"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_145",
+      "number": 1,
+      "content": "他是先生。",
+      "pinyin": "Tā shì xiānsheng.",
+      "translation": "Он господин.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "先生",
+          "pinyin": "xiānsheng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_146",
+      "number": 1,
+      "content": "那个小朋友很小。",
+      "pinyin": "Nàge xiǎopéngyou hěn xiǎo.",
+      "translation": "Тот ребёнок очень маленький.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "那个",
+          "pinyin": "nàge"
+        },
+        {
+          "hanzi": "小朋友",
+          "pinyin": "xiǎopéngyǒu"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "小",
+          "pinyin": "xiǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_147",
+      "number": 1,
+      "content": "谢谢。",
+      "pinyin": "Xièxie.",
+      "translation": "Спасибо.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "谢谢",
+          "pinyin": "xièxie"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_148",
+      "number": 1,
+      "content": "今天星期几？",
+      "pinyin": "Jīntiān xīngqī jǐ?",
+      "translation": "Какой сегодня день недели?",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "今天",
+          "pinyin": "jīntiān"
+        },
+        {
+          "hanzi": "星期",
+          "pinyin": "xīngqī"
+        },
+        {
+          "hanzi": "几",
+          "pinyin": "jǐ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_149",
+      "number": 1,
+      "content": "我是学生。",
+      "pinyin": "Wǒ shì xuéshēng.",
+      "translation": "Я ученик / студент.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "学生",
+          "pinyin": "xuéshēng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_150",
+      "number": 1,
+      "content": "今天下雪。",
+      "pinyin": "Jīntiān xià xuě.",
+      "translation": "Сегодня идёт снег.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "今天",
+          "pinyin": "jīntiān"
+        },
+        {
+          "hanzi": "下",
+          "pinyin": "xià"
+        },
+        {
+          "hanzi": "雪",
+          "pinyin": "xuě"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_151",
+      "number": 1,
+      "content": "我起床早。",
+      "pinyin": "Wǒ qǐchuáng zǎo.",
+      "translation": "Я встаю рано.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "起床",
+          "pinyin": "qǐchuáng"
+        },
+        {
+          "hanzi": "早",
+          "pinyin": "zǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_152",
+      "number": 1,
+      "content": "我吃早饭。",
+      "pinyin": "Wǒ chī zǎofàn.",
+      "translation": "Я завтракаю.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "早饭",
+          "pinyin": "zǎofàn"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_153",
+      "number": 1,
+      "content": "我在这里。",
+      "pinyin": "Wǒ zài zhèlǐ.",
+      "translation": "Я здесь.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "这里",
+          "pinyin": "zhèlǐ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_154",
+      "number": 1,
+      "content": "他正在读书。",
+      "pinyin": "Tā zhèngzài dúshū.",
+      "translation": "Он сейчас читает книгу.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "正在",
+          "pinyin": "zhèngzài"
+        },
+        {
+          "hanzi": "读书",
+          "pinyin": "dúshū"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SOURCE_155",
+      "number": 1,
+      "content": "中午我吃午饭。",
+      "pinyin": "Zhōngwǔ wǒ chī wǔfàn.",
+      "translation": "В полдень я обедаю.",
+      "construction": "Дополнительная фраза HSK-1 из проверенного источника",
+      "cardKeys": [
+        {
+          "hanzi": "中午",
+          "pinyin": "zhōngwǔ"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "午饭",
+          "pinyin": "wǔfàn"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_ORDER"
+      ]
+    }
+  ]
+}

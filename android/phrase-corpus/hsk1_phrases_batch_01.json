@@ -1,0 +1,1483 @@
+{
+  "status": "draft_for_language_review",
+  "phrases": [
+    {
+      "textKey": "H1_HOME_02",
+      "number": 1,
+      "content": "我爱我的家人。",
+      "pinyin": "Wǒ ài wǒ de jiārén.",
+      "translation": "Я люблю свою семью.",
+      "translationEn": "I love my family.",
+      "construction": "主语 + 爱 + 的 + 家人",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "爱",
+          "pinyin": "ài"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "家人",
+          "pinyin": "jiārén"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_TIME_02",
+      "number": 1,
+      "content": "白天八点我上班。",
+      "pinyin": "Báitiān bā diǎn wǒ shàngbān.",
+      "translation": "Днём в восемь часов я иду на работу.",
+      "translationEn": "I go to work at eight in the daytime.",
+      "construction": "время + подлежащее + глагол",
+      "cardKeys": [
+        {
+          "hanzi": "白天",
+          "pinyin": "báitiān"
+        },
+        {
+          "hanzi": "八",
+          "pinyin": "bā"
+        },
+        {
+          "hanzi": "点",
+          "pinyin": "diǎn"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "上班",
+          "pinyin": "shàngbān"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_HOME_02",
+      "number": 2,
+      "content": "这个房间有一百本书。",
+      "pinyin": "Zhège fángjiān yǒu yì bǎi běn shū.",
+      "translation": "В этой комнате есть сто книг.",
+      "translationEn": "There are one hundred books in this room.",
+      "construction": "место + 有 + число + счётное слово + существительное",
+      "cardKeys": [
+        {
+          "hanzi": "这个",
+          "pinyin": "zhège"
+        },
+        {
+          "hanzi": "房间",
+          "pinyin": "fángjiān"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "百",
+          "pinyin": "bǎi"
+        },
+        {
+          "hanzi": "本",
+          "pinyin": "běn"
+        },
+        {
+          "hanzi": "书",
+          "pinyin": "shū"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_SHOP_02",
+      "number": 1,
+      "content": "半个小时后，我们去超市买东西吧。",
+      "pinyin": "Bàn ge xiǎoshí hòu, wǒmen qù chāoshì mǎi dōngxi ba.",
+      "translation": "Через полчаса давайте пойдём в супермаркет за покупками.",
+      "translationEn": "In half an hour, let’s go shopping at the supermarket.",
+      "construction": "промежуток времени + 后；去 + место + глагол",
+      "cardKeys": [
+        {
+          "hanzi": "半",
+          "pinyin": "bàn"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        },
+        {
+          "hanzi": "小时",
+          "pinyin": "xiǎoshí"
+        },
+        {
+          "hanzi": "后",
+          "pinyin": "hòu"
+        },
+        {
+          "hanzi": "我们",
+          "pinyin": "wǒmen"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "超市",
+          "pinyin": "chāoshì"
+        },
+        {
+          "hanzi": "买",
+          "pinyin": "mǎi"
+        },
+        {
+          "hanzi": "东西",
+          "pinyin": "dōngxi"
+        },
+        {
+          "hanzi": "吧",
+          "pinyin": "ba"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_TRAVEL_02",
+      "number": 1,
+      "content": "这边有一辆出租车。",
+      "pinyin": "Zhèbiān yǒu yí liàng chūzūchē.",
+      "translation": "Здесь есть такси.",
+      "translationEn": "There is a taxi here.",
+      "construction": "место + 有 + число + транспорт",
+      "cardKeys": [
+        {
+          "hanzi": "这边",
+          "pinyin": "zhèbiān"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "出租车",
+          "pinyin": "chūzūchē"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_HOBBY_02",
+      "number": 1,
+      "content": "我不喜欢唱歌，也不喜欢看电视。",
+      "pinyin": "Wǒ bù xǐhuan chàng gē, yě bù xǐhuan kàn diànshì.",
+      "translation": "Я не люблю петь и не люблю смотреть телевизор.",
+      "translationEn": "I do not like singing or watching television.",
+      "construction": "不 + 喜欢；也",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "不",
+          "pinyin": "bù"
+        },
+        {
+          "hanzi": "喜欢",
+          "pinyin": "xǐhuan"
+        },
+        {
+          "hanzi": "唱",
+          "pinyin": "chàng"
+        },
+        {
+          "hanzi": "歌",
+          "pinyin": "gē"
+        },
+        {
+          "hanzi": "也",
+          "pinyin": "yě"
+        },
+        {
+          "hanzi": "看",
+          "pinyin": "kàn"
+        },
+        {
+          "hanzi": "电视",
+          "pinyin": "diànshì"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_SCHOOL_02",
+      "number": 1,
+      "content": "大学生都在大学读书。",
+      "pinyin": "Dàxuéshēng dōu zài dàxué dúshū.",
+      "translation": "Все студенты учатся в университете.",
+      "translationEn": "All university students study at university.",
+      "construction": "подлежащее + 都 + 在 + место + глагол",
+      "cardKeys": [
+        {
+          "hanzi": "大学生",
+          "pinyin": "dàxuéshēng"
+        },
+        {
+          "hanzi": "都",
+          "pinyin": "dōu"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "大学",
+          "pinyin": "dàxué"
+        },
+        {
+          "hanzi": "读书",
+          "pinyin": "dúshū"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_SCHOOL_02",
+      "number": 2,
+      "content": "第二节课几点开始？",
+      "pinyin": "Dì èr jié kè jǐ diǎn kāishǐ?",
+      "translation": "Во сколько начинается второй урок?",
+      "translationEn": "What time does the second class begin?",
+      "construction": "第 + число + счётное слово + вопросительное слово",
+      "cardKeys": [
+        {
+          "hanzi": "第",
+          "pinyin": "dì"
+        },
+        {
+          "hanzi": "二",
+          "pinyin": "èr"
+        },
+        {
+          "hanzi": "课",
+          "pinyin": "kè"
+        },
+        {
+          "hanzi": "几",
+          "pinyin": "jǐ"
+        },
+        {
+          "hanzi": "点",
+          "pinyin": "diǎn"
+        },
+        {
+          "hanzi": "开",
+          "pinyin": "kāi"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_TECH_02",
+      "number": 1,
+      "content": "请开电脑，给我看一下。",
+      "pinyin": "Qǐng kāi diànnǎo, gěi wǒ kàn yíxià.",
+      "translation": "Включи, пожалуйста, компьютер и покажи мне.",
+      "translationEn": "Please turn on the computer and show me.",
+      "construction": "请 + глагол；给 + человек + глагол",
+      "cardKeys": [
+        {
+          "hanzi": "请",
+          "pinyin": "qǐng"
+        },
+        {
+          "hanzi": "开",
+          "pinyin": "kāi"
+        },
+        {
+          "hanzi": "电脑",
+          "pinyin": "diànnǎo"
+        },
+        {
+          "hanzi": "给",
+          "pinyin": "gěi"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "看",
+          "pinyin": "kàn"
+        },
+        {
+          "hanzi": "一下",
+          "pinyin": "yíxià"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_CALL_02",
+      "number": 1,
+      "content": "对不起，我没有你的电话号码。",
+      "pinyin": "Duìbuqǐ, wǒ méiyǒu nǐ de diànhuà hàomǎ.",
+      "translation": "Извини, у меня нет твоего номера телефона.",
+      "translationEn": "Sorry, I do not have your phone number.",
+      "construction": "对不起；没有 + дополнение",
+      "cardKeys": [
+        {
+          "hanzi": "对不起",
+          "pinyin": "duìbuqǐ"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "没有",
+          "pinyin": "méiyǒu"
+        },
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "电话",
+          "pinyin": "diànhuà"
+        },
+        {
+          "hanzi": "号",
+          "pinyin": "hào"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_FAMILY_02",
+      "number": 1,
+      "content": "他儿子今年八岁。",
+      "pinyin": "Tā érzi jīnnián bā suì.",
+      "translation": "Его сыну в этом году восемь лет.",
+      "translationEn": "His son is eight years old this year.",
+      "construction": "человек + 年 + число + 岁",
+      "cardKeys": [
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "儿子",
+          "pinyin": "érzi"
+        },
+        {
+          "hanzi": "今年",
+          "pinyin": "jīnnián"
+        },
+        {
+          "hanzi": "八",
+          "pinyin": "bā"
+        },
+        {
+          "hanzi": "岁",
+          "pinyin": "suì"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_TRAVEL_02",
+      "number": 2,
+      "content": "飞机十分钟后到。",
+      "pinyin": "Fēijī shí fēnzhōng hòu dào.",
+      "translation": "Самолёт прибудет через десять минут.",
+      "translationEn": "The plane arrives in ten minutes.",
+      "construction": "подлежащее + время + 后 + 到",
+      "cardKeys": [
+        {
+          "hanzi": "飞机",
+          "pinyin": "fēijī"
+        },
+        {
+          "hanzi": "十",
+          "pinyin": "shí"
+        },
+        {
+          "hanzi": "分钟",
+          "pinyin": "fēnzhōng"
+        },
+        {
+          "hanzi": "后",
+          "pinyin": "hòu"
+        },
+        {
+          "hanzi": "到",
+          "pinyin": "dào"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_WORK_02",
+      "number": 1,
+      "content": "哥哥的工作非常忙。",
+      "pinyin": "Gēge de gōngzuò fēicháng máng.",
+      "translation": "Старший брат очень занят на работе.",
+      "translationEn": "My older brother is very busy at work.",
+      "construction": "определение + 的 + существительное + 非常 + признак",
+      "cardKeys": [
+        {
+          "hanzi": "哥哥",
+          "pinyin": "gēge"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "工作",
+          "pinyin": "gōngzuò"
+        },
+        {
+          "hanzi": "非常",
+          "pinyin": "fēicháng"
+        },
+        {
+          "hanzi": "忙",
+          "pinyin": "máng"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_HOME_02",
+      "number": 3,
+      "content": "狗在外边，猫在房间里。",
+      "pinyin": "Gǒu zài wàibian, māo zài fángjiān lǐ.",
+      "translation": "Собака на улице, а кошка в комнате.",
+      "translationEn": "The dog is outside, and the cat is in the room.",
+      "construction": "существительное + 在 + место",
+      "cardKeys": [
+        {
+          "hanzi": "狗",
+          "pinyin": "gǒu"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "外边",
+          "pinyin": "wàibian"
+        },
+        {
+          "hanzi": "猫",
+          "pinyin": "māo"
+        },
+        {
+          "hanzi": "房间",
+          "pinyin": "fángjiān"
+        },
+        {
+          "hanzi": "里",
+          "pinyin": "lǐ"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_COUNTRY_02",
+      "number": 1,
+      "content": "这个国家很大。",
+      "pinyin": "Zhège guójiā hěn dà.",
+      "translation": "Эта страна очень большая.",
+      "translationEn": "This country is very large.",
+      "construction": "这 + счётное слово + существительное + 很 + признак",
+      "cardKeys": [
+        {
+          "hanzi": "这个",
+          "pinyin": "zhège"
+        },
+        {
+          "hanzi": "国",
+          "pinyin": "guó"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "大",
+          "pinyin": "dà"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_TRAVEL_02",
+      "number": 3,
+      "content": "我会开车，也可以坐出租车。",
+      "pinyin": "Wǒ huì kāichē, yě kěyǐ zuò chūzūchē.",
+      "translation": "Я умею водить машину, а также могу взять такси.",
+      "translationEn": "I can drive, and I can also take a taxi.",
+      "construction": "会 / 可以 + глагол；也",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "会",
+          "pinyin": "huì"
+        },
+        {
+          "hanzi": "开车",
+          "pinyin": "kāichē"
+        },
+        {
+          "hanzi": "也",
+          "pinyin": "yě"
+        },
+        {
+          "hanzi": "可以",
+          "pinyin": "kěyǐ"
+        },
+        {
+          "hanzi": "坐",
+          "pinyin": "zuò"
+        },
+        {
+          "hanzi": "出租车",
+          "pinyin": "chūzūchē"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_FOOD_02",
+      "number": 1,
+      "content": "请给我一杯牛奶和一碗面条儿。",
+      "pinyin": "Qǐng gěi wǒ yì bēi niúnǎi hé yì wǎn miàntiáor.",
+      "translation": "Дайте мне, пожалуйста, стакан молока и миску лапши.",
+      "translationEn": "Please give me a glass of milk and a bowl of noodles.",
+      "construction": "请 + 给 + человек + количество + существительное",
+      "cardKeys": [
+        {
+          "hanzi": "请",
+          "pinyin": "qǐng"
+        },
+        {
+          "hanzi": "给",
+          "pinyin": "gěi"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "杯子",
+          "pinyin": "bēizi"
+        },
+        {
+          "hanzi": "牛奶",
+          "pinyin": "niúnǎi"
+        },
+        {
+          "hanzi": "和",
+          "pinyin": "hé"
+        },
+        {
+          "hanzi": "面条儿",
+          "pinyin": "miàntiáor"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_FAMILY_02",
+      "number": 2,
+      "content": "你家人有几个孩子？",
+      "pinyin": "Nǐ jiārén yǒu jǐ ge háizi?",
+      "translation": "Сколько детей в твоей семье?",
+      "translationEn": "How many children are in your family?",
+      "construction": "人 + 有 + 几 + счётное слово + существительное",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "家人",
+          "pinyin": "jiārén"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "几",
+          "pinyin": "jǐ"
+        },
+        {
+          "hanzi": "孩子",
+          "pinyin": "háizi"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_WEATHER_02",
+      "number": 1,
+      "content": "今天下雨，明天会下雪吗？",
+      "pinyin": "Jīntiān xiàyǔ, míngtiān huì xiàxuě ma?",
+      "translation": "Сегодня идёт дождь, а завтра будет снег?",
+      "translationEn": "It is raining today; will it snow tomorrow?",
+      "construction": "время + погода；会 + глагол + 吗",
+      "cardKeys": [
+        {
+          "hanzi": "今天",
+          "pinyin": "jīntiān"
+        },
+        {
+          "hanzi": "下雨",
+          "pinyin": "xià yǔ"
+        },
+        {
+          "hanzi": "明天",
+          "pinyin": "míngtiān"
+        },
+        {
+          "hanzi": "会",
+          "pinyin": "huì"
+        },
+        {
+          "hanzi": "下",
+          "pinyin": "xià"
+        },
+        {
+          "hanzi": "雪",
+          "pinyin": "xuě"
+        },
+        {
+          "hanzi": "吗",
+          "pinyin": "ma"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_CLOTHES_02",
+      "number": 1,
+      "content": "您觉得这件衣服怎么样？",
+      "pinyin": "Nín juéde zhè jiàn yīfu zěnmeyàng?",
+      "translation": "Как вам эта одежда?",
+      "translationEn": "What do you think of this item of clothing?",
+      "construction": "您觉得 + 这 + счётное слово + существительное + 怎么样",
+      "cardKeys": [
+        {
+          "hanzi": "您",
+          "pinyin": "nín"
+        },
+        {
+          "hanzi": "觉得",
+          "pinyin": "juéde"
+        },
+        {
+          "hanzi": "这",
+          "pinyin": "zhè"
+        },
+        {
+          "hanzi": "件",
+          "pinyin": "jiàn"
+        },
+        {
+          "hanzi": "衣服",
+          "pinyin": "yīfu"
+        },
+        {
+          "hanzi": "怎么样",
+          "pinyin": "zěnmeyàng"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_PEOPLE_02",
+      "number": 1,
+      "content": "那边那个男的是谁？",
+      "pinyin": "Nàbiān nàge nán de shì shéi?",
+      "translation": "Кто тот мужчина там?",
+      "translationEn": "Who is that man over there?",
+      "construction": "место + 那个 + человек + 是谁",
+      "cardKeys": [
+        {
+          "hanzi": "那边",
+          "pinyin": "nàbiān"
+        },
+        {
+          "hanzi": "那个",
+          "pinyin": "nàge"
+        },
+        {
+          "hanzi": "男",
+          "pinyin": "nán"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "谁",
+          "pinyin": "shéi/shuí"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_PEOPLE_02",
+      "number": 2,
+      "content": "她是我女朋友，他是我男朋友。",
+      "pinyin": "Tā shì wǒ nǚpéngyou, tā shì wǒ nánpéngyou.",
+      "translation": "Она моя девушка, а он мой парень.",
+      "translationEn": "She is my girlfriend, and he is my boyfriend.",
+      "construction": "подлежащее + 是 + определение",
+      "cardKeys": [
+        {
+          "hanzi": "她",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "女朋友",
+          "pinyin": "nǚpéngyou"
+        },
+        {
+          "hanzi": "他",
+          "pinyin": "tā"
+        },
+        {
+          "hanzi": "男朋友",
+          "pinyin": "nánpéngyou"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_SHOP_02",
+      "number": 2,
+      "content": "这个苹果很便宜，那个太贵了。",
+      "pinyin": "Zhège píngguǒ hěn piányi, nàge tài guì le.",
+      "translation": "Это яблоко очень дешёвое, а то слишком дорогое.",
+      "translationEn": "This apple is very cheap, while that one is too expensive.",
+      "construction": "很 + признак；太 + признак + 了",
+      "cardKeys": [
+        {
+          "hanzi": "这个",
+          "pinyin": "zhège"
+        },
+        {
+          "hanzi": "苹果",
+          "pinyin": "píngguǒ"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "便宜",
+          "pinyin": "piányi"
+        },
+        {
+          "hanzi": "那个",
+          "pinyin": "nàge"
+        },
+        {
+          "hanzi": "太",
+          "pinyin": "tài"
+        },
+        {
+          "hanzi": "贵",
+          "pinyin": "guì"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_SHOP_02",
+      "number": 3,
+      "content": "请问，哪里有书店？",
+      "pinyin": "Qǐngwèn, nǎlǐ yǒu shūdiàn?",
+      "translation": "Скажите, пожалуйста, где есть книжный магазин?",
+      "translationEn": "Excuse me, where is there a bookstore?",
+      "construction": "请问；哪里 + 有 + существительное",
+      "cardKeys": [
+        {
+          "hanzi": "请问",
+          "pinyin": "qǐngwèn"
+        },
+        {
+          "hanzi": "哪里",
+          "pinyin": "nǎlǐ"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "书店",
+          "pinyin": "shūdiàn"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_COUNTRY_02",
+      "number": 2,
+      "content": "去年我去过中国，今年在这里学习中文。",
+      "pinyin": "Qùnián wǒ qù guo Zhōngguó, jīnnián zài zhèlǐ xuéxí Zhōngwén.",
+      "translation": "В прошлом году я был в Китае, а в этом году изучаю здесь китайский язык.",
+      "translationEn": "Last year I went to China; this year I study Chinese here.",
+      "construction": "прошлое время；время + 在 + место + 学习",
+      "cardKeys": [
+        {
+          "hanzi": "去年",
+          "pinyin": "qùnián"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "中国",
+          "pinyin": "Zhōngguó"
+        },
+        {
+          "hanzi": "今年",
+          "pinyin": "jīnnián"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "这里",
+          "pinyin": "zhèlǐ"
+        },
+        {
+          "hanzi": "学习",
+          "pinyin": "xuéxí"
+        },
+        {
+          "hanzi": "中文",
+          "pinyin": "Zhōngwén"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_DAY_02",
+      "number": 1,
+      "content": "早上七点起床，晚上十点睡觉。",
+      "pinyin": "Zǎoshang qī diǎn qǐchuáng, wǎnshang shí diǎn shuìjiào.",
+      "translation": "Утром в семь я встаю, а вечером в десять ложусь спать.",
+      "translationEn": "I get up at seven in the morning and sleep at ten in the evening.",
+      "construction": "время + глагол；время + глагол",
+      "cardKeys": [
+        {
+          "hanzi": "早上",
+          "pinyin": "zǎoshang"
+        },
+        {
+          "hanzi": "七",
+          "pinyin": "qī"
+        },
+        {
+          "hanzi": "点",
+          "pinyin": "diǎn"
+        },
+        {
+          "hanzi": "起床",
+          "pinyin": "qǐchuáng"
+        },
+        {
+          "hanzi": "晚上",
+          "pinyin": "wǎnshang"
+        },
+        {
+          "hanzi": "十",
+          "pinyin": "shí"
+        },
+        {
+          "hanzi": "睡觉",
+          "pinyin": "shuìjiào"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_TIME_02",
+      "number": 2,
+      "content": "现在是上午九点半。",
+      "pinyin": "Xiànzài shì shàngwǔ jiǔ diǎn bàn.",
+      "translation": "Сейчас половина десятого утра.",
+      "translationEn": "It is half past nine in the morning now.",
+      "construction": "现在 + 是 + время",
+      "cardKeys": [
+        {
+          "hanzi": "现在",
+          "pinyin": "xiànzài"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "上午",
+          "pinyin": "shàngwǔ"
+        },
+        {
+          "hanzi": "九",
+          "pinyin": "jiǔ"
+        },
+        {
+          "hanzi": "点",
+          "pinyin": "diǎn"
+        },
+        {
+          "hanzi": "半",
+          "pinyin": "bàn"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_SCHOOL_02",
+      "number": 3,
+      "content": "小朋友在小学上学，小学生都很可爱。",
+      "pinyin": "Xiǎopéngyou zài xiǎoxué shàngxué, xiǎoxuéshēng dōu hěn kě’ài.",
+      "translation": "Малыши ходят в начальную школу, и все младшие школьники очень милые.",
+      "translationEn": "Children attend primary school, and all primary school pupils are very cute.",
+      "construction": "在 + место + глагол；都 + 很 + признак",
+      "cardKeys": [
+        {
+          "hanzi": "小朋友",
+          "pinyin": "xiǎopéngyǒu"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "小学",
+          "pinyin": "xiǎoxué"
+        },
+        {
+          "hanzi": "上学",
+          "pinyin": "shàngxué"
+        },
+        {
+          "hanzi": "小学生",
+          "pinyin": "xiǎoxuéshēng"
+        },
+        {
+          "hanzi": "都",
+          "pinyin": "dōu"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_WRITING_02",
+      "number": 1,
+      "content": "我想写一些汉字。",
+      "pinyin": "Wǒ xiǎng xiě yìxiē Hànzì.",
+      "translation": "Я хочу написать несколько китайских иероглифов.",
+      "translationEn": "I want to write some Chinese characters.",
+      "construction": "想 + глагол + 一些 + существительное",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "想",
+          "pinyin": "xiǎng"
+        },
+        {
+          "hanzi": "写",
+          "pinyin": "xiě"
+        },
+        {
+          "hanzi": "一些",
+          "pinyin": "yìxiē"
+        },
+        {
+          "hanzi": "汉字",
+          "pinyin": "Hànzì"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_WEEK_02",
+      "number": 1,
+      "content": "星期日我们休息，星期一上班。",
+      "pinyin": "Xīngqīrì wǒmen xiūxi, xīngqī yī shàngbān.",
+      "translation": "В воскресенье мы отдыхаем, а в понедельник работаем.",
+      "translationEn": "We rest on Sunday and work on Monday.",
+      "construction": "день недели + подлежащее + глагол",
+      "cardKeys": [
+        {
+          "hanzi": "星期日",
+          "pinyin": "xīngqīrì"
+        },
+        {
+          "hanzi": "我们",
+          "pinyin": "wǒmen"
+        },
+        {
+          "hanzi": "休息",
+          "pinyin": "xiūxi"
+        },
+        {
+          "hanzi": "星期",
+          "pinyin": "xīngqī"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "上班",
+          "pinyin": "shàngbān"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_HOME_02",
+      "number": 4,
+      "content": "下班以后，我回家做饭。",
+      "pinyin": "Xiàbān yǐhòu, wǒ huí jiā zuò fàn.",
+      "translation": "После работы я возвращаюсь домой готовить.",
+      "translationEn": "After work, I go home to cook.",
+      "construction": "глагол + 以后；回家 + глагол",
+      "cardKeys": [
+        {
+          "hanzi": "下班",
+          "pinyin": "xiàbān"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "回",
+          "pinyin": "huí"
+        },
+        {
+          "hanzi": "家",
+          "pinyin": "jiā"
+        },
+        {
+          "hanzi": "做饭",
+          "pinyin": "zuò fàn"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_FOOD_02",
+      "number": 2,
+      "content": "晚饭后请再喝一点儿茶。",
+      "pinyin": "Wǎnfàn hòu qǐng zài hē yìdiǎnr chá.",
+      "translation": "После ужина выпейте, пожалуйста, ещё немного чая.",
+      "translationEn": "Please have a little more tea after dinner.",
+      "construction": "время + 后 + 请 + 再 + глагол + 一点儿",
+      "cardKeys": [
+        {
+          "hanzi": "晚饭",
+          "pinyin": "wǎnfàn"
+        },
+        {
+          "hanzi": "后",
+          "pinyin": "hòu"
+        },
+        {
+          "hanzi": "请",
+          "pinyin": "qǐng"
+        },
+        {
+          "hanzi": "再",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "喝",
+          "pinyin": "hē"
+        },
+        {
+          "hanzi": "一点儿",
+          "pinyin": "yìdiǎnr"
+        },
+        {
+          "hanzi": "茶",
+          "pinyin": "chá"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_HOME_02",
+      "number": 5,
+      "content": "先生，请坐在椅子上。",
+      "pinyin": "Xiānsheng, qǐng zuò zài yǐzi shàng.",
+      "translation": "Господин, пожалуйста, садитесь на стул.",
+      "translationEn": "Sir, please sit on the chair.",
+      "construction": "обращение；请 + глагол + 在 + место",
+      "cardKeys": [
+        {
+          "hanzi": "先生",
+          "pinyin": "xiānsheng"
+        },
+        {
+          "hanzi": "请",
+          "pinyin": "qǐng"
+        },
+        {
+          "hanzi": "坐",
+          "pinyin": "zuò"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "椅子",
+          "pinyin": "yǐzi"
+        },
+        {
+          "hanzi": "上",
+          "pinyin": "shàng"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_QUESTION_02",
+      "number": 1,
+      "content": "这个问题我不知道。",
+      "pinyin": "Zhège wèntí wǒ bù zhīdào.",
+      "translation": "Я не знаю ответа на этот вопрос.",
+      "translationEn": "I do not know the answer to this question.",
+      "construction": "тема + подлежащее + 不 + 知道",
+      "cardKeys": [
+        {
+          "hanzi": "这个",
+          "pinyin": "zhège"
+        },
+        {
+          "hanzi": "问题",
+          "pinyin": "wèntí"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "不",
+          "pinyin": "bù"
+        },
+        {
+          "hanzi": "知道",
+          "pinyin": "zhīdào"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_MEALS_02",
+      "number": 1,
+      "content": "今天中午吃午饭，晚上吃晚饭。",
+      "pinyin": "Jīntiān zhōngwǔ chī wǔfàn, wǎnshang chī wǎnfàn.",
+      "translation": "Сегодня в полдень я ем обед, а вечером — ужин.",
+      "translationEn": "Today I have lunch at noon and dinner in the evening.",
+      "construction": "время + 吃 + приём пищи",
+      "cardKeys": [
+        {
+          "hanzi": "今天",
+          "pinyin": "jīntiān"
+        },
+        {
+          "hanzi": "中午",
+          "pinyin": "zhōngwǔ"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "午饭",
+          "pinyin": "wǔfàn"
+        },
+        {
+          "hanzi": "晚上",
+          "pinyin": "wǎnshang"
+        },
+        {
+          "hanzi": "晚饭",
+          "pinyin": "wǎnfàn"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_TECH_02",
+      "number": 2,
+      "content": "请找一下我的手机。",
+      "pinyin": "Qǐng zhǎo yíxià wǒ de shǒujī.",
+      "translation": "Пожалуйста, найдите мой мобильный телефон.",
+      "translationEn": "Please look for my mobile phone.",
+      "construction": "请 + глагол + 一下 + определение",
+      "cardKeys": [
+        {
+          "hanzi": "请",
+          "pinyin": "qǐng"
+        },
+        {
+          "hanzi": "找",
+          "pinyin": "zhǎo"
+        },
+        {
+          "hanzi": "一下",
+          "pinyin": "yíxià"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "手机",
+          "pinyin": "shǒujī"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_WEATHER_02",
+      "number": 2,
+      "content": "天气有点儿热，可是水很凉。",
+      "pinyin": "Tiānqì yǒudiǎnr rè, kěshì shuǐ hěn liáng.",
+      "translation": "Погода немного жаркая, но вода очень холодная.",
+      "translationEn": "The weather is a little hot, but the water is very cold.",
+      "construction": "有点儿 + признак；可是",
+      "cardKeys": [
+        {
+          "hanzi": "天气",
+          "pinyin": "tiānqì"
+        },
+        {
+          "hanzi": "有点儿",
+          "pinyin": "yǒudiǎnr"
+        },
+        {
+          "hanzi": "热",
+          "pinyin": "rè"
+        },
+        {
+          "hanzi": "水",
+          "pinyin": "shuǐ"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_FOOD_02",
+      "number": 3,
+      "content": "这个水果很好吃。",
+      "pinyin": "Zhège shuǐguǒ hěn hǎochī.",
+      "translation": "Этот фрукт очень вкусный.",
+      "translationEn": "This fruit is very tasty.",
+      "construction": "这 + счётное слово + существительное + 很 + 好吃",
+      "cardKeys": [
+        {
+          "hanzi": "这个",
+          "pinyin": "zhège"
+        },
+        {
+          "hanzi": "水果",
+          "pinyin": "shuǐguǒ"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "好吃",
+          "pinyin": "hǎochī"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_HOBBY_02",
+      "number": 2,
+      "content": "你们想玩儿什么？",
+      "pinyin": "Nǐmen xiǎng wánr shénme?",
+      "translation": "Во что вы хотите поиграть?",
+      "translationEn": "What do you want to play?",
+      "construction": "подлежащее + 想 + глагол + 什么",
+      "cardKeys": [
+        {
+          "hanzi": "你们",
+          "pinyin": "nǐmen"
+        },
+        {
+          "hanzi": "想",
+          "pinyin": "xiǎng"
+        },
+        {
+          "hanzi": "玩",
+          "pinyin": "wán"
+        },
+        {
+          "hanzi": "什么",
+          "pinyin": "shénme"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_CALL_02",
+      "number": 2,
+      "content": "昨天晚上我听见你说话。",
+      "pinyin": "Zuótiān wǎnshang wǒ tīngjiàn nǐ shuōhuà.",
+      "translation": "Вчера вечером я слышал, как ты разговаривал.",
+      "translationEn": "I heard you speaking last night.",
+      "construction": "время + подлежащее + 听见 + человек + 说话",
+      "cardKeys": [
+        {
+          "hanzi": "昨天",
+          "pinyin": "zuótiān"
+        },
+        {
+          "hanzi": "晚上",
+          "pinyin": "wǎnshang"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "听见",
+          "pinyin": "tīngjiàn"
+        },
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "说话",
+          "pinyin": "shuōhuà"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_HOBBY_02",
+      "number": 3,
+      "content": "我想要一只小狗，不要猫。",
+      "pinyin": "Wǒ xiǎng yào yì zhī xiǎo gǒu, bú yào māo.",
+      "translation": "Я хочу маленькую собаку, а не кошку.",
+      "translationEn": "I want a small dog, not a cat.",
+      "construction": "想要 + количество + существительное；不要",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "想",
+          "pinyin": "xiǎng"
+        },
+        {
+          "hanzi": "要",
+          "pinyin": "yào"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "只",
+          "pinyin": "zhī"
+        },
+        {
+          "hanzi": "小",
+          "pinyin": "xiǎo"
+        },
+        {
+          "hanzi": "狗",
+          "pinyin": "gǒu"
+        },
+        {
+          "hanzi": "不要",
+          "pinyin": "búyào"
+        },
+        {
+          "hanzi": "猫",
+          "pinyin": "māo"
+        }
+      ]
+    },
+    {
+      "textKey": "H1_CLASS_02",
+      "number": 1,
+      "content": "老师问：谁会说中文？",
+      "pinyin": "Lǎoshī wèn: shéi huì shuō Zhōngwén?",
+      "translation": "Учитель спрашивает: кто умеет говорить по-китайски?",
+      "translationEn": "The teacher asks: who can speak Chinese?",
+      "construction": "人 + 问；谁 + 会 + 说 + язык",
+      "cardKeys": [
+        {
+          "hanzi": "老师",
+          "pinyin": "lǎoshī"
+        },
+        {
+          "hanzi": "问",
+          "pinyin": "wèn"
+        },
+        {
+          "hanzi": "谁",
+          "pinyin": "shéi/shuí"
+        },
+        {
+          "hanzi": "会",
+          "pinyin": "huì"
+        },
+        {
+          "hanzi": "说",
+          "pinyin": "shuō"
+        },
+        {
+          "hanzi": "中文",
+          "pinyin": "Zhōngwén"
+        }
+      ]
+    }
+  ]
+}

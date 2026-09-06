@@ -1,0 +1,52 @@
+{
+  "generatedFrom": [
+    "hsk_seed.json",
+    "hsk1_phrases_seed.json"
+  ],
+  "totalPhrases": 27,
+  "coverageByLevel": [
+    {
+      "level": "HSK-1",
+      "totalCards": 300,
+      "coveredCards": 87,
+      "pendingCards": 213,
+      "coveragePercent": 29.0
+    },
+    {
+      "level": "HSK-2",
+      "totalCards": 199,
+      "coveredCards": 0,
+      "pendingCards": 199,
+      "coveragePercent": 0.0
+    },
+    {
+      "level": "HSK-3",
+      "totalCards": 499,
+      "coveredCards": 0,
+      "pendingCards": 499,
+      "coveragePercent": 0.0
+    },
+    {
+      "level": "HSK-4",
+      "totalCards": 1000,
+      "coveredCards": 0,
+      "pendingCards": 1000,
+      "coveragePercent": 0.0
+    },
+    {
+      "level": "HSK-5",
+      "totalCards": 1600,
+      "coveredCards": 2,
+      "pendingCards": 1598,
+      "coveragePercent": 0.12
+    },
+    {
+      "level": "HSK-6",
+      "totalCards": 1800,
+      "coveredCards": 0,
+      "pendingCards": 1800,
+      "coveragePercent": 0.0
+    }
+  ],
+  "totalCoveredCards": 1
+}

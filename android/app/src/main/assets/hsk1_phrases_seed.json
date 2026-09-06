@@ -1,0 +1,904 @@
+{
+  "phrases": [
+    {
+      "textKey": "H1_INTRO_01",
+      "number": 1,
+      "content": "你好！我是老师。",
+      "pinyin": "Nǐ hǎo! Wǒ shì lǎoshī.",
+      "translation": "Здравствуйте! Я учитель.",
+      "construction": "приветствие + 我是 + профессия",
+      "cardKeys": [
+        {
+          "hanzi": "你好",
+          "pinyin": "nǐ hǎo"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "是",
+          "pinyin": "shì"
+        },
+        {
+          "hanzi": "老师",
+          "pinyin": "lǎoshī"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_INTRO_01",
+      "number": 2,
+      "content": "你叫什么名字？",
+      "pinyin": "Nǐ jiào shénme míngzi?",
+      "translation": "Как тебя зовут?",
+      "construction": "вопрос: 你叫 + 什么 + 名字",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "叫",
+          "pinyin": "jiào"
+        },
+        {
+          "hanzi": "什么",
+          "pinyin": "shénme"
+        },
+        {
+          "hanzi": "名字",
+          "pinyin": "míngzi"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_INTRO_01",
+      "number": 3,
+      "content": "我很高兴认识你。",
+      "pinyin": "Wǒ hěn gāoxìng rènshi nǐ.",
+      "translation": "Я очень рад познакомиться с тобой.",
+      "construction": "很高兴 + глагол",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "高兴",
+          "pinyin": "gāoxìng"
+        },
+        {
+          "hanzi": "认识",
+          "pinyin": "rènshi"
+        },
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_FAMILY_01",
+      "number": 1,
+      "content": "我家有四口人。",
+      "pinyin": "Wǒ jiā yǒu sì kǒu rén.",
+      "translation": "В моей семье четыре человека.",
+      "construction": "место + 有 + число + счётное слово + существительное",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "家",
+          "pinyin": "jiā"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "四",
+          "pinyin": "sì"
+        },
+        {
+          "hanzi": "口",
+          "pinyin": "kǒu"
+        },
+        {
+          "hanzi": "人",
+          "pinyin": "rén"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_FAMILY_01",
+      "number": 2,
+      "content": "爸爸和妈妈在家。",
+      "pinyin": "Bàba hé māma zài jiā.",
+      "translation": "Папа и мама дома.",
+      "construction": "подлежащее + 和 + подлежащее + 在 + место",
+      "cardKeys": [
+        {
+          "hanzi": "爸爸",
+          "pinyin": "bàba"
+        },
+        {
+          "hanzi": "和",
+          "pinyin": "hé"
+        },
+        {
+          "hanzi": "妈妈",
+          "pinyin": "māma"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "家",
+          "pinyin": "jiā"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_FAMILY_01",
+      "number": 3,
+      "content": "我有一个弟弟和一个姐姐。",
+      "pinyin": "Wǒ yǒu yí ge dìdi hé yí ge jiějie.",
+      "translation": "У меня есть младший брат и старшая сестра.",
+      "construction": "有 + число + 个 + родственник",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "有",
+          "pinyin": "yǒu"
+        },
+        {
+          "hanzi": "一",
+          "pinyin": "yī"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        },
+        {
+          "hanzi": "弟弟",
+          "pinyin": "dìdi"
+        },
+        {
+          "hanzi": "和",
+          "pinyin": "hé"
+        },
+        {
+          "hanzi": "姐姐",
+          "pinyin": "jiějie"
+        }
+      ],
+      "exerciseTypes": "SENTENCE_ORDER"
+    },
+    {
+      "textKey": "H1_SCHOOL_01",
+      "number": 1,
+      "content": "我在学校学习汉语。",
+      "pinyin": "Wǒ zài xuéxiào xuéxí Hànyǔ.",
+      "translation": "Я изучаю китайский в школе.",
+      "construction": "подлежащее + 在 + место + глагол + дополнение",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "学校",
+          "pinyin": "xuéxiào"
+        },
+        {
+          "hanzi": "学习",
+          "pinyin": "xuéxí"
+        },
+        {
+          "hanzi": "汉语",
+          "pinyin": "Hànyǔ"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SCHOOL_01",
+      "number": 2,
+      "content": "老师今天上课吗？",
+      "pinyin": "Lǎoshī jīntiān shàngkè ma?",
+      "translation": "Учитель сегодня ведёт урок?",
+      "construction": "вопрос с 吗",
+      "cardKeys": [
+        {
+          "hanzi": "老师",
+          "pinyin": "lǎoshī"
+        },
+        {
+          "hanzi": "今天",
+          "pinyin": "jīntiān"
+        },
+        {
+          "hanzi": "上课",
+          "pinyin": "shàngkè"
+        },
+        {
+          "hanzi": "吗",
+          "pinyin": "ma"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SCHOOL_01",
+      "number": 3,
+      "content": "下午三点我们下课。",
+      "pinyin": "Xiàwǔ sān diǎn wǒmen xiàkè.",
+      "translation": "В три часа дня мы заканчиваем урок.",
+      "construction": "время + подлежащее + глагол",
+      "cardKeys": [
+        {
+          "hanzi": "下午",
+          "pinyin": "xiàwǔ"
+        },
+        {
+          "hanzi": "三",
+          "pinyin": "sān"
+        },
+        {
+          "hanzi": "点",
+          "pinyin": "diǎn"
+        },
+        {
+          "hanzi": "我们",
+          "pinyin": "wǒmen"
+        },
+        {
+          "hanzi": "下课",
+          "pinyin": "xiàkè"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_DAY_01",
+      "number": 1,
+      "content": "今天星期天，天气很好。",
+      "pinyin": "Jīntiān xīngqītiān, tiānqì hěn hǎo.",
+      "translation": "Сегодня воскресенье, погода очень хорошая.",
+      "construction": "время；тема + 很 + признак",
+      "cardKeys": [
+        {
+          "hanzi": "今天",
+          "pinyin": "jīntiān"
+        },
+        {
+          "hanzi": "星期天",
+          "pinyin": "xīngqītiān"
+        },
+        {
+          "hanzi": "天气",
+          "pinyin": "tiānqì"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "好",
+          "pinyin": "hǎo"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_DAY_01",
+      "number": 2,
+      "content": "外边很冷，你穿衣服了吗？",
+      "pinyin": "Wàibian hěn lěng, nǐ chuān yīfu le ma?",
+      "translation": "На улице очень холодно, ты надел одежду?",
+      "construction": "признак；глагол + 了 + 吗",
+      "cardKeys": [
+        {
+          "hanzi": "外边",
+          "pinyin": "wàibian"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "冷",
+          "pinyin": "lěng"
+        },
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "穿",
+          "pinyin": "chuān"
+        },
+        {
+          "hanzi": "衣服",
+          "pinyin": "yīfu"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        },
+        {
+          "hanzi": "吗",
+          "pinyin": "ma"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_DAY_01",
+      "number": 3,
+      "content": "我想在家看电影。",
+      "pinyin": "Wǒ xiǎng zài jiā kàn diànyǐng.",
+      "translation": "Я хочу смотреть фильм дома.",
+      "construction": "想 + 在 + место + глагол + дополнение",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "想",
+          "pinyin": "xiǎng"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "家",
+          "pinyin": "jiā"
+        },
+        {
+          "hanzi": "看",
+          "pinyin": "kàn"
+        },
+        {
+          "hanzi": "电影",
+          "pinyin": "diànyǐng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_FOOD_01",
+      "number": 1,
+      "content": "我想喝茶，你想喝水吗？",
+      "pinyin": "Wǒ xiǎng hē chá, nǐ xiǎng hē shuǐ ma?",
+      "translation": "Я хочу пить чай, а ты хочешь пить воду?",
+      "construction": "два простых вопроса с 想 и 吗",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "想",
+          "pinyin": "xiǎng"
+        },
+        {
+          "hanzi": "喝",
+          "pinyin": "hē"
+        },
+        {
+          "hanzi": "茶",
+          "pinyin": "chá"
+        },
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "水",
+          "pinyin": "shuǐ"
+        },
+        {
+          "hanzi": "吗",
+          "pinyin": "ma"
+        }
+      ],
+      "exerciseTypes": "SENTENCE_ORDER"
+    },
+    {
+      "textKey": "H1_FOOD_01",
+      "number": 2,
+      "content": "我想吃米饭。",
+      "pinyin": "Wǒ xiǎng chī mǐfàn.",
+      "translation": "Я хочу поесть риса.",
+      "construction": "想 + глагол + дополнение",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "想",
+          "pinyin": "xiǎng"
+        },
+        {
+          "hanzi": "吃",
+          "pinyin": "chī"
+        },
+        {
+          "hanzi": "米饭",
+          "pinyin": "mǐfàn"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_FOOD_01",
+      "number": 3,
+      "content": "这家饭店的包子很好吃。",
+      "pinyin": "Zhè jiā fàndiàn de bāozi hěn hǎochī.",
+      "translation": "Баоцзы в этом ресторане очень вкусные.",
+      "construction": "这 + счётное слово + существительное + 的 + существительное",
+      "cardKeys": [
+        {
+          "hanzi": "这",
+          "pinyin": "zhè"
+        },
+        {
+          "hanzi": "家",
+          "pinyin": "jiā"
+        },
+        {
+          "hanzi": "饭店",
+          "pinyin": "fàndiàn"
+        },
+        {
+          "hanzi": "的",
+          "pinyin": "de"
+        },
+        {
+          "hanzi": "包子",
+          "pinyin": "bāozi"
+        },
+        {
+          "hanzi": "很",
+          "pinyin": "hěn"
+        },
+        {
+          "hanzi": "好吃",
+          "pinyin": "hǎochī"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SHOP_01",
+      "number": 1,
+      "content": "这个苹果多少钱？",
+      "pinyin": "Zhège píngguǒ duōshao qián?",
+      "translation": "Сколько стоит это яблоко?",
+      "construction": "这 + счётное слово + предмет + 多少 + 钱",
+      "cardKeys": [
+        {
+          "hanzi": "这个",
+          "pinyin": "zhège"
+        },
+        {
+          "hanzi": "苹果",
+          "pinyin": "píngguǒ"
+        },
+        {
+          "hanzi": "多少",
+          "pinyin": "duōshao"
+        },
+        {
+          "hanzi": "钱",
+          "pinyin": "qián"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SHOP_01",
+      "number": 2,
+      "content": "十块钱，太贵了。",
+      "pinyin": "Shí kuài qián, tài guì le.",
+      "translation": "Десять юаней — слишком дорого.",
+      "construction": "цена；太 + признак + 了",
+      "cardKeys": [
+        {
+          "hanzi": "十",
+          "pinyin": "shí"
+        },
+        {
+          "hanzi": "块",
+          "pinyin": "kuài"
+        },
+        {
+          "hanzi": "钱",
+          "pinyin": "qián"
+        },
+        {
+          "hanzi": "太",
+          "pinyin": "tài"
+        },
+        {
+          "hanzi": "贵",
+          "pinyin": "guì"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_SHOP_01",
+      "number": 3,
+      "content": "那我买两个。",
+      "pinyin": "Nà wǒ mǎi liǎng ge.",
+      "translation": "Тогда я куплю два.",
+      "construction": "那 + подлежащее + глагол + число + счётное слово",
+      "cardKeys": [
+        {
+          "hanzi": "那",
+          "pinyin": "nà"
+        },
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "买",
+          "pinyin": "mǎi"
+        },
+        {
+          "hanzi": "两",
+          "pinyin": "liǎng"
+        },
+        {
+          "hanzi": "个",
+          "pinyin": "gè"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_TRAVEL_01",
+      "number": 1,
+      "content": "你怎么去公司？",
+      "pinyin": "Nǐ zěnme qù gōngsī?",
+      "translation": "Как ты добираешься до компании?",
+      "construction": "怎么 + глагол + место",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "怎么",
+          "pinyin": "zěnme"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "公司",
+          "pinyin": "gōngsī"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_TRAVEL_01",
+      "number": 2,
+      "content": "我坐火车去学校。",
+      "pinyin": "Wǒ zuò huǒchē qù xuéxiào.",
+      "translation": "Я еду в школу на поезде.",
+      "construction": "坐 + транспорт + 去 + место",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "坐",
+          "pinyin": "zuò"
+        },
+        {
+          "hanzi": "火车",
+          "pinyin": "huǒchē"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "学校",
+          "pinyin": "xuéxiào"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_TRAVEL_01",
+      "number": 3,
+      "content": "请问，商店在哪儿？",
+      "pinyin": "Qǐngwèn, shāngdiàn zài nǎr?",
+      "translation": "Скажите, пожалуйста, где магазин?",
+      "construction": "请问；место + 在 + 哪儿",
+      "cardKeys": [
+        {
+          "hanzi": "请问",
+          "pinyin": "qǐngwèn"
+        },
+        {
+          "hanzi": "商店",
+          "pinyin": "shāngdiàn"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "哪儿",
+          "pinyin": "nǎr"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_CALL_01",
+      "number": 1,
+      "content": "喂，你在做什么？",
+      "pinyin": "Wèi, nǐ zài zuò shénme?",
+      "translation": "Алло, что ты делаешь?",
+      "construction": "在 + глагол；вопрос 什么",
+      "cardKeys": [
+        {
+          "hanzi": "喂",
+          "pinyin": "wèi"
+        },
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "在",
+          "pinyin": "zài"
+        },
+        {
+          "hanzi": "做",
+          "pinyin": "zuò"
+        },
+        {
+          "hanzi": "什么",
+          "pinyin": "shénme"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_CALL_01",
+      "number": 2,
+      "content": "我正在给朋友打电话。",
+      "pinyin": "Wǒ zhèngzài gěi péngyou dǎ diànhuà.",
+      "translation": "Я как раз звоню другу.",
+      "construction": "正在 + 给 + человек + глагол",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "正在",
+          "pinyin": "zhèngzài"
+        },
+        {
+          "hanzi": "给",
+          "pinyin": "gěi"
+        },
+        {
+          "hanzi": "朋友",
+          "pinyin": "péngyou"
+        },
+        {
+          "hanzi": "打电话",
+          "pinyin": "dǎ diànhuà"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_CALL_01",
+      "number": 3,
+      "content": "晚上再见！",
+      "pinyin": "Wǎnshang zàijiàn!",
+      "translation": "До вечера!",
+      "construction": "время + 再见",
+      "cardKeys": [
+        {
+          "hanzi": "晚上",
+          "pinyin": "wǎnshang"
+        },
+        {
+          "hanzi": "再见",
+          "pinyin": "zàijiàn"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_HEALTH_01",
+      "number": 1,
+      "content": "你怎么了？",
+      "pinyin": "Nǐ zěnme le?",
+      "translation": "Что с тобой?",
+      "construction": "怎么了",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "怎么",
+          "pinyin": "zěnme"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_HEALTH_01",
+      "number": 2,
+      "content": "我生病了。",
+      "pinyin": "Wǒ shēngbìng le.",
+      "translation": "Я заболел.",
+      "construction": "подлежащее + 生病 + 了",
+      "cardKeys": [
+        {
+          "hanzi": "我",
+          "pinyin": "wǒ"
+        },
+        {
+          "hanzi": "生病",
+          "pinyin": "shēngbìng"
+        },
+        {
+          "hanzi": "了",
+          "pinyin": "le"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    },
+    {
+      "textKey": "H1_HEALTH_01",
+      "number": 3,
+      "content": "你去医院看病。",
+      "pinyin": "Nǐ qù yīyuàn kànbìng.",
+      "translation": "Ты идёшь в больницу лечиться.",
+      "construction": "去 + место + глагол",
+      "cardKeys": [
+        {
+          "hanzi": "你",
+          "pinyin": "nǐ"
+        },
+        {
+          "hanzi": "去",
+          "pinyin": "qù"
+        },
+        {
+          "hanzi": "医院",
+          "pinyin": "yīyuàn"
+        },
+        {
+          "hanzi": "看病",
+          "pinyin": "kànbìng"
+        }
+      ],
+      "exerciseTypes": [
+        "SENTENCE_GAP",
+        "SENTENCE_ORDER"
+      ]
+    }
+  ]
+}
