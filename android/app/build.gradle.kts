@@ -34,7 +34,10 @@ android {
     }
     // Instrumented UI tests target a separate app installation, so they never
     // replace or clear the data of the ordinary debug build on a phone.
-    testBuildType = "uiTest"
+    // JVM-only checks can reuse debug compilation; device tests stay isolated by default.
+    testBuildType = providers.gradleProperty("hanziTestBuildType").getOrElse("uiTest")
+    // Historical review inputs are test evidence, never application assets.
+    sourceSets.getByName("androidTest").assets.srcDir("../../catalog-history")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

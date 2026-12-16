@@ -1,0 +1,4 @@
+Make Me a Hanzi dictionary.txt metadata: https://github.com/skishore/makemeahanzi
+Data licence: LGPL-3.0-or-later; see licenses/Make-Me-a-Hanzi-COPYING.txt and Make-Me-a-Hanzi-LGPL.txt.
+Transform: tools/build_hanzi_components.py retains character, radical, decomposition, definition and pinyin.
+No stroke graphics are included in this resource. Upstream dictionary SHA-256: 744bb05d5b0742e9ee35c37791f94d56a173349b3367569e7ca11e510364d203

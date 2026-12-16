@@ -1,0 +1,137 @@
+package ru.kuzmin.hanzi
+
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import ru.kuzmin.hanzi.data.*
+import ru.kuzmin.hanzi.training.*
+import java.security.MessageDigest
+
+class WordMatchingInstrumentedTest {
+    @Test fun standaloneMatchingRequiresLatestCorrectAnswerFromAnotherExercise() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            val set = db.createSet("Matching eligibility ${System.nanoTime()}", "")
+            val ids = (0..8).map { db.addCard(set, "测试$it", "test", "проверка $it", "") }
+            fun answer(index: Int, correct: Boolean, type: String = "HANZI_TO_TRANSLATION") =
+                db.recordAnswer(ids[index], correct, exerciseType = type)
+            answer(1, true)
+            answer(2, true); answer(2, false)
+            answer(3, true); answer(3, true, "WORD_MATCH")
+            answer(4, true, "WORD_MATCH"); answer(4, true)
+            answer(5, false, "WORD_MATCH"); answer(5, true, "SENTENCE_ORDER")
+            answer(6, true); answer(6, false, "WORD_MATCH")
+            answer(7, true, "")
+            answer(8, false); answer(8, true, "WRITE_HANZI")
+            // Timestamps may coincide: answer insertion order must resolve the tie.
+            sql.execSQL("UPDATE training_answers SET answered_at = 123 WHERE card_id IN (${ids.joinToString(",")})")
+            assertEquals(setOf(ids[1], ids[4], ids[5], ids[8]), db.getStandaloneMatchingEligibleIds(ids))
+            assertEquals(setOf(ids[1], ids[2], ids[4], ids[5], ids[8]), db.getPhraseMatchingPreferredIds(ids))
+            assertTrue(db.getPhraseMatchingPreferredIds(emptyList()).isEmpty())
+            assertTrue(db.getStandaloneMatchingEligibleIds(emptyList()).isEmpty())
+            answer(1, true, "WORD_MATCH")
+            assertFalse(ids[1] in db.getStandaloneMatchingEligibleIds(ids))
+            assertFalse(ids[1] in db.getPhraseMatchingPreferredIds(ids))
+            answer(1, false, "HANZI_TO_PINYIN")
+            assertFalse(ids[1] in db.getStandaloneMatchingEligibleIds(ids))
+            assertTrue(ids[1] in db.getPhraseMatchingPreferredIds(ids))
+            answer(1, false, "WORD_PINYIN_MATCH")
+            assertFalse(ids[1] in db.getPhraseMatchingPreferredIds(ids))
+            answer(1, true, "HANZI_TO_PINYIN")
+            assertTrue(ids[1] in db.getStandaloneMatchingEligibleIds(ids))
+            assertTrue(ids[1] in db.getPhraseMatchingPreferredIds(ids))
+        } finally {
+            // Roll back the fixture; no full export/import or user data changes.
+            sql.endTransaction()
+            db.close()
+        }
+    }
+    @Test fun pairAccountingTimersPauseAndBackupRemapAreAtomic() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val baseline = db.exportProgressSnapshot()
+        try {
+            val name = "Match persistence ${System.nanoTime()}"
+            val set = db.createSet(name, "")
+            val ids = listOf("猫", "狗", "马", "鱼").mapIndexed { n, word -> db.addCard(set, word, "test", "match $n", "") }
+            db.saveScheduledCards(db.getScheduledCardsByIds(ids).map { it.copy(status = CardStatus.LEARNING, cycleCorrect = 4, globalCorrectStreak = 4, totalCorrect = 4) })
+            val scheduler = CardScheduler()
+            var board = WordMatchingBoard(ids, ids.reversed())
+            val before = db.getDashboardStats().total.exercises
+            db.saveTrainingSession(TrainingSession(ExerciseType.WORD_MATCH, ids, 0, board))
+            db.recordWordMatchingPair(ids[0], ids[1], scheduler, System.currentTimeMillis(), TrainingSession(ExerciseType.WORD_MATCH, ids, 0, board))
+            ids.take(2).forEach { id ->
+                val details = db.getCardLearningDetails(id)
+                assertEquals(0, details.schedule.cycleCorrect)
+                assertEquals(0, details.schedule.globalCorrectStreak)
+                assertEquals(4, details.schedule.totalCorrect)
+                assertEquals(1, details.exerciseStats.single { it.exerciseType == "WORD_MATCH" }.errors)
+            }
+            assertEquals(before + 1, db.getDashboardStats().total.exercises)
+            board = board.answer(ids[2], ids[2])
+            db.recordWordMatchingPair(ids[2], ids[2], scheduler, System.currentTimeMillis(), TrainingSession(ExerciseType.WORD_MATCH, ids, 1, board))
+            assertEquals(CardStatus.REVIEW_WAITING, db.getCardLearningDetails(ids[2]).schedule.status)
+            assertEquals(before + 2, db.getDashboardStats().total.exercises)
+            val attempts = db.getDashboardStats().total.exercises
+            assertTrue(runCatching { db.recordWordMatchingPair(ids[2], ids[2], scheduler, System.currentTimeMillis(), TrainingSession(ExerciseType.WORD_MATCH, ids, 2, board)) }.isFailure)
+            assertEquals(attempts, db.getDashboardStats().total.exercises)
+            val snapshot = db.exportProgressSnapshot()
+            assertEquals(22, JSONObject(snapshot).getInt("version"))
+            db.importProgressSnapshot(snapshot)
+            val restoredSet = db.getSets().single { it.name == name }
+            val restored = db.getCards(restoredSet.id)
+            val restoredBoard = db.getTrainingSession()!!.matchingBoard!!
+            assertEquals(ids.size, restoredBoard.wordOrder.size)
+            assertEquals(listOf("马"), restored.filter { it.id in restoredBoard.matched }.map { it.hanzi })
+            assertEquals(listOf("猫", "狗", "马", "鱼"), restoredBoard.wordOrder.map { id -> restored.single { it.id == id }.hanzi })
+            assertEquals(attempts, db.getDashboardStats().total.exercises)
+            // Old backups do not contain either new column and still restore with defaults.
+            val pausedMain = db.getTrainingSession()
+            db.recordWordMatchingPair(restoredBoard.wordOrder.first(), restoredBoard.wordOrder.first(), scheduler, System.currentTimeMillis())
+            assertEquals(pausedMain, db.getTrainingSession()) // Local answers never overwrite the main board.
+            val old = JSONObject(baseline).put("version", 14)
+            listOf("training_session" to "matching_state", "training_answers" to "attempt_key").forEach { (table, column) ->
+                val rows = old.getJSONObject("tables").getJSONArray(table)
+                for (i in 0 until rows.length()) rows.getJSONObject(i).remove(column)
+            }
+            db.importProgressSnapshot(old.toString())
+            assertTrue(db.getTrainingSession()?.matchingBoard == null)
+        } finally { db.importProgressSnapshot(baseline); db.close() }
+    }
+
+    @Test fun schema43UpgradeOnlyAddsFieldsAndPreservesPhraseAndWordProgress() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var db = HanziDatabase(context)
+        val baseline = db.exportProgressSnapshot()
+        try {
+            val hsk = db.getSets().first { it.name == "HSK-1" }
+            val card = db.getCards(hsk.id).first()
+            db.saveScheduledCards(db.getScheduledCardsByIds(listOf(card.id)).map { it.copy(status = CardStatus.LEARNING, cycleCorrect = 3) })
+            val phrase = db.getPhrases(hsk.id).first()
+            db.recordPhraseAnswer(phrase.id, true)
+            db.recordSentenceOrderAnswer(phrase.id, true, true)
+            val tables = listOf("dictionary_phrases", "dictionary_phrase_cards", "phrase_learning_progress", "phrase_order_progress", "card_scheduler", "card_progress")
+            fun digest(table: String): String {
+                val hash = MessageDigest.getInstance("SHA-256")
+                db.readableDatabase.rawQuery("SELECT * FROM $table ORDER BY rowid", null).use { cursor ->
+                    while (cursor.moveToNext()) for (i in 0 until cursor.columnCount) hash.update((cursor.getString(i).orEmpty() + "\u0000").toByteArray())
+                }
+                return hash.digest().joinToString("") { "%02x".format(it) }
+            }
+            val before = tables.associateWith(::digest)
+            db.writableDatabase.execSQL("DROP VIEW training_attempts")
+            db.writableDatabase.execSQL("DROP VIEW dictionary_attempts")
+            db.writableDatabase.execSQL("ALTER TABLE training_session DROP COLUMN matching_state")
+            db.writableDatabase.execSQL("ALTER TABLE training_answers DROP COLUMN attempt_key")
+            db.writableDatabase.version = 43
+            db.close()
+            db = HanziDatabase(context)
+            assertEquals(51, db.readableDatabase.version)
+            tables.forEach { assertEquals("Changed $it", before.getValue(it), digest(it)) }
+            assertEquals(3, db.getCardLearningDetails(card.id).schedule.cycleCorrect)
+            db.getDashboardStats() // Views exist after upgrade as well as after a fresh install.
+        } finally { db.importProgressSnapshot(baseline); db.close() }
+    }
+}

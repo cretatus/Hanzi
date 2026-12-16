@@ -16,6 +16,8 @@ class LearningSimulationTest {
                     workingStackSize = 20,
                     studyShare = 0.5,
                     correctAnswersPerCycle = 3,
+                    // Keep this historical full-cycle workload as the zero-credit baseline.
+                    reviewStartingCorrectAnswers = 0,
                     queueLevels = 4,
                     initialIntervalMillis = 24 * hour,
                     minIntervalMillis = 24 * hour,

@@ -1,0 +1,585 @@
+{
+  "version": 1,
+  "scope": [
+    "HSK-2",
+    "HSK-3",
+    "HSK-4"
+  ],
+  "notes": "Second reviewed pass. Exact dictionary, hanzi and reading; preserve valid additional senses. No blanket casing or aspect rewrite.",
+  "sources": [
+    "https://www.mdbg.net/chinese/dictionary?page=cc-cedict",
+    "https://dict.revised.moe.edu.tw/dictView.jsp?ID=138376&la=1&powerMode=0"
+  ],
+  "corrections": [
+    {
+      "set": "HSK-4",
+      "hanzi": "收费",
+      "pinyin": "shōufèi",
+      "translation": "брать плату; взимать плату"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "售票员",
+      "pinyin": "shòupiàoyuán",
+      "translation": "билетный кассир; кондуктор"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "顺序",
+      "pinyin": "shùnxù",
+      "translation": "порядок; последовательность"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "说法",
+      "pinyin": "shuōfǎ",
+      "translation": "формулировка; версия; объяснение"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "硕士",
+      "pinyin": "shuòshì",
+      "translation": "магистр; магистерская степень"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "随便",
+      "pinyin": "suíbiàn",
+      "translation": "как угодно; свободно; небрежно"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "脱",
+      "pinyin": "tuō",
+      "translation": "снимать (одежду); сбрасывать; избавляться от"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "细",
+      "pinyin": "xì",
+      "translation": "тонкий; мелкий; подробный"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "响",
+      "pinyin": "xiǎng",
+      "translation": "звучать; звенеть; громкий"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "性格",
+      "pinyin": "xìnggé",
+      "translation": "характер"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "演出",
+      "pinyin": "yǎnchū",
+      "translation": "выступать; представление; выступление"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "职业",
+      "pinyin": "zhíyè",
+      "translation": "профессия; род занятий"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "指",
+      "pinyin": "zhǐ",
+      "translation": "указывать (на); иметь в виду; палец"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "作品",
+      "pinyin": "zuòpǐn",
+      "translation": "произведение; творческая работа"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "作文",
+      "pinyin": "zuòwén",
+      "translation": "сочинение; писать сочинение"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "再说",
+      "pinyin": "zàishuō",
+      "translation": "к тому же; обсудить позже; сказать ещё раз"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "应聘",
+      "pinyin": "yìngpìn",
+      "translation": "откликаться на вакансию; устраиваться на работу"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "申请",
+      "pinyin": "shēnqǐng",
+      "translation": "подавать заявление; обращаться с просьбой"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "报考",
+      "pinyin": "bàokǎo",
+      "translation": "подавать заявление на экзамен; записываться на вступительные экзамены"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "首都",
+      "pinyin": "shǒudū",
+      "translation": "столица"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "转发",
+      "pinyin": "zhuǎnfā",
+      "translation": "пересылать; делать репост"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "做梦",
+      "pinyin": "zuòmèng",
+      "translation": "видеть сон; мечтать; грезить"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "自",
+      "pinyin": "zì",
+      "translation": "сам; с; от; начиная с"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "引起",
+      "pinyin": "yǐnqǐ",
+      "translation": "вызывать; порождать"
+    },
+    {
+      "set": "HSK-3",
+      "hanzi": "变成",
+      "pinyin": "biànchéng",
+      "translation": "становиться; превращаться в"
+    },
+    {
+      "set": "HSK-3",
+      "hanzi": "变化",
+      "pinyin": "biànhuà",
+      "translation": "изменение; меняться"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "毕业",
+      "pinyin": "bìyè",
+      "translation": "оканчивать учебное заведение; выпуск"
+    },
+    {
+      "set": "HSK-3",
+      "hanzi": "迟到",
+      "pinyin": "chídào",
+      "translation": "опаздывать"
+    },
+    {
+      "set": "HSK-3",
+      "hanzi": "出生",
+      "pinyin": "chūshēng",
+      "translation": "родиться; рождение"
+    },
+    {
+      "set": "HSK-3",
+      "hanzi": "住院",
+      "pinyin": "zhùyuàn",
+      "translation": "лежать в больнице; госпитализироваться"
+    },
+    {
+      "set": "HSK-3",
+      "hanzi": "结婚",
+      "pinyin": "jiéhūn",
+      "translation": "вступать в брак; жениться; выходить замуж"
+    },
+    {
+      "set": "HSK-3",
+      "hanzi": "洗澡",
+      "pinyin": "xǐzǎo",
+      "translation": "мыться; принимать ванну или душ"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "打折",
+      "pinyin": "dǎzhé",
+      "translation": "делать скидку; продавать со скидкой"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "打印",
+      "pinyin": "dǎyìn",
+      "translation": "печатать; распечатывать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "收拾",
+      "pinyin": "shōushi",
+      "translation": "убирать; приводить в порядок"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "首",
+      "pinyin": "shǒu",
+      "translation": "голова; первый; счётное слово для песен и стихотворений"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "首先",
+      "pinyin": "shǒuxiān",
+      "translation": "прежде всего; во-первых"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "数",
+      "pinyin": "shù",
+      "translation": "число; количество"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "树林",
+      "pinyin": "shùlín",
+      "translation": "лес; роща"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "顺利",
+      "pinyin": "shùnlì",
+      "translation": "благополучный; успешно; гладко"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "说明",
+      "pinyin": "shuōmíng",
+      "translation": "объяснять; показывать; объяснение; инструкция"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "酸",
+      "pinyin": "suān",
+      "translation": "кислый; кислота; ныть (о мышцах)"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "算",
+      "pinyin": "suàn",
+      "translation": "считать; рассчитывать; считаться"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "躺",
+      "pinyin": "tǎng",
+      "translation": "лежать; ложиться"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "提",
+      "pinyin": "tí",
+      "translation": "поднимать; нести в руке; упоминать; предлагать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "提到",
+      "pinyin": "tídào",
+      "translation": "упоминать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "提供",
+      "pinyin": "tígōng",
+      "translation": "предоставлять; снабжать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "提醒",
+      "pinyin": "tíxǐng",
+      "translation": "напоминать; обращать внимание на"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "填写",
+      "pinyin": "tiánxiě",
+      "translation": "заполнять (бланк, анкету)"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "停",
+      "pinyin": "tíng",
+      "translation": "останавливаться; прекращать; стоять"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "停车",
+      "pinyin": "tíngchē",
+      "translation": "останавливать транспорт; парковаться"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "停止",
+      "pinyin": "tíngzhǐ",
+      "translation": "останавливать; прекращать; прекращаться"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "通",
+      "pinyin": "tōng",
+      "translation": "проходить; соединять; понимать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "通过",
+      "pinyin": "tōngguò",
+      "translation": "проходить; принимать (решение); через; посредством"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "推迟",
+      "pinyin": "tuīchí",
+      "translation": "откладывать; переносить на более поздний срок"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "推出",
+      "pinyin": "tuīchū",
+      "translation": "выпускать; запускать; выдвигать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "闻",
+      "pinyin": "wén",
+      "translation": "нюхать; чувствовать запах; слышать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "无",
+      "pinyin": "wú",
+      "translation": "не иметь; нет; без"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "吸",
+      "pinyin": "xī",
+      "translation": "вдыхать; всасывать; сосать; курить"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "羡慕",
+      "pinyin": "xiànmù",
+      "translation": "завидовать; восхищаться; зависть"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "项",
+      "pinyin": "xiàng",
+      "translation": "пункт; статья; счётное слово для проектов и видов деятельности"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "兄弟",
+      "pinyin": "xiōngdì",
+      "translation": "братья; брат"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "修",
+      "pinyin": "xiū",
+      "translation": "ремонтировать; чинить; строить; изучать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "修理",
+      "pinyin": "xiūlǐ",
+      "translation": "ремонтировать; чинить"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "压",
+      "pinyin": "yā",
+      "translation": "давить; нажимать; подавлять"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "烟",
+      "pinyin": "yān",
+      "translation": "дым; сигарета; табак"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "演",
+      "pinyin": "yǎn",
+      "translation": "играть роль; исполнять; показывать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "眼前",
+      "pinyin": "yǎnqián",
+      "translation": "перед глазами; в настоящее время"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "邀请",
+      "pinyin": "yāoqǐng",
+      "translation": "приглашать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "优秀",
+      "pinyin": "yōuxiù",
+      "translation": "отличный; превосходный"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "由",
+      "pinyin": "yóu",
+      "translation": "из; от; через; по причине; кем-либо (об исполнителе действия)"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "游玩",
+      "pinyin": "yóuwán",
+      "translation": "гулять; развлекаться; осматривать достопримечательности"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "有着",
+      "pinyin": "yǒuzhe",
+      "translation": "иметь; обладать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "预习",
+      "pinyin": "yùxí",
+      "translation": "готовиться к уроку; предварительно изучать материал"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "约会",
+      "pinyin": "yuēhuì",
+      "translation": "свидание; встреча; договариваться о встрече"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "允许",
+      "pinyin": "yǔnxǔ",
+      "translation": "разрешать; позволять"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "暂停",
+      "pinyin": "zàntíng",
+      "translation": "приостанавливать; пауза"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "增加",
+      "pinyin": "zēngjiā",
+      "translation": "увеличивать; увеличиваться; прибавлять"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "增长",
+      "pinyin": "zēngzhǎng",
+      "translation": "расти; увеличиваться; рост"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "着火",
+      "pinyin": "zháohuǒ",
+      "translation": "загораться; гореть"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "整理",
+      "pinyin": "zhěnglǐ",
+      "translation": "приводить в порядок; систематизировать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "证明",
+      "pinyin": "zhèngmíng",
+      "translation": "доказывать; подтверждать; доказательство; справка"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "指出",
+      "pinyin": "zhǐchū",
+      "translation": "указывать; отмечать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "纸巾",
+      "pinyin": "zhǐjīn",
+      "translation": "бумажная салфетка; бумажный платок"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "重视",
+      "pinyin": "zhòngshì",
+      "translation": "придавать значение; уделять внимание; ценить"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "祝",
+      "pinyin": "zhù",
+      "translation": "желать; поздравлять"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "转",
+      "pinyin": "zhuǎn",
+      "translation": "поворачивать; менять направление; передавать"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "装",
+      "pinyin": "zhuāng",
+      "translation": "устанавливать; загружать; одеваться; притворяться"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "总结",
+      "pinyin": "zǒngjié",
+      "translation": "подводить итоги; обобщать; итог"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "租",
+      "pinyin": "zū",
+      "translation": "арендовать; сдавать в аренду"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "收听",
+      "pinyin": "shōutīng",
+      "translation": "слушать (радио, передачу)"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "抬头",
+      "pinyin": "táitóu",
+      "translation": "поднимать голову"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "远离",
+      "pinyin": "yuǎnlí",
+      "translation": "держаться подальше; быть вдали от"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "讨厌",
+      "pinyin": "tǎoyàn",
+      "translation": "ненавидеть; испытывать неприязнь; надоедать; неприятный"
+    },
+    {
+      "set": "HSK-4",
+      "hanzi": "原谅",
+      "pinyin": "yuánliàng",
+      "translation": "прощать; извинять"
+    }
+  ]
+}

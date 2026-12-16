@@ -1,18 +1,20 @@
 import fs from "node:fs/promises";
 import { SpreadsheetFile, Workbook } from "@oai/artifact-tool";
 
-const sourcePath = "C:/Projects/Hanzi/android/app/src/main/assets/hsk_seed.json";
+const sourcePath = "C:/Projects/Hanzi/android/app/src/main/assets/system_catalog.json";
 const outputDir = "C:/Projects/Hanzi/outputs/hsk2-hsk6-words";
 const outputPath = `${outputDir}/HSK-2_до_HSK-6_слова.xlsx`;
-const source = JSON.parse(await fs.readFile(sourcePath, "utf8"));
-const dictionaries = source.filter(({ name }) => /^HSK-[2-6]$/.test(name));
+const source = JSON.parse(await fs.readFile(sourcePath, "utf8")).sets;
+const dictionaries = source.filter(({ name }) => /^HSK-[2-6]$/.test(name)).map(set => ({
+  ...set, cards: set.cards.map(card => ({ ...card, translation: card.translations.ru ?? card.translation })),
+}));
 
 const workbook = Workbook.create();
 const summary = workbook.worksheets.add("Сводка");
 summary.showGridLines = false;
 summary.mergeCells("A1:D1");
 summary.getRange("A1").values = [["Словари Hanzi: HSK-2 — HSK-6"]];
-summary.getRange("A2:D2").values = [["Источник", "Встроенный каталог hsk_seed.json", "Всего слов", dictionaries.reduce((sum, item) => sum + item.cards.length, 0)]];
+summary.getRange("A2:D2").values = [["Источник", "Встроенный каталог system_catalog.json", "Всего слов", dictionaries.reduce((sum, item) => sum + item.cards.length, 0)]];
 summary.getRange("A4:D4").values = [["Уровень", "Количество слов", "Описание набора", "Лист"]];
 summary.getRange("A5:D9").values = dictionaries.map((item) => [item.name, item.cards.length, item.description, item.name]);
 summary.getRange("A1:D1").format = {

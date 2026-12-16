@@ -1,5 +1,27 @@
 package ru.kuzmin.hanzi.training
 
+import kotlin.random.Random
+
+/** Repair deliberately compares tone patterns across one or several syllables. */
+internal fun repairToneOptions(pinyin: String,random: Random=Random.Default): List<String> {
+    val correct=pinyin.trim()
+    val indices=correct.indices.filter { toneOf(correct[it]) in 1..4 }
+    if(indices.isEmpty()) return listOf(correct)
+    val distractors=linkedSetOf<String>()
+    repeat(160) {
+        if(distractors.size<4) {
+            val count=if(distractors.isEmpty() && indices.size>1) random.nextInt(2,indices.size+1) else random.nextInt(1,indices.size+1)
+            val changed=indices.shuffled(random).take(count).toSet()
+            val candidate=buildString { correct.forEachIndexed { index,c ->
+                append(if(index in changed) renderTone(c,(toneOf(c)!!+random.nextInt(1,5))%5) else c.toString())
+            } }
+            if(candidate!=correct) distractors+=candidate
+        }
+    }
+    if(distractors.size<4) toneOptions(correct).filter { it!=correct }.forEach { if(distractors.size<4) distractors+=it }
+    return (distractors+correct).shuffled(random)
+}
+
 /**
  * Builds tone-answer options by replacing one tone-mark character at a time.
  * This also works for pinyin written without spaces (for example, `gāoxìng`).

@@ -13,14 +13,27 @@ import ru.kuzmin.hanzi.training.LearningOrigin
 import ru.kuzmin.hanzi.training.ScheduledCard
 import ru.kuzmin.hanzi.training.SystemTrainingClock
 import ru.kuzmin.hanzi.training.TrainingClock
+import ru.kuzmin.hanzi.training.PhraseUnlockPlanner
+import ru.kuzmin.hanzi.training.PhraseNewCard
+import ru.kuzmin.hanzi.training.answerPhraseMatching
+import ru.kuzmin.hanzi.training.PhraseVocabulary
+import ru.kuzmin.hanzi.training.PhraseWordResolver
+import ru.kuzmin.hanzi.training.learnedMatchingWordIds
+import ru.kuzmin.hanzi.training.phraseWordsLearned
+import ru.kuzmin.hanzi.training.phraseAssemblyWords
+import ru.kuzmin.hanzi.training.phraseMatchingWordKey
+import ru.kuzmin.hanzi.training.answerVoluntaryReview
 
 class HanziDatabase(
     private val appContext: Context,
     private val clock: TrainingClock = SystemTrainingClock,
-) : SQLiteOpenHelper(appContext, "hanzi.db", null, 39) {
+) : SQLiteOpenHelper(appContext, "hanzi.db", null, 52) {
+    internal val consolidationCache = ConsolidationCache()
+    internal val consolidationContext get() = appContext
+    internal fun consolidationNow() = clock.nowMillis()
     companion object {
         /** Increase when the bundled HSK or General Chinese catalogue changes. */
-        private const val SYSTEM_CATALOG_VERSION = 29
+        private const val SYSTEM_CATALOG_VERSION = 36
         private const val SYSTEM_CATALOG_VERSION_KEY = "system_catalog_version"
         private const val PROGRESS_EXPORT_FORMAT = "hanzi-progress"
         /**
@@ -28,7 +41,7 @@ class HanziDatabase(
          * sets.  The catalogue itself is still deliberately absent from a
          * backup: it always comes from the APK being restored into.
          */
-        private const val PROGRESS_EXPORT_VERSION = 11
+        private const val PROGRESS_EXPORT_VERSION = 23
         private val PHRASE_EXERCISE_TYPES = setOf(
             ExerciseType.SENTENCE_GAP,
             ExerciseType.SENTENCE_ORDER,
@@ -38,274 +51,11 @@ class HanziDatabase(
             ExerciseType.CONFUSABLE_WORDS,
             ExerciseType.SENTENCE_ERROR,
         )
-        /** Corrections for incomplete or corrupted translations in bundled sources. */
-        private val SYSTEM_CARD_TRANSLATION_CORRECTIONS = mapOf(
-            "中\u0000zhōng" to "середина; центр; внутри; среди",
-            "中\u0000zhòng" to "попасть в цель; подвергнуться",
-            "别1\u0000bié" to "не; не надо; другой",
-            "打1\u0000dǎ" to "бить; делать; играть",
-            "等1\u0000děng" to "ждать; и так далее",
-            "点2\u0000diǎn" to "немного; точка; час",
-            "过去1\u0000guòqù" to "проходить; прошлое",
-            "花1\u0000huā" to "цветок",
-            "花2\u0000huā" to "цветок",
-            "面1\u0000miàn" to "сторона; поверхность",
-            "站1\u0000zhàn" to "станция; стоять",
-            "才1\u0000cái" to "только; лишь",
-            "该1\u0000gāi" to "следует; должен",
-            "过去2\u0000guòqù" to "проходить; прошлое",
-            "会2\u0000huì" to "собрание; встреча",
-            "站2\u0000zhàn" to "стоять",
-            "乘1\u0000chéng" to "умножать; ехать (на транспорте)",
-            "等2\u0000děng" to "ждать; и так далее",
-            "两2\u0000liǎng" to "два",
-            "生1\u0000shēng" to "рождаться; жизнь",
-            "生2\u0000shēng" to "сырой; незрелый",
-            "省1\u0000shěng" to "провинция",
-            "为1\u0000wéi" to "быть; делать; становиться",
-            "之1\u0000zhī" to "из; его; её",
-            "转机1\u0000zhuǎnjī" to "пересадка; поворотный момент",
-            "作为1\u0000zuòwéi" to "в качестве; действие",
-            "本2\u0000běn" to "этот; книга; корень",
-            "别2\u0000bié" to "не; не надо; не делай",
-            "才2\u0000cái" to "талант; способность",
-            "称1\u0000chēng" to "называть; именовать",
-            "称2\u0000chēng" to "взвешивать",
-            "成年1\u0000chéngnián" to "совершеннолетний; взрослый",
-            "调1\u0000diào" to "мелодия; тон",
-            "副1\u0000fù" to "вторичный; помощник; счётное слово",
-            "面2\u0000miàn" to "лицо; поверхность; сторона",
-            "碗\u0000wǎn" to "миска",
-            "前面\u0000qiánmiàn" to "впереди; перед",
-            "零钱\u0000língqián" to "мелочь; разменные деньги",
-            "命1\u0000mìng" to "жизнь; судьба; приказ",
-            "批1\u0000pī" to "партия; порция",
-            "批2\u0000pī" to "критиковать; одобрять",
-            "签1\u0000qiān" to "подписывать; подпись",
-            "升1\u0000shēng" to "подниматься; литр",
-            "省2\u0000shěng" to "экономить; беречь",
-            "所1\u0000suǒ" to "место; учреждение",
-            "为2\u0000wéi" to "быть; делать; становиться",
-            "喂2\u0000wèi" to "кормить",
-            "支1\u0000zhī" to "ветвь; поддерживать; счётное слово",
-            "乘2\u0000chéng" to "умножать; ехать (на транспорте)",
-            "副2\u0000fù" to "вторичный; помощник; счётное слово",
-            "该2\u0000gāi" to "следует; должен",
-            "局1\u0000jú" to "бюро; ситуация; партия",
-            "局2\u0000jú" to "бюро; ситуация; партия",
-            "料1\u0000liào" to "материал; ожидать",
-            "料2\u0000liào" to "материал; ожидать",
-            "露1\u0000lù" to "роса; показывать; обнажать",
-            "升2\u0000shēng" to "подниматься; литр",
-            "所2\u0000suǒ" to "место; учреждение",
-            "则1\u0000zé" to "правило; тогда",
-            "支2\u0000zhī" to "ветвь; поддерживать; счётное слово",
-            "还是\u0000háishi" to "или",
-            "比\u0000bǐ" to "сравнивать; чем",
-            "出\u0000chū" to "выходить; появляться",
-            "出来\u0000chūlái" to "выходить; появляться",
-            "次\u0000cì" to "раз; случай",
-            "得\u0000de" to "структурная частица дополнения",
-            "地\u0000de" to "структурная частица обстоятельства",
-            "过\u0000guò" to "проходить; проводить (время)",
-            "过\u0000guo" to "частица опыта",
-            "告诉\u0000gàosu" to "говорить; сообщать",
-            "个子\u0000gèzi" to "рост; телосложение",
-            "过年\u0000guònián" to "праздновать Китайский Новый год",
-            "花2\u0000huā" to "тратить (деньги)",
-            "介绍\u0000jièshào" to "представлять; знакомить",
-            "考\u0000kǎo" to "сдавать экзамен; проверять",
-            "快要\u0000kuàiyào" to "скоро; вот-вот",
-            "累\u0000lèi" to "уставший; уставать",
-            "离\u0000lí" to "от; на расстоянии от",
-            "旁边\u0000pángbiān" to "рядом; возле",
-            "上网\u0000shàngwǎng" to "выходить в интернет",
-            "手表\u0000shǒubiǎo" to "наручные часы",
-            "舒服\u0000shūfu" to "удобный; хорошо себя чувствовать",
-            "条\u0000tiáo" to "счётное слово для длинных предметов; полоса; пункт",
-            "完\u0000wán" to "закончить; завершиться",
-            "万\u0000wàn" to "десять тысяч",
-            "往\u0000wǎng" to "в направлении; к",
-            "位\u0000wèi" to "место; вежливое счётное слово для людей",
-            "希望\u0000xīwàng" to "надеяться; надежда",
-            "阴\u0000yīn" to "пасмурный; облачно",
-            "右\u0000yòu" to "правый",
-            "右边\u0000yòubian" to "справа; правая сторона",
-            "姓名\u0000xìngmíng" to "имя и фамилия",
-            "药\u0000yào" to "лекарство; медикамент",
-            "着\u0000zhe" to "частица длительности действия",
-            "正\u0000zhèng" to "как раз; ровно",
-            "这么\u0000zhème" to "так; настолько",
-            "最\u0000zuì" to "самый; наиболее",
-            "左\u0000zuǒ" to "левый",
-            "左边\u0000zuǒbian" to "слева; левая сторона",
-            "差\u0000chà" to "плохой; недостающий",
-            "常见\u0000cháng jiàn" to "часто встречающийся",
-            "打扫\u0000dǎsǎo" to "убирать; подметать",
-            "大人\u0000dàren" to "взрослый",
-            "担心\u0000dānxīn" to "беспокоиться",
-            "得\u0000dé" to "получить",
-            "的话\u0000dehuà" to "если (условная частица)",
-            "得\u0000děi" to "должен; нужно",
-            "丢\u0000diū" to "терять",
-            "放学\u0000fàngxué" to "заканчивать занятия",
-            "封\u0000fēng" to "запечатывать; счётное слово для писем",
-            "感冒\u0000gǎnmào" to "простуда; простудиться",
-            "干\u0000gàn" to "делать; работать",
-            "更\u0000gèng" to "более; ещё",
-            "关注\u0000guānzhù" to "обращать внимание; следить",
-            "过节\u0000guòjié" to "праздновать праздник",
-            "后年\u0000hòunián" to "через два года",
-            "还\u0000huán" to "ещё; также",
-            "检票\u0000jiǎnpiào" to "проверять билеты",
-            "脚\u0000jiǎo" to "нога (ступня)",
-            "节\u0000jié" to "праздник; раздел",
-            "斤\u0000jīn" to "мера веса (цзинь)",
-            "可\u0000kě" to "можно; возможно",
-            "凉快\u0000liángkuai" to "прохладно",
-            "留学生\u0000liúxuéshēng" to "иностранный студент; студент, обучающийся за рубежом",
-            "毛\u0000máo" to "волосы; перья; мао (денежная единица)",
-            "男生\u0000nánshēng" to "ученик-мальчик; студент мужского пола",
-            "难题\u0000nántí" to "трудная задача",
-            "难听\u0000nántīng" to "неприятный на слух",
-            "女生\u0000nǚshēng" to "ученица; студентка",
-            "起\u0000qǐ" to "вставать; подниматься",
-            "请客\u0000qǐngkè" to "угощать; приглашать в гости",
-            "扫\u0000sǎo" to "подметать",
-            "上衣\u0000shàngyī" to "верхняя одежда; куртка",
-            "腿\u0000tuǐ" to "нога (бедро, голень)",
-            "外地\u0000wàidì" to "другой город; другая провинция",
-            "小区\u0000xiǎoqū" to "жилой квартал; микрорайон",
-            "心里\u0000xīnlǐ" to "в душе; в сердце",
-            "养\u0000yǎng" to "растить; содержать",
-            "以外\u0000yǐwài" to "кроме; за исключением",
-            "以为\u0000yǐwéi" to "думать; полагать",
-            "一般\u0000yìbān" to "обычный; общий",
-            "一边\u0000yìbiān" to "одна сторона; одновременно",
-            "越\u0000yuè" to "пересекать; превосходить",
-            "张\u0000zhāng" to "счётное слово для плоских предметов",
-            "长\u0000zhǎng" to "старший; руководитель; расти",
-            "只要\u0000zhǐyào" to "лишь бы; при условии что",
-            "注意\u0000zhùyì" to "обращать внимание",
-        )
-        /** Curated English meanings for HSK-2, keyed by the source word and its reading. */
-        private val HSK_TWO_ENGLISH_TRANSLATION_CORRECTIONS = mapOf(
-            "班\u0000bān" to "class; team; work shift",
-            "帮\u0000bāng" to "to help; to assist",
-            "包\u0000bāo" to "package; bag; to wrap",
-            "比\u0000bǐ" to "to compare; than",
-            "别1\u0000bié" to "do not; don't",
-            "不错\u0000búcuò" to "not bad; pretty good",
-            "词\u0000cí" to "word",
-            "次\u0000cì" to "time; occurrence",
-            "从\u0000cóng" to "from",
-            "错\u0000cuò" to "wrong; mistake",
-            "打1\u0000dǎ" to "to hit; to do",
-            "得\u0000de" to "complement particle",
-            "等1\u0000děng" to "to wait; and so on",
-            "点2\u0000diǎn" to "dot; point",
-            "高\u0000gāo" to "tall; high",
-            "告诉\u0000gàosu" to "to tell; to inform",
-            "过\u0000guò" to "to pass; to spend (time)",
-            "过\u0000guo" to "experiential aspect particle",
-            "过去1\u0000guòqù" to "past; to go past",
-            "还是\u0000háishi" to "or",
-            "花1\u0000huā" to "flower",
-            "花2\u0000huā" to "to spend (money or time)",
-            "教\u0000jiāo" to "to teach",
-            "酒店\u0000jiǔdiàn" to "hotel",
-            "考\u0000kǎo" to "to take an exam; to test",
-            "累\u0000lèi" to "tired",
-            "离\u0000lí" to "to leave; from; away from",
-            "里面\u0000lǐmiàn" to "inside",
-            "楼\u0000lóu" to "building; floor",
-            "路\u0000lù" to "road; way",
-            "门\u0000mén" to "door",
-            "面1\u0000miàn" to "side; face; surface",
-            "拿\u0000ná" to "to take; to hold",
-            "鸟\u0000niǎo" to "bird",
-            "妻子\u0000qīzi" to "wife",
-            "时\u0000shí" to "time; hour",
-            "题\u0000tí" to "question; problem",
-            "条\u0000tiáo" to "measure word for long, thin objects; strip; item",
-            "万\u0000wàn" to "ten thousand",
-            "位\u0000wèi" to "place; polite measure word for people",
-            "笑\u0000xiào" to "to laugh",
-            "姓\u0000xìng" to "surname; to be surnamed",
-            "姓名\u0000xìngmíng" to "full name",
-            "药\u0000yào" to "medicine; drug",
-            "阴\u0000yīn" to "overcast; cloudy",
-            "游\u0000yóu" to "to travel; to tour",
-            "鱼\u0000yú" to "fish",
-            "站1\u0000zhàn" to "station; stop",
-            "着\u0000zhe" to "aspect particle indicating an ongoing state",
-            "正\u0000zhèng" to "just; exactly",
-            "周\u0000zhōu" to "week",
-            "最\u0000zuì" to "most",
-            "左\u0000zuǒ" to "left",
-        )
-        /** Curated English meanings for HSK-3, keyed by the displayed word and reading. */
-        private val HSK_THREE_ENGLISH_TRANSLATION_CORRECTIONS = mapOf(
-            "该1\u0000gāi" to "should; must",
-            "得\u0000dé" to "to get; to obtain",
-            "得\u0000děi" to "must; have to",
-            "的话\u0000dehuà" to "if (conditional particle)",
-            "差\u0000chà" to "bad; lacking",
-            "常见\u0000chángjiàn" to "common",
-            "打扫\u0000dǎsǎo" to "to clean; to sweep",
-            "大人\u0000dàrén" to "adult",
-            "担心\u0000dānxīn" to "to worry",
-            "丢\u0000diū" to "to lose",
-            "放学\u0000fàngxué" to "to finish school",
-            "封\u0000fēng" to "to seal; measure word for letters",
-            "感冒\u0000gǎnmào" to "cold (illness); to catch a cold",
-            "干\u0000gàn" to "to do; to work",
-            "更\u0000gèng" to "more; even more",
-            "关注\u0000guānzhù" to "to pay attention to; to follow",
-            "过节\u0000guòjié" to "to celebrate a festival",
-            "后年\u0000hòunián" to "the year after next",
-            "还\u0000hái" to "still; also",
-            "检票\u0000jiǎnpiào" to "to check tickets",
-            "脚\u0000jiǎo" to "foot",
-            "节\u0000jié" to "festival; section",
-            "斤\u0000jīn" to "jin (weight unit)",
-            "可\u0000kě" to "can; may",
-            "凉快\u0000liángkuai" to "cool (weather)",
-            "留学生\u0000liúxuéshēng" to "international student; overseas student",
-            "毛\u0000máo" to "hair; feather; mao",
-            "男生\u0000nánshēng" to "male student",
-            "难题\u0000nántí" to "difficult problem",
-            "难听\u0000nántīng" to "unpleasant to hear",
-            "女生\u0000nǚshēng" to "female student",
-            "起\u0000qǐ" to "to rise; to get up",
-            "请客\u0000qǐngkè" to "to treat; to invite",
-            "扫\u0000sǎo" to "to sweep",
-            "上衣\u0000shàngyī" to "upper garment; jacket",
-            "腿\u0000tuǐ" to "leg",
-            "外地\u0000wàidì" to "another city or province; out of town",
-            "小区\u0000xiǎoqū" to "residential area",
-            "心里\u0000xīnlǐ" to "in one's heart",
-            "养\u0000yǎng" to "to raise; to support",
-            "以外\u0000yǐwài" to "except; besides",
-            "以为\u0000yǐwéi" to "to think; to believe",
-            "一般\u0000yìbān" to "general; ordinary",
-            "一边\u0000yìbiān" to "one side; at the same time",
-            "越\u0000yuè" to "to cross; to exceed",
-            "张\u0000zhāng" to "measure word for flat objects",
-            "长\u0000zhǎng" to "elder; leader; to grow",
-            "只要\u0000zhǐyào" to "as long as; provided that",
-            "注意\u0000zhùyì" to "to pay attention to",
-        )
-        /** Readings normalized after loading the source catalogue. */
-        private val SYSTEM_CARD_PINYIN_CORRECTIONS = mapOf(
-            "常见\u0000cháng jiàn" to "chángjiàn",
-            "大人\u0000dàren" to "dàrén",
-            "还\u0000huán" to "hái",
-        )
         private val PROGRESS_TABLES = listOf(
             "card_sets", "cards", "card_set_entries", "card_progress", "card_scheduler",
             "training_answers", "training_settings", "training_session", "dictionary_phrases",
-            "dictionary_phrase_cards", "card_translations", "phrase_translations", "application_settings", "writing_progress", "learning_events", "phrase_presentations", "phrase_answer_stats", "phrase_learning_progress", "phrase_order_progress", "phrase_card_training_progress", "successful_review_events",
+            "phrase_training_attempts", "card_timer_history",
+            "dictionary_phrase_cards", "card_translations", "phrase_translations", "application_settings", "writing_progress", "learning_events", "phrase_presentations", "phrase_answer_stats", "phrase_learning_progress", "phrase_order_progress", "phrase_card_training_progress", "successful_review_events", "system_card_corrections",
         )
     }
 
@@ -361,9 +111,13 @@ class HanziDatabase(
         createCardSchedulerTable(db)
         createTrainingSettingsTable(db)
         createTrainingSessionTable(db)
+        addWordMatchingStorage(db)
+        addPhraseMatchingSetting(db)
         createPhraseTables(db)
+        addPhraseAttemptStorage(db)
         createPhraseTranslationsTable(db)
         createCardTranslationsTable(db)
+        createSystemCardCorrectionsTable(db)
         createApplicationSettingsTable(db)
         createWritingProgressTable(db)
         createLearningEventsTable(db)
@@ -373,17 +127,43 @@ class HanziDatabase(
         createPhraseOrderProgressTable(db)
         createPhraseCardTrainingProgressTable(db)
         createSuccessfulReviewEventsTable(db)
-        seedHskSets(db)
-        applySystemCardPinyinCorrections(db)
-        seedGeneralChineseSet(db)
+        addConsolidationStorage(db)
+        seedSystemCatalog(db)
         ensureExtraSet(db)
-        seedEnglishTranslations(db)
-        seedCurriculumTranslations(db)
-        applySystemEnglishTranslationCorrections(db)
         seedHskPhrases(db)
+        markSystemCatalogVersion(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 52 && newVersion >= 52) {
+            onUpgrade(db, oldVersion, 51)
+            addConsolidationStorage(db)
+            backfillConsolidationStorage(db)
+            return
+        }
+        // Do this before historic card reconciliation can delete per-card rows.
+        if (oldVersion < 47 && newVersion >= 47) migrateSharedWritingProgress(db)
+        if (oldVersion == 45 && newVersion == 46) {
+            addSentenceOrderDifficulty(db)
+            return
+        }
+        // Versions 40..43 add only local metadata. Older upgrade paths
+        // reseed built-in phrases, so do not run them for these small upgrades:
+        // doing so would discard the user's phrase history through cascades.
+        if (oldVersion >= 39 && newVersion <= 51) {
+            if (oldVersion < 40) createPhraseCardIndex(db)
+            if (newVersion >= 41) createSystemCardCorrectionsTable(db)
+            if (newVersion >= 42) addReviewStartingCorrectAnswersSetting(db)
+            if (oldVersion < 43 && newVersion >= 43) addFullAssemblyProgress(db)
+            if (newVersion >= 44) addWordMatchingStorage(db)
+            if (newVersion >= 45) addPhraseMatchingSetting(db)
+            if (newVersion >= 46) addSentenceOrderDifficulty(db)
+            if (newVersion >= 48) addColumnIfMissing(db, "phrase_order_progress", "translation_level INTEGER NOT NULL DEFAULT 0")
+            if (newVersion >= 49) addFirstReviewExercisePriority(db)
+            if (newVersion >= 50) addColumnIfMissing(db, "phrase_order_progress", "translation_last_success_at INTEGER NOT NULL DEFAULT 0")
+            if (newVersion >= 51) addPhraseAttemptStorage(db)
+            return
+        }
         if (oldVersion < 2) createAnswerHistoryTable(db)
         if (oldVersion < 4) {
             createCardSchedulerTable(db)
@@ -425,6 +205,17 @@ class HanziDatabase(
             addColumnIfMissing(db, "training_settings", "word_correct_answers_required INTEGER NOT NULL DEFAULT 5")
             addColumnIfMissing(db, "training_settings", "phrase_correct_answers_required INTEGER NOT NULL DEFAULT 3")
         }
+        if (oldVersion < 40) createPhraseCardIndex(db)
+        if (oldVersion < 41) createSystemCardCorrectionsTable(db)
+        if (oldVersion < 42) addReviewStartingCorrectAnswersSetting(db)
+        if (oldVersion < 43) addFullAssemblyProgress(db)
+        if (oldVersion < 44) addWordMatchingStorage(db)
+        if (oldVersion < 45) addPhraseMatchingSetting(db)
+        if (oldVersion < 46) addSentenceOrderDifficulty(db)
+        if (oldVersion < 48) addColumnIfMissing(db, "phrase_order_progress", "translation_level INTEGER NOT NULL DEFAULT 0")
+        if (oldVersion < 49) addFirstReviewExercisePriority(db)
+        if (oldVersion < 50) addColumnIfMissing(db, "phrase_order_progress", "translation_last_success_at INTEGER NOT NULL DEFAULT 0")
+        if (oldVersion < 51) addPhraseAttemptStorage(db)
         if (oldVersion < 10) {
             db.execSQL("ALTER TABLE card_sets ADD COLUMN is_read_only INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE cards ADD COLUMN is_system INTEGER NOT NULL DEFAULT 0")
@@ -440,17 +231,25 @@ class HanziDatabase(
                 SELECT id, 'ru', translation FROM cards
             """.trimIndent())
         }
-        if (oldVersion < 3) seedHskSets(db)
-        seedGeneralChineseSet(db)
         ensureExtraSet(db)
-        if (oldVersion < 14) seedEnglishTranslations(db)
-        seedHskPhrases(db)
     }
 
     override fun onOpen(db: SQLiteDatabase) {
         super.onOpen(db)
         if (!db.isReadOnly) {
             syncSystemCatalogIfNeeded(db)
+            val identityVersion = "2:$SYSTEM_CATALOG_VERSION"
+            val identitiesRepaired = db.rawQuery("SELECT value FROM application_settings WHERE key='card_identity_version'", null)
+                .use { it.moveToFirst() && it.getString(0) == identityVersion }
+            if (!identitiesRepaired) {
+                db.beginTransaction()
+                try {
+                    mergeDuplicateCardIdentities(db)
+                    db.insertWithOnConflict("application_settings", null,
+                        valuesOf("key" to "card_identity_version", "value" to identityVersion), SQLiteDatabase.CONFLICT_REPLACE)
+                    db.setTransactionSuccessful()
+                } finally { db.endTransaction() }
+            }
             // Earlier versions could leave history behind after a user card
             // was deleted.  Remove that unreachable state before it can affect
             // statistics or be written into the next progress export.
@@ -506,6 +305,19 @@ class HanziDatabase(
         }
     }
 
+    /** Import identity ignores spaces/tones; explicit system corrections have priority. */
+    private fun findImportCardId(db: SQLiteDatabase, hanzi: String, pinyin: String, systemOnly: Boolean = false): Long? {
+        val target = cardReadingKey(pinyin)
+        val word = cardHanziKey(hanzi)
+        val system = if (systemOnly) " AND c.is_system=1" else ""
+        return db.rawQuery("""SELECT c.id,c.pinyin,c.hanzi FROM cards c WHERE (c.hanzi=? OR c.hanzi GLOB ?)$system
+            ORDER BY c.is_system DESC, EXISTS(SELECT 1 FROM system_card_corrections s WHERE s.card_id=c.id) DESC,c.id""",
+            arrayOf(word, "$word[0-9]*")).use { cursor ->
+            while (cursor.moveToNext()) if (cardHanziKey(cursor.getString(2)) == word && cardReadingKey(cursor.getString(1)) == target) return@use cursor.getLong(0)
+            null
+        }
+    }
+
     /**
      * Versions before the milestone journal already retained answer history
      * and the scheduler timestamp. Recover what can be known exactly so an
@@ -547,6 +359,7 @@ class HanziDatabase(
                 answered_at INTEGER NOT NULL
             )
         """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_answers_card_id ON training_answers(card_id,id)")
     }
 
     /** Per-user display counts make contextual prompts rotate fairly. */
@@ -595,15 +408,43 @@ class HanziDatabase(
         """.trimIndent())
     }
 
-    /** Consecutive correct sentence-order answers control its gradual distractors. */
+    /** Consecutive correct sentence-order answers control gaps and then distractors. */
     private fun createPhraseOrderProgressTable(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE IF NOT EXISTS phrase_order_progress (
                 phrase_id INTEGER PRIMARY KEY,
                 correct_streak INTEGER NOT NULL DEFAULT 0,
+                full_assembly_correct INTEGER NOT NULL DEFAULT 0,
+                difficulty_level INTEGER NOT NULL DEFAULT 0,
+                translation_level INTEGER NOT NULL DEFAULT 0,
+                translation_last_success_at INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (phrase_id) REFERENCES dictionary_phrases(id) ON DELETE CASCADE
             )
         """.trimIndent())
+    }
+
+    private fun addSentenceOrderDifficulty(db: SQLiteDatabase) {
+        val exists = db.rawQuery("PRAGMA table_info(phrase_order_progress)", null).use { cursor ->
+            val index = cursor.getColumnIndexOrThrow("name")
+            generateSequence { if (cursor.moveToNext()) cursor.getString(index) else null }.any { it == "difficulty_level" }
+        }
+        if (!exists) {
+            addColumnIfMissing(db, "phrase_order_progress", "difficulty_level INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE phrase_order_progress SET difficulty_level = MAX(0, correct_streak)")
+        }
+    }
+
+    private fun addFullAssemblyProgress(db: SQLiteDatabase) {
+        val exists = db.rawQuery("PRAGMA table_info(phrase_order_progress)", null).use { cursor ->
+            val index = cursor.getColumnIndexOrThrow("name")
+            generateSequence { if (cursor.moveToNext()) cursor.getString(index) else null }
+                .any { it == "full_assembly_correct" }
+        }
+        if (!exists) {
+            addColumnIfMissing(db, "phrase_order_progress", "full_assembly_correct INTEGER NOT NULL DEFAULT 0")
+            // Before templates were introduced, every successful assembly was complete.
+            db.execSQL("UPDATE phrase_order_progress SET full_assembly_correct = CASE WHEN correct_streak > 0 THEN 1 ELSE 0 END")
+        }
     }
 
     /** Progress of one phrase specifically while training one linked card. */
@@ -696,9 +537,25 @@ class HanziDatabase(
                 total_errors INTEGER NOT NULL DEFAULT 0,
                 enqueued_at INTEGER NOT NULL DEFAULT 0,
                 learning_origin TEXT NOT NULL DEFAULT 'NONE',
+                review_first_pending INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
             )
         """.trimIndent())
+    }
+
+    private fun addFirstReviewExercisePriority(db: SQLiteDatabase) {
+        val exists = db.rawQuery("PRAGMA table_info(card_scheduler)", null).use { cursor ->
+            var found = false
+            while (cursor.moveToNext()) if (cursor.getString(1) == "review_first_pending") found = true
+            found
+        }
+        if (!exists) {
+            addColumnIfMissing(db, "card_scheduler", "review_first_pending INTEGER NOT NULL DEFAULT 0")
+            // Historical versions had no way to distinguish a matching answer
+            // from completion of this one-off requirement. Keep active reviews eligible once.
+            db.execSQL("UPDATE card_scheduler SET review_first_pending=1 WHERE status='LEARNING' AND learning_origin='REVIEW'")
+        }
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_answers_card_id ON training_answers(card_id,id)")
     }
 
     private fun createTrainingSettingsTable(db: SQLiteDatabase) {
@@ -713,8 +570,21 @@ class HanziDatabase(
                 phrase_training_user_texts_only INTEGER NOT NULL DEFAULT 0,
                 word_correct_answers_required INTEGER NOT NULL DEFAULT 5,
                 phrase_correct_answers_required INTEGER NOT NULL DEFAULT 3,
+                review_starting_correct_answers INTEGER NOT NULL DEFAULT 3,
                 session_question_limit INTEGER NOT NULL
             )
+        """.trimIndent())
+    }
+
+    private fun addReviewStartingCorrectAnswersSetting(db: SQLiteDatabase) {
+        addColumnIfMissing(db, "training_settings", "review_starting_correct_answers INTEGER NOT NULL DEFAULT 3")
+        clampReviewStartingCorrectAnswers(db)
+    }
+
+    private fun clampReviewStartingCorrectAnswers(db: SQLiteDatabase) {
+        db.execSQL("""
+            UPDATE training_settings SET review_starting_correct_answers =
+                MIN(MAX(review_starting_correct_answers, 0), MAX(1, MIN(word_correct_answers_required, 10)) - 1)
         """.trimIndent())
     }
 
@@ -727,6 +597,45 @@ class HanziDatabase(
                 correct_streak INTEGER NOT NULL DEFAULT 0
             )
         """.trimIndent())
+    }
+
+    private fun addPhraseMatchingSetting(db: SQLiteDatabase) {
+        addColumnIfMissing(db, "training_settings", "match_words_after_phrase INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_matching_error_cards ON training_answers(exercise_type, is_correct, card_id)")
+    }
+
+    private fun addWordMatchingStorage(db: SQLiteDatabase) {
+        addColumnIfMissing(db, "training_session", "matching_state TEXT NOT NULL DEFAULT ''")
+        addColumnIfMissing(db, "training_answers", "attempt_key TEXT NOT NULL DEFAULT ''")
+        // One user attempt can affect two cards. Card histories retain both rows.
+        val key = "CASE WHEN attempt_key = '' THEN 'row-' || id ELSE attempt_key END"
+        db.execSQL("CREATE VIEW IF NOT EXISTS training_attempts AS SELECT MIN(id) AS id, MIN(answered_at) AS answered_at, MIN(is_correct) AS is_correct, exercise_type FROM training_answers GROUP BY $key")
+        db.execSQL("CREATE VIEW IF NOT EXISTS dictionary_attempts AS SELECT MIN(id) AS id, set_id, MIN(answered_at) AS answered_at, MIN(is_correct) AS is_correct FROM training_answers GROUP BY set_id, $key")
+    }
+
+    private fun addPhraseAttemptStorage(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS phrase_training_attempts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, attempt_key TEXT NOT NULL UNIQUE,
+            set_id INTEGER NOT NULL, answered_at INTEGER NOT NULL, is_correct INTEGER NOT NULL,
+            FOREIGN KEY(set_id) REFERENCES card_sets(id) ON DELETE CASCADE)""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_phrase_attempts_time ON phrase_training_attempts(answered_at)")
+        db.execSQL("DROP VIEW IF EXISTS training_attempts")
+        db.execSQL("DROP VIEW IF EXISTS dictionary_attempts")
+        val key = "CASE WHEN attempt_key = '' THEN 'row-' || id ELSE attempt_key END"
+        val ordinary = "exercise_type != 'CHOICE_CONFUSION' AND NOT EXISTS (SELECT 1 FROM phrase_training_attempts p WHERE p.attempt_key=training_answers.attempt_key)"
+        db.execSQL("""CREATE VIEW training_attempts AS
+            SELECT MIN(id) AS id, CAST(MIN(answered_at) AS INTEGER) AS answered_at, MIN(is_correct) AS is_correct, exercise_type
+            FROM training_answers WHERE $ordinary GROUP BY $key
+            UNION ALL SELECT -id, CAST(answered_at AS INTEGER), is_correct, 'SENTENCE_ORDER' FROM phrase_training_attempts""")
+        db.execSQL("""CREATE VIEW dictionary_attempts AS
+            SELECT MIN(id) AS id, set_id, CAST(MIN(answered_at) AS INTEGER) AS answered_at, MIN(is_correct) AS is_correct
+            FROM training_answers WHERE $ordinary GROUP BY set_id, $key
+            UNION ALL SELECT -id, set_id, CAST(answered_at AS INTEGER), is_correct FROM phrase_training_attempts""")
+    }
+
+    fun recordPhraseTrainingAttempt(setId: Long, correct: Boolean, attemptKey: String) {
+        writableDatabase.insertOrThrow("phrase_training_attempts", null, valuesOf("set_id" to setId,
+            "answered_at" to clock.nowMillis(), "is_correct" to if (correct) 1 else 0, "attempt_key" to attemptKey))
     }
 
     private fun createPhraseTables(db: SQLiteDatabase) {
@@ -757,6 +666,11 @@ class HanziDatabase(
                 FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
             )
         """.trimIndent())
+        createPhraseCardIndex(db)
+    }
+
+    private fun createPhraseCardIndex(db: SQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_phrase_cards_card_phrase ON dictionary_phrase_cards(card_id, phrase_id)")
     }
 
     private fun createCardTranslationsTable(db: SQLiteDatabase) {
@@ -766,6 +680,19 @@ class HanziDatabase(
                 language_code TEXT NOT NULL,
                 translation TEXT NOT NULL,
                 PRIMARY KEY (card_id, language_code),
+                FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+    }
+
+    private fun createSystemCardCorrectionsTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS system_card_corrections (
+                card_id INTEGER PRIMARY KEY,
+                original_hanzi TEXT NOT NULL,
+                original_pinyin TEXT NOT NULL,
+                original_data TEXT NOT NULL,
+                corrected_data TEXT NOT NULL,
                 FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
             )
         """.trimIndent())
@@ -795,68 +722,48 @@ class HanziDatabase(
     private fun createWritingProgressTable(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE IF NOT EXISTS writing_progress (
-                card_id INTEGER NOT NULL,
-                hanzi TEXT NOT NULL,
+                hanzi TEXT NOT NULL PRIMARY KEY,
                 required_tail_strokes INTEGER NOT NULL DEFAULT 1,
-                PRIMARY KEY (card_id, hanzi),
-                FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
+                last_practiced_at INTEGER NOT NULL DEFAULT 0
             )
         """.trimIndent())
     }
 
-    private fun seedHskSets(db: SQLiteDatabase) {
-        val exists = db.rawQuery("SELECT 1 FROM card_sets WHERE name = 'HSK-1' LIMIT 1", null).use { it.moveToFirst() }
-        if (exists) return
-        val sets = appContext.assets.open("hsk_seed.json").bufferedReader().use { JSONArray(it.readText()) }
-        db.beginTransaction()
-        try {
-            for (index in 0 until sets.length()) {
-                val set = sets.getJSONObject(index)
-                val setId = db.insert("card_sets", null, valuesOf(
-                    "name" to set.getString("name"),
-                    "description" to set.getString("description"),
-                    "created_at" to clock.nowMillis(),
-                    "is_read_only" to 1,
-                ))
-                val cards = set.getJSONArray("cards")
-                for (cardIndex in 0 until cards.length()) {
-                    val card = cards.getJSONObject(cardIndex)
-                    val hanzi = card.getString("hanzi")
-                    val pinyin = primaryPinyin(card.getString("pinyin"))
-                    addCard(db, setId, hanzi, pinyin, systemCardTranslation(hanzi, pinyin, card.getString("translation")), "", isSystem = true)
-                }
-            }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+    private fun migrateSharedWritingProgress(db: SQLiteDatabase) {
+        val perCard = db.rawQuery("PRAGMA table_info(writing_progress)", null).use { cursor ->
+            var found = false
+            while (cursor.moveToNext()) if (cursor.getString(1) == "card_id") found = true
+            found
+        }
+        if (!perCard) { createWritingProgressTable(db); return }
+        db.execSQL("ALTER TABLE writing_progress RENAME TO writing_progress_per_card")
+        createWritingProgressTable(db)
+        db.execSQL("""
+            INSERT INTO writing_progress(hanzi, required_tail_strokes)
+            SELECT hanzi, MAX(1, MAX(required_tail_strokes)) FROM writing_progress_per_card GROUP BY hanzi
+        """.trimIndent())
+        db.execSQL("DROP TABLE writing_progress_per_card")
+    }
+
+    private val systemCatalog: JSONObject by lazy {
+        JSONObject(appContext.assets.open("system_catalog.json").bufferedReader().use { it.readText() }).also {
+            require(it.getInt("version") == SYSTEM_CATALOG_VERSION) { "Bundled catalogue version mismatch" }
         }
     }
 
-    /** Installs the compact offline frequency dictionary once, without altering user data. */
-    private fun seedGeneralChineseSet(db: SQLiteDatabase) {
-        val exists = db.rawQuery("SELECT 1 FROM card_sets WHERE name = 'Общий китайский' LIMIT 1", null).use { it.moveToFirst() }
-        if (exists) return
-        val source = appContext.assets.open("general_chinese_seed.json").bufferedReader().use { it.readText() }
-        val dictionary = org.json.JSONObject(source)
-        // SQLiteOpenHelper already wraps creation and schema upgrades in one
-        // transaction.  Keeping this method transaction-free avoids nesting a
-        // transaction during an upgrade and makes the complete seed atomic.
-        val setId = db.insert("card_sets", null, valuesOf(
-            "name" to dictionary.getString("name"),
-            "description" to dictionary.getString("description"),
-            "created_at" to clock.nowMillis(),
-            "is_read_only" to 1,
-        ))
-        val cards = dictionary.getJSONArray("cards")
-        for (index in 0 until cards.length()) {
-            val card = cards.getJSONObject(index)
-            addCard(
-                db = db, setId = setId,
-                hanzi = card.getString("hanzi"), pinyin = card.getString("pinyin"),
-                translation = card.getString("translation"), note = "",
-                partOfSpeech = card.optString("partOfSpeech"), isSystem = true,
-            )
+    private fun seedSystemCatalog(db: SQLiteDatabase) {
+        val sets = systemCatalog.getJSONArray("sets")
+        val updatedCards = mutableSetOf<Long>()
+        for (index in 0 until sets.length()) {
+            val set = sets.getJSONObject(index)
+            syncSystemSet(db, set.getString("name"), set.getString("description"), set.getJSONArray("cards"), updatedCards)
         }
+    }
+
+    private fun markSystemCatalogVersion(db: SQLiteDatabase) {
+        db.insertWithOnConflict("application_settings", null,
+            valuesOf("key" to SYSTEM_CATALOG_VERSION_KEY, "value" to SYSTEM_CATALOG_VERSION.toString()),
+            SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     private fun markExistingHskDataAsSystem(db: SQLiteDatabase) {
@@ -878,62 +785,28 @@ class HanziDatabase(
         ))
     }
 
-    /** Adds English definitions to bundled system cards without changing Russian or user data. */
-    private fun seedEnglishTranslations(db: SQLiteDatabase) {
-        val source = appContext.assets.open("english_translations_seed.json").bufferedReader().use { it.readText() }
-        val translations = org.json.JSONObject(source).getJSONArray("translations")
-        for (index in 0 until translations.length()) {
-            val entry = translations.getJSONObject(index)
-            db.execSQL(
-                """
-                INSERT OR IGNORE INTO card_translations(card_id, language_code, translation)
-                SELECT id, 'en', ? FROM cards
-                WHERE hanzi = ? AND is_system = 1
-                """.trimIndent(),
-                arrayOf(entry.getString("translation"), entry.getString("hanzi")),
-            )
-        }
-    }
-
-    /**
-     * Reconciles read-only dictionaries with the catalogue shipped in the APK.
-     * It restores missing cards and links, updates system-owned text, and removes
-     * obsolete links from a system dictionary. Card ids that still match stay in
-     * place, so scheduling state and answer history are preserved.
-     */
+    /** Reconcile final catalogue values, preserving IDs, history and local corrections. */
     private fun syncSystemCatalogIfNeeded(db: SQLiteDatabase) {
         val installedVersion = db.rawQuery(
-            "SELECT value FROM application_settings WHERE key = ?",
-            arrayOf(SYSTEM_CATALOG_VERSION_KEY),
+            "SELECT value FROM application_settings WHERE key = ?", arrayOf(SYSTEM_CATALOG_VERSION_KEY),
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
         if (installedVersion >= SYSTEM_CATALOG_VERSION) return
-
-        val hskSets = appContext.assets.open("hsk_seed.json").bufferedReader().use { JSONArray(it.readText()) }
-        val general = appContext.assets.open("general_chinese_seed.json").bufferedReader().use { org.json.JSONObject(it.readText()) }
         db.beginTransaction()
         try {
-            for (index in 0 until hskSets.length()) {
-                val set = hskSets.getJSONObject(index)
-                syncSystemSet(db, set.getString("name"), set.getString("description"), set.getJSONArray("cards"))
-            }
-            syncSystemSet(db, general.getString("name"), general.getString("description"), general.getJSONArray("cards"))
-            applySystemCardPinyinCorrections(db)
-            syncEnglishTranslations(db)
-            seedCurriculumTranslations(db)
-            applySystemEnglishTranslationCorrections(db)
+            restoreSystemCardOriginals(db)
+            seedSystemCatalog(db)
             seedHskPhrases(db)
-            db.insertWithOnConflict(
-                "application_settings", null,
-                valuesOf("key" to SYSTEM_CATALOG_VERSION_KEY, "value" to SYSTEM_CATALOG_VERSION.toString()),
-                SQLiteDatabase.CONFLICT_REPLACE,
-            )
+            refreshSystemCardOriginals(db)
+            applySystemCardCorrections(db)
+            markSystemCatalogVersion(db)
+            db.delete("application_settings", "key='card_identity_version'", null)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
     }
 
-    private fun syncSystemSet(db: SQLiteDatabase, name: String, description: String, cards: JSONArray) {
+    private fun syncSystemSet(db: SQLiteDatabase, name: String, description: String, cards: JSONArray, updatedCards: MutableSet<Long>) {
         val setId = db.rawQuery("SELECT id FROM card_sets WHERE name = ?", arrayOf(name)).use { cursor ->
             if (cursor.moveToFirst()) cursor.getLong(0) else 0L
         }.let { existingId ->
@@ -958,18 +831,29 @@ class HanziDatabase(
                 }
             }
         }
+        val expected = (0 until cards.length()).map { cards.getJSONObject(it) }.groupBy { it.getString("hanzi") }
+        val assignments = expected.mapValues { (hanzi, senses) ->
+            val existing = db.rawQuery("""
+                SELECT c.id, c.pinyin FROM cards c JOIN card_set_entries e ON e.card_id = c.id
+                WHERE e.set_id = ? AND c.hanzi = ? ORDER BY c.id
+            """.trimIndent(), arrayOf(setId.toString(), hanzi)).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getLong(0) to cursor.getString(1)) }
+            }
+            matchCatalogReadings(senses.map { primaryPinyin(it.getString("pinyin")) }, existing)
+        }
+        val occurrences = mutableMapOf<String, Int>()
         for (index in 0 until cards.length()) {
             val seed = cards.getJSONObject(index)
             val hanzi = seed.getString("hanzi")
-            val cardId = db.rawQuery(
-                """SELECT c.id FROM cards c JOIN card_set_entries e ON e.card_id = c.id
-                   WHERE e.set_id = ? AND c.hanzi = ? LIMIT 1""",
-                arrayOf(setId.toString(), hanzi),
-            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+            val occurrence = occurrences.getOrDefault(hanzi, 0)
+            occurrences[hanzi] = occurrence + 1
+            val cardId = assignments.getValue(hanzi)[occurrence] ?: 0L
+            // A consolidated card may belong to multiple catalogue levels. Its first source owns the text.
+            if (cardId != 0L && cardId in updatedCards) continue
             val pinyin = primaryPinyin(seed.getString("pinyin"))
-            val translation = systemCardTranslation(hanzi, pinyin, seed.getString("translation"))
+            val translation = seed.getString("translation")
             val partOfSpeech = seed.optString("partOfSpeech")
-            if (cardId == 0L) {
+            val storedId = if (cardId == 0L) {
                 addCard(db, setId, hanzi, pinyin, translation, "", partOfSpeech, isSystem = true)
             } else {
                 db.update("cards", valuesOf(
@@ -982,45 +866,14 @@ class HanziDatabase(
                     SQLiteDatabase.CONFLICT_REPLACE,
                 )
                 db.insertWithOnConflict("card_scheduler", null, valuesOf("card_id" to cardId), SQLiteDatabase.CONFLICT_IGNORE)
+                cardId
             }
-        }
-    }
-
-    private fun systemCardTranslation(hanzi: String, pinyin: String, seedTranslation: String): String =
-        SYSTEM_CARD_TRANSLATION_CORRECTIONS["$hanzi\u0000$pinyin"] ?: seedTranslation
-
-    /** Normalizes a few readings that are inconsistent in the bundled source. */
-    private fun applySystemCardPinyinCorrections(db: SQLiteDatabase) {
-        SYSTEM_CARD_PINYIN_CORRECTIONS.forEach { (key, correctedPinyin) ->
-            val (hanzi, sourcePinyin) = key.split("\u0000", limit = 2)
-            db.update(
-                "cards",
-                valuesOf("pinyin" to correctedPinyin),
-                "hanzi = ? AND pinyin = ? AND is_system = 1",
-                arrayOf(hanzi, sourcePinyin),
-            )
-        }
-    }
-
-    /** Overrides generic dictionary glosses with meanings curated for the HSK curriculum. */
-    private fun applySystemEnglishTranslationCorrections(db: SQLiteDatabase) {
-        mapOf(
-            "HSK-2" to HSK_TWO_ENGLISH_TRANSLATION_CORRECTIONS,
-            "HSK-3" to HSK_THREE_ENGLISH_TRANSLATION_CORRECTIONS,
-        ).forEach { (setName, corrections) ->
-            corrections.forEach { (key, translation) ->
-                val (hanzi, pinyin) = key.split("\u0000", limit = 2)
-                db.execSQL(
-                    """
-                    INSERT OR REPLACE INTO card_translations(card_id, language_code, translation)
-                    SELECT c.id, 'en', ?
-                    FROM cards c
-                    JOIN card_set_entries e ON e.card_id = c.id
-                    JOIN card_sets s ON s.id = e.set_id
-                    WHERE s.name = ? AND c.hanzi = ? AND c.pinyin = ? AND c.is_system = 1
-                    """.trimIndent(),
-                    arrayOf(translation, setName, hanzi, pinyin),
-                )
+            updatedCards += storedId
+            db.delete("card_translations", "card_id = ?", arrayOf(storedId.toString()))
+            val translations = seed.getJSONObject("translations")
+            translations.keys().forEach { language ->
+                db.insertOrThrow("card_translations", null, valuesOf(
+                    "card_id" to storedId, "language_code" to language, "translation" to translations.getString(language)))
             }
         }
     }
@@ -1038,42 +891,10 @@ class HanziDatabase(
         }
         if (setIdsByLevel.size != 6) return
 
-        // The old HSK-1 source remains valid; all new levels use the shared format and declare hskLevel.
-        val phraseSeeds = buildList<Pair<Int, JSONObject>> {
-            listOf(
-                "hsk1_phrases_seed.json" to 1,
-                "hsk1_context_pack_01.json" to null,
-                "hsk1_source_phrases.json" to 1,
-                "hsk2_source_phrases.json" to 2,
-                "hsk3_source_phrases.json" to 3,
-                "hsk4_source_phrases.json" to 4,
-                "hsk4_hsk3_rejected_phrases.json" to 4,
-                "hsk5_source_phrases.json" to 5,
-                "hsk6_source_phrases.json" to 6,
-                "hsk_context_exercises_seed.json" to null,
-                "hsk3_context_pack_01.json" to null,
-            ).forEach { (assetName, defaultLevel) ->
-                val root = appContext.assets.open(assetName).bufferedReader().use { JSONObject(it.readText()) }
-                val phrases = root.getJSONArray("phrases")
-                for (index in 0 until phrases.length()) {
-                    val item = phrases.getJSONObject(index)
-                    val level = item.optInt("hskLevel", defaultLevel ?: 0)
-                    require(level in 1..6) { "У фразы ${item.optString("textKey")} указан недопустимый уровень HSK: $level" }
-                    // "请听：<слово>" и "请读：<слово>" — это служебные
-                    // подсказки, а не учебные фразы. Такие записи не должны
-                    // попадать в словарь фраз или использоваться в упражнениях.
-                    if (!item.optString("content").trim().matches(Regex("^请(?:听|读)[：:].+[。.!！]?$"))) {
-                        add(level to item)
-                    }
-                }
-            }
-        }
-        phraseSeeds.map { it.first }.distinct().forEach { level ->
-            db.delete(
-                "dictionary_phrases",
-                "set_id = ? AND text_key LIKE ?",
-                arrayOf(setIdsByLevel.getValue(level).toString(), "H${level}_%"),
-            )
+        val phrases = systemCatalog.getJSONArray("phrases")
+        val phraseSeeds = (0 until phrases.length()).map { index ->
+            val item = phrases.getJSONObject(index)
+            item.getInt("hskLevel") to item
         }
 
         val cardsByKey = db.rawQuery("""
@@ -1085,7 +906,7 @@ class HanziDatabase(
         """.trimIndent(), null).use { cursor ->
             buildMap<String, MutableList<CardReference>> {
                 while (cursor.moveToNext()) {
-                    val key = "${normalizedHanziKey(cursor.getString(1))}\u0000${normalizedPinyinKey(cursor.getString(2))}"
+                    val key = "${normalizedHanziKey(cursor.getString(1))}\u0000${cardReadingKey(cursor.getString(2))}"
                     val level = cursor.getString(3).removePrefix("HSK-").toInt()
                     getOrPut(key) { mutableListOf() } += CardReference(cursor.getLong(0), level)
                 }
@@ -1108,7 +929,7 @@ class HanziDatabase(
             // A prior catalogue update can be interrupted after some rows
             // were written (for example when Android kills the process).
             // Replacing the deterministic system row makes the retry safe.
-            val phraseId = db.insertWithOnConflict("dictionary_phrases", null, valuesOf(
+            val phraseValues = valuesOf(
                 "set_id" to setId,
                 "text_key" to item.getString("textKey"),
                 "phrase_number" to item.getInt("number"),
@@ -1119,30 +940,29 @@ class HanziDatabase(
                 "exercise_types" to exerciseTypes,
                 "exercise_data" to item.optJSONObject("exerciseData")?.toString().orEmpty(),
                 "card_exercise_data" to item.optJSONObject("cardExerciseData")?.toString().orEmpty(),
-            ), SQLiteDatabase.CONFLICT_REPLACE).also { id ->
-                check(id != -1L) { "Не удалось сохранить фразу ${item.getString("textKey")}:${item.getInt("number")}" }
-            }
+            )
+            val existingId = db.rawQuery(
+                "SELECT id FROM dictionary_phrases WHERE set_id = ? AND text_key = ? AND phrase_number = ?",
+                arrayOf(setId.toString(), item.getString("textKey"), item.getInt("number").toString()),
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+            val phraseId = if (existingId == null) db.insertOrThrow("dictionary_phrases", null, phraseValues)
+            else existingId.also { db.update("dictionary_phrases", phraseValues, "id = ?", arrayOf(it.toString())) }
+            db.delete("phrase_translations", "phrase_id = ?", arrayOf(phraseId.toString()))
+            db.delete("dictionary_phrase_cards", "phrase_id = ?", arrayOf(phraseId.toString()))
             db.insertOrThrow("phrase_translations", null, valuesOf(
                 "phrase_id" to phraseId, "language_code" to AppLanguage.RUSSIAN.code,
                 "translation" to item.getString("translation"),
             ))
             db.insertOrThrow("phrase_translations", null, valuesOf(
                 "phrase_id" to phraseId, "language_code" to AppLanguage.ENGLISH.code,
-                "translation" to item.optString("translationEn").ifBlank {
-                    if (level == 1) hsk1EnglishTranslation(item.getString("textKey"), item.getInt("number"))
-                    // The checked source corpora currently provide Russian
-                    // translations only.  Keep the phrase usable in the
-                    // English UI until a curated English translation is
-                    // supplied instead of aborting database initialization.
-                    else item.getString("translation")
-                },
+                "translation" to item.getString("translationEn"),
             ))
             val keys = item.getJSONArray("cardKeys")
             val cardIds = buildList {
                 for (keyIndex in 0 until keys.length()) {
                     val key = keys.getJSONObject(keyIndex)
                     val label = "${key.getString("hanzi")} + ${key.getString("pinyin")}" 
-                    val cardIdsForKey = cardsByKey["${normalizedHanziKey(key.getString("hanzi"))}\u0000${normalizedPinyinKey(key.getString("pinyin"))}"]
+                    val cardIdsForKey = cardsByKey["${normalizedHanziKey(key.getString("hanzi"))}\u0000${cardReadingKey(key.getString("pinyin"))}"]
                         ?.filter { it.hskLevel <= level }
                         ?.map { it.id }
                         .orEmpty()
@@ -1162,86 +982,6 @@ class HanziDatabase(
                     "phrase_id" to phraseId, "card_id" to cardId, "position" to position,
                 ))
             }
-        }
-    }
-
-    private fun hsk1EnglishTranslation(textKey: String, number: Int): String = when ("$textKey:$number") {
-        "H1_INTRO_01:1" -> "Hello! I am a teacher."
-        "H1_INTRO_01:2" -> "What is your name?"
-        "H1_INTRO_01:3" -> "I am very happy to meet you."
-        "H1_FAMILY_01:1" -> "There are four people in my family."
-        "H1_FAMILY_01:2" -> "Dad and Mum are at home."
-        "H1_FAMILY_01:3" -> "I have a younger brother and an older sister."
-        "H1_SCHOOL_01:1" -> "I study Chinese at school."
-        "H1_SCHOOL_01:2" -> "Does the teacher have a lesson today?"
-        "H1_SCHOOL_01:3" -> "We finish class at three in the afternoon."
-        "H1_DAY_01:1" -> "It is Sunday today, and the weather is very good."
-        "H1_DAY_01:2" -> "It is very cold outside. Did you put on clothes?"
-        "H1_DAY_01:3" -> "I want to watch a film at home."
-        "H1_FOOD_01:1" -> "I would like tea. Would you like water?"
-        "H1_FOOD_01:2" -> "I would like to eat rice and dishes."
-        "H1_FOOD_01:3" -> "The baozi at this restaurant are very tasty."
-        "H1_SHOP_01:1" -> "How much is this apple?"
-        "H1_SHOP_01:2" -> "Ten yuan? That is too expensive."
-        "H1_SHOP_01:3" -> "Then I will buy two."
-        "H1_TRAVEL_01:1" -> "How do you get to the company?"
-        "H1_TRAVEL_01:2" -> "I am going to school by train."
-        "H1_TRAVEL_01:3" -> "Excuse me, where is the shop?"
-        "H1_CALL_01:1" -> "Hello, what are you doing?"
-        "H1_CALL_01:2" -> "I am calling a friend right now."
-        "H1_CALL_01:3" -> "See you this evening!"
-        "H1_HEALTH_01:1" -> "What is wrong?"
-        "H1_HEALTH_01:2" -> "I am ill."
-        "H1_HEALTH_01:3" -> "You are going to the hospital to see a doctor."
-        else -> ""
-    }
-
-    private fun syncEnglishTranslations(db: SQLiteDatabase) {
-        db.execSQL("""
-            DELETE FROM card_translations
-            WHERE language_code = 'en' AND card_id IN (SELECT id FROM cards WHERE is_system = 1)
-        """.trimIndent())
-        val source = appContext.assets.open("english_translations_seed.json").bufferedReader().use { it.readText() }
-        val translations = org.json.JSONObject(source).getJSONArray("translations")
-        for (index in 0 until translations.length()) {
-            val entry = translations.getJSONObject(index)
-            db.execSQL(
-                """
-                INSERT OR IGNORE INTO card_translations(card_id, language_code, translation)
-                SELECT id, 'en', ? FROM cards WHERE hanzi = ? AND is_system = 1
-                """.trimIndent(),
-                arrayOf(entry.getString("translation"), entry.getString("hanzi")),
-            )
-        }
-    }
-
-    /**
-     * Applies curriculum-specific meanings after the general dictionary has been seeded.
-     *
-     * A word can have several valid dictionary meanings.  The general catalogue is useful
-     * as a fallback, whereas an HSK exercise must show the meaning taught at that level.
-     * The JSON format is deliberately language-neutral: adding a new UI language only
-     * requires rows with its language code, without a schema or application-code change.
-     */
-    private fun seedCurriculumTranslations(db: SQLiteDatabase) {
-        val source = appContext.assets.open("hsk_translations_seed.json").bufferedReader().use { it.readText() }
-        val translations = JSONObject(source).getJSONArray("translations")
-        for (index in 0 until translations.length()) {
-            val entry = translations.getJSONObject(index)
-            db.execSQL(
-                """
-                INSERT OR REPLACE INTO card_translations(card_id, language_code, translation)
-                SELECT c.id, ?, ?
-                FROM cards c
-                JOIN card_set_entries e ON e.card_id = c.id
-                JOIN card_sets s ON s.id = e.set_id
-                WHERE s.name = ? AND c.hanzi = ? AND c.is_system = 1
-                """.trimIndent(),
-                arrayOf(
-                    entry.getString("language"), entry.getString("translation"),
-                    entry.getString("set"), entry.getString("hanzi"),
-                ),
-            )
         }
     }
 
@@ -1274,6 +1014,21 @@ class HanziDatabase(
         }
     }
 
+    fun getBrowseCards(setId: Long, languageCode: String = AppLanguage.RUSSIAN.code): List<HanziCard> =
+        if (isExtraSet(setId)) getCardsByIds(readableDatabase.rawQuery("SELECT id FROM cards ORDER BY hanzi", null).use {
+            buildList { while (it.moveToNext()) add(it.getLong(0)) }
+        }, languageCode) else getCards(setId, languageCode)
+
+    fun getBrowsePhrases(setId: Long, languageCode: String = AppLanguage.RUSSIAN.code): List<DictionaryPhrase> =
+        if (isExtraSet(setId)) getAllPhrases(languageCode) else getPhrases(setId, languageCode)
+
+    private fun isExtraSet(setId: Long): Boolean = readableDatabase.rawQuery(
+        "SELECT 1 FROM card_sets WHERE id=? AND name='Extra'", arrayOf(setId.toString())).use { it.moveToFirst() }
+
+    fun getCardOwnerSetId(cardId: Long): Long = readableDatabase.rawQuery(
+        "SELECT e.set_id FROM card_set_entries e JOIN card_sets s ON s.id=e.set_id WHERE e.card_id=? ORDER BY s.is_read_only DESC,e.set_id LIMIT 1", arrayOf(cardId.toString()))
+        .use { check(it.moveToFirst()); it.getLong(0) }
+
     fun getCards(setId: Long, languageCode: String = AppLanguage.RUSSIAN.code): List<HanziCard> = readableDatabase.rawQuery("""
         SELECT c.id, c.hanzi, c.pinyin, COALESCE(NULLIF(ct.translation, ''), c.translation), c.note, c.part_of_speech, c.is_system,
                COALESCE(p.correct_answers, 0), COALESCE(p.wrong_answers, 0)
@@ -1289,6 +1044,32 @@ class HanziDatabase(
                 translation = cursor.getString(3), note = cursor.getString(4), partOfSpeech = cursor.getString(5), isSystem = cursor.getInt(6) != 0,
                 correctAnswers = cursor.getInt(7), wrongAnswers = cursor.getInt(8),
             ))
+        }
+    }
+
+    /** Load queue additions independently of dictionary membership or scheduler status. */
+    fun getCardsByIds(
+        cardIds: Collection<Long>,
+        languageCode: String = AppLanguage.RUSSIAN.code,
+    ): List<HanziCard> = cardIds.distinct().chunked(900).flatMap { ids ->
+        readableDatabase.rawQuery("""
+            SELECT c.id, c.hanzi, c.pinyin, COALESCE(NULLIF(ct.translation, ''), c.translation),
+                   c.note, c.part_of_speech, c.is_system,
+                   COALESCE(p.correct_answers, 0), COALESCE(p.wrong_answers, 0)
+            FROM cards c
+            LEFT JOIN card_progress p ON p.card_id = c.id
+            LEFT JOIN card_translations ct ON ct.card_id = c.id AND ct.language_code = ?
+            WHERE c.id IN (${ids.joinToString(",") { "?" }})
+            ORDER BY c.id
+        """.trimIndent(), (listOf(languageCode) + ids.map(Long::toString)).toTypedArray()).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(HanziCard(
+                    id = cursor.getLong(0), hanzi = cursor.getString(1), pinyin = cursor.getString(2),
+                    translation = cursor.getString(3), note = cursor.getString(4),
+                    partOfSpeech = cursor.getString(5), isSystem = cursor.getInt(6) != 0,
+                    correctAnswers = cursor.getInt(7), wrongAnswers = cursor.getInt(8),
+                ))
+            }
         }
     }
 
@@ -1399,16 +1180,23 @@ class HanziDatabase(
     }
 
     /** Phrase material available to contextual training exercises. */
-    fun getAllPhrases(languageCode: String = AppLanguage.RUSSIAN.code): List<DictionaryPhrase> = readableDatabase.rawQuery("""
+    fun getAllPhrases(languageCode: String = AppLanguage.RUSSIAN.code): List<DictionaryPhrase> = queryPhrases(languageCode)
+
+    private fun queryPhrases(
+        languageCode: String,
+        where: String = "1 = 1",
+        arguments: List<String> = emptyList(),
+    ): List<DictionaryPhrase> = readableDatabase.rawQuery("""
         SELECT p.id, p.set_id, p.text_key, p.phrase_number, p.content, p.pinyin, COALESCE(NULLIF(pt.translation, ''), p.translation), p.construction, p.exercise_types, p.exercise_data, p.card_exercise_data,
                GROUP_CONCAT(pc.card_id), GROUP_CONCAT(c.hanzi, '、')
         FROM dictionary_phrases p
         LEFT JOIN dictionary_phrase_cards pc ON pc.phrase_id = p.id
         LEFT JOIN cards c ON c.id = pc.card_id
         LEFT JOIN phrase_translations pt ON pt.phrase_id = p.id AND pt.language_code = ?
+        WHERE $where
         GROUP BY p.id
         ORDER BY p.set_id, p.text_key COLLATE NOCASE, p.phrase_number
-    """.trimIndent(), arrayOf(languageCode)).use { cursor ->
+    """.trimIndent(), (listOf(languageCode) + arguments).toTypedArray()).use { cursor ->
         buildList {
             while (cursor.moveToNext()) add(DictionaryPhrase(
                 id = cursor.getLong(0), setId = cursor.getLong(1), textKey = cursor.getString(2), number = cursor.getInt(3),
@@ -1422,7 +1210,51 @@ class HanziDatabase(
         }
     }
 
-    fun savePhrase(phrase: DictionaryPhrase, cardIds: List<Long>): Long {
+    /** Bundled phrases are shared; user phrases belong only to their training dictionary. */
+    fun getContextTrainingPhrases(
+        setId: Long?,
+        languageCode: String = AppLanguage.RUSSIAN.code,
+        userTextsOnly: Boolean = false,
+    ): List<DictionaryPhrase> = queryTrainingPhrases(setId, languageCode, userTextsOnly)
+
+    private fun queryTrainingPhrases(
+        setId: Long?,
+        languageCode: String,
+        userTextsOnly: Boolean,
+        linkedToSet: Boolean = false,
+        maxCorrectStreakExclusive: Int? = null,
+        includeWithoutFullAssembly: Boolean = false,
+    ): List<DictionaryPhrase> {
+        val arguments = mutableListOf<String>()
+        val scopes = mutableListOf<String>()
+        if (!userTextsOnly) scopes += "p.set_id IN (SELECT id FROM card_sets WHERE is_read_only = 1)"
+        if (setId != null) {
+            scopes += "(p.set_id = ? AND p.set_id IN (SELECT id FROM card_sets WHERE is_read_only = 0))"
+            arguments += setId.toString()
+        }
+        if (scopes.isEmpty()) return emptyList()
+        val conditions = mutableListOf("(${scopes.joinToString(" OR ")})")
+        if (linkedToSet) {
+            conditions += """p.id IN (
+                SELECT linked.phrase_id FROM card_set_entries e
+                JOIN dictionary_phrase_cards linked ON linked.card_id = e.card_id
+                WHERE e.set_id = ?
+            )""".trimIndent()
+            arguments += checkNotNull(setId).toString()
+        }
+        if (!includeWithoutFullAssembly && maxCorrectStreakExclusive != null) {
+            val belowThreshold = "COALESCE((SELECT correct_streak FROM phrase_learning_progress WHERE phrase_id = p.id), 0) < CAST(? AS INTEGER)"
+            conditions += belowThreshold
+            arguments += maxCorrectStreakExclusive.toString()
+        }
+        val phrases = queryPhrases(languageCode, conditions.joinToString(" AND "), arguments)
+        if (!includeWithoutFullAssembly) return phrases
+        val learned = getLearnedPhraseIds(phrases.map { it.id })
+        return phrases.filter { it.id !in learned }
+    }
+
+    fun savePhrase(phrase: DictionaryPhrase, cardIds: List<Long>, translationLanguageCode: String = AppLanguage.RUSSIAN.code): Long {
+        consolidationCache.revision++
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -1430,7 +1262,7 @@ class HanziDatabase(
                 "set_id" to phrase.setId, "text_key" to phrase.textKey, "phrase_number" to phrase.number,
                 "content" to phrase.content, "pinyin" to phrase.pinyin, "translation" to phrase.translation,
                 "construction" to phrase.construction, "exercise_types" to phrase.exerciseTypes.intersect(PHRASE_EXERCISE_TYPES).joinToString(",") { it.name },
-                "exercise_data" to phrase.exerciseData.filterKeys { it in PHRASE_EXERCISE_TYPES }.let(::phraseExerciseDataJson),
+                "exercise_data" to phrase.exerciseData.filterKeys { it in PHRASE_EXERCISE_TYPES }.let(::phraseExerciseDataJson).toString(),
                 "card_exercise_data" to JSONObject().apply { phrase.cardExerciseData.forEach { (cardKey, data) -> put(cardKey, phraseExerciseDataJson(data.filterKeys { it in PHRASE_EXERCISE_TYPES })) } }.toString(),
             )
             val phraseId = if (phrase.id == 0L) db.insertOrThrow("dictionary_phrases", null, values) else {
@@ -1438,7 +1270,7 @@ class HanziDatabase(
                 phrase.id
             }
             db.delete("dictionary_phrase_cards", "phrase_id = ?", arrayOf(phraseId.toString()))
-            db.insertWithOnConflict("phrase_translations", null, valuesOf("phrase_id" to phraseId, "language_code" to AppLanguage.RUSSIAN.code, "translation" to phrase.translation), SQLiteDatabase.CONFLICT_REPLACE)
+            db.insertWithOnConflict("phrase_translations", null, valuesOf("phrase_id" to phraseId, "language_code" to translationLanguageCode, "translation" to phrase.translation), SQLiteDatabase.CONFLICT_REPLACE)
             cardIds.distinct().forEachIndexed { index, cardId ->
                 db.insertOrThrow("dictionary_phrase_cards", null, valuesOf(
                     "phrase_id" to phraseId, "card_id" to cardId, "position" to index,
@@ -1452,6 +1284,7 @@ class HanziDatabase(
     }
 
     fun deletePhrase(id: Long) {
+        consolidationCache.revision++
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -1588,6 +1421,41 @@ class HanziDatabase(
         }
     }
 
+    /** Same known-word gate as training; duplicate spellings share word-level availability. */
+    fun getPhraseUnlockPlanner(
+        setId: Long,
+        firstHskLevel: Int,
+        activeCardIds: Set<Long> = emptySet(),
+        states: List<ScheduledCard> = getScheduledCards(setId),
+    ): PhraseUnlockPlanner {
+        val known = getKnownPhraseCards(firstHskLevel, activeCardIds).map { it.hanzi }
+        val learned = readableDatabase.rawQuery("""
+            SELECT DISTINCT c.hanzi FROM cards c
+            LEFT JOIN card_scheduler sch ON sch.card_id = c.id
+            WHERE sch.status = 'MASTERED' OR (sch.status = 'REVIEW_WAITING' AND sch.next_review_at > ?)
+               OR c.id IN (SELECT e.card_id FROM card_set_entries e JOIN card_sets s ON s.id = e.set_id
+                    WHERE s.name GLOB 'HSK-[0-9]*' AND CAST(SUBSTR(s.name, 5) AS INTEGER) < ?)
+        """.trimIndent(), arrayOf(clock.nowMillis().toString(), firstHskLevel.toString())).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
+        val newStates = states.filter { it.status == CardStatus.NEW }.associateBy { it.cardId }
+        val candidates = getCards(setId).mapNotNull { card -> newStates[card.id]?.let {
+            PhraseNewCard(card.id, card.hanzi, it.enqueuedAt)
+        } }
+        return PhraseUnlockPlanner(known, learned, candidates)
+    }
+
+    fun getLocalPhraseNewCardPriorities(
+        setId: Long, firstHskLevel: Int, states: Collection<ScheduledCard>, activeCardIds: Set<Long>,
+    ): Map<Long, Int> {
+        // Bundled dictionaries/phrases and other user dictionaries do not influence this order.
+        if (readableDatabase.rawQuery("SELECT is_read_only FROM card_sets WHERE id = ?", arrayOf(setId.toString()))
+                .use { !it.moveToFirst() || it.getInt(0) != 0 }) return emptyMap()
+        val phrases = getPhrases(setId)
+        if (phrases.isEmpty()) return emptyMap()
+        return getPhraseUnlockPlanner(setId, firstHskLevel, activeCardIds, states.toList()).priorities(phrases)
+    }
+
     fun getPhrasePresentationCounts(): Map<Long, Int> = readableDatabase.rawQuery(
         "SELECT phrase_id, presentation_count FROM phrase_presentations", null,
     ).use { cursor -> buildMap { while (cursor.moveToNext()) put(cursor.getLong(0), cursor.getInt(1)) } }
@@ -1651,42 +1519,128 @@ class HanziDatabase(
         )
     }
 
-    /**
-     * A phrase is learned only after the configured consecutive correct answers and
-     * while every word in it has an active, non-expired review timer.
-     */
+    fun getPhraseWordCardIds(phrases: List<DictionaryPhrase>, vocabulary: PhraseVocabulary? = null): Map<Long, List<Long>> {
+        if (phrases.isEmpty()) return emptyMap()
+        val linked = getCardsByIds(phrases.flatMap { it.linkedCardIds }.distinct())
+        fun loadKnown() = getKnownPhraseCards(getTrainingSettings()?.firstLearningHskLevel ?: 1, emptySet())
+        var known: List<HanziCard>? = if (vocabulary == null) loadKnown() else null
+        val segmenter = vocabulary ?: PhraseVocabulary(known.orEmpty().map { it.hanzi })
+        val byId = linked.associateBy { it.id }
+        val words = phrases.associate { it.id to phraseAssemblyWords(it, segmenter).orEmpty() }
+        val needsFallback = phrases.any { phrase ->
+            val linkedWords = phrase.linkedCardIds.mapNotNull(byId::get).map(::phraseMatchingWordKey).toSet()
+            words.getValue(phrase.id).any { it !in linkedWords }
+        }
+        if (needsFallback && known == null) known = loadKnown()
+        val neededWords = words.values.flatten().toSet()
+        val relevantKnown = known.orEmpty().filter { phraseMatchingWordKey(it) in neededWords }
+        val states = getScheduledCardsByIds((relevantKnown + linked.filter { phraseMatchingWordKey(it) in neededWords }).map { it.id })
+        val resolver = PhraseWordResolver(segmenter, relevantKnown, linked,
+            learnedMatchingWordIds(states, clock.nowMillis()))
+        return phrases.associate { it.id to resolver.wordIds(it).orEmpty() }
+    }
+
+    /** A full assembly and all actual exercise words learned, not every technical link. */
     fun getLearnedPhraseIds(phraseIds: Collection<Long>, correctAnswersRequired: Int = 3): Set<Long> {
         val ids = phraseIds.distinct()
         if (ids.isEmpty()) return emptySet()
-        val placeholders = ids.joinToString(",") { "?" }
-        val now = clock.nowMillis()
-        return readableDatabase.rawQuery("""
-            SELECT phrase.id
-            FROM dictionary_phrases phrase
-            LEFT JOIN phrase_learning_progress progress ON progress.phrase_id = phrase.id
-            LEFT JOIN phrase_order_progress order_progress ON order_progress.phrase_id = phrase.id
-            WHERE phrase.id IN ($placeholders)
-              AND COALESCE(progress.correct_streak, order_progress.correct_streak, 0) >= ?
-              AND EXISTS(SELECT 1 FROM dictionary_phrase_cards link WHERE link.phrase_id = phrase.id)
-              AND NOT EXISTS(
-                  SELECT 1
-                  FROM dictionary_phrase_cards link
-                  LEFT JOIN card_scheduler schedule ON schedule.card_id = link.card_id
-                  WHERE link.phrase_id = phrase.id
-                    AND (schedule.status IS NULL OR schedule.status != 'REVIEW_WAITING' OR schedule.next_review_at <= ?)
-              )
-        """.trimIndent(), ids.map(Long::toString).toTypedArray() + correctAnswersRequired.coerceIn(1, 10).toString() + now.toString()).use { cursor ->
-            buildSet { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+        val phrases = ids.chunked(800).flatMap { chunk ->
+            queryPhrases(AppLanguage.RUSSIAN.code,
+                "p.id IN (${chunk.joinToString(",") { "?" }}) AND EXISTS(SELECT 1 FROM phrase_order_progress op WHERE op.phrase_id=p.id AND op.full_assembly_correct=1)",
+                chunk.map(Long::toString))
         }
+        val wordIds = getPhraseWordCardIds(phrases)
+        val states = getScheduledCardsByIds(wordIds.values.flatten().distinct())
+        val now = clock.nowMillis()
+        return phrases.filter { phraseWordsLearned(wordIds[it.id].orEmpty(), states, now) }.mapTo(mutableSetOf()) { it.id }
     }
 
-    fun recordSentenceOrderAnswer(phraseId: Long, correct: Boolean) {
+    fun recordSentenceOrderAnswer(phraseId: Long, correct: Boolean, fullAssembly: Boolean = true, wordCount: Int = 2, usedLevel: Int? = null) {
+        consolidationCache.revision++
         if (phraseId == 0L) return
+        val level = usedLevel ?: readableDatabase.rawQuery("SELECT difficulty_level FROM phrase_order_progress WHERE phrase_id = ?",
+            arrayOf(phraseId.toString())).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        val nextStreak = if (correct) getSentenceOrderStreak(phraseId) + 1 else 0
         writableDatabase.execSQL(
-            "INSERT INTO phrase_order_progress(phrase_id, correct_streak) VALUES(?, ?) " +
-                "ON CONFLICT(phrase_id) DO UPDATE SET correct_streak = excluded.correct_streak",
-            arrayOf(phraseId, if (correct) getSentenceOrderStreak(phraseId) + 1 else 0),
+            "INSERT INTO phrase_order_progress(phrase_id, correct_streak, full_assembly_correct, difficulty_level) VALUES(?, ?, ?, ?) " +
+                "ON CONFLICT(phrase_id) DO UPDATE SET correct_streak = excluded.correct_streak, " +
+                "difficulty_level = excluded.difficulty_level, " +
+                "full_assembly_correct = CASE WHEN excluded.correct_streak = 0 THEN 0 " +
+                "ELSE MAX(phrase_order_progress.full_assembly_correct, excluded.full_assembly_correct) END",
+            arrayOf(phraseId, nextStreak, if (correct && fullAssembly) 1 else 0,
+                ru.kuzmin.hanzi.training.sentenceOrderLevelAfterAnswer(level, wordCount, correct, nextStreak)),
         )
+    }
+
+    fun getSentenceOrderLevels(): Map<Long, Int> = readableDatabase.rawQuery(
+        "SELECT phrase_id, difficulty_level FROM phrase_order_progress", null,
+    ).use { cursor -> buildMap { while (cursor.moveToNext()) put(cursor.getLong(0), cursor.getInt(1)) } }
+
+    fun getSentenceTranslationLevel(phraseId: Long): Int = readableDatabase.rawQuery(
+        "SELECT translation_level FROM phrase_order_progress WHERE phrase_id=?", arrayOf(phraseId.toString()),
+    ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
+    fun recordSentenceTranslationAnswer(phraseId: Long, correct: Boolean, wordCount: Int): Long {
+        val next = ru.kuzmin.hanzi.training.translationLevelAfterAnswer(getSentenceTranslationLevel(phraseId), wordCount, correct)
+        val successAt = if (correct) clock.nowMillis() else 0L
+        writableDatabase.execSQL("INSERT INTO phrase_order_progress(phrase_id, translation_level, translation_last_success_at) VALUES(?,?,?) " +
+            "ON CONFLICT(phrase_id) DO UPDATE SET translation_level=excluded.translation_level, " +
+            "translation_last_success_at=MAX(phrase_order_progress.translation_last_success_at,excluded.translation_last_success_at)",
+            arrayOf<Any>(phraseId, next, successAt))
+        return successAt
+    }
+
+    /** Normalize duplicates across dictionaries; one successful translation protects every copy. */
+    fun getSentenceTranslationSuccessTimes(): Map<String, Long> = readableDatabase.rawQuery("""
+        SELECT p.content, progress.translation_last_success_at FROM phrase_order_progress progress
+        JOIN dictionary_phrases p ON p.id=progress.phrase_id WHERE progress.translation_last_success_at > 0
+    """.trimIndent(), null).use { cursor ->
+        buildMap { while (cursor.moveToNext()) {
+            val key = phraseContentKey(cursor.getString(0))
+            put(key, maxOf(get(key) ?: 0L, cursor.getLong(1)))
+        } }
+    }
+
+    fun getFullAssemblyPhraseIds(): Set<Long> = readableDatabase.rawQuery(
+        "SELECT phrase_id FROM phrase_order_progress WHERE full_assembly_correct = 1", null,
+    ).use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
+
+    /** Only whole words that were hidden receive credit; visible context is not an answer. */
+    fun getSentenceOrderCreditedCardIds(phraseId: Long, missingWords: Set<String>): List<Long> {
+        val linked = readableDatabase.rawQuery("""
+            SELECT c.id, c.hanzi FROM dictionary_phrase_cards link
+            JOIN cards c ON c.id = link.card_id WHERE link.phrase_id = ?
+        """.trimIndent(), arrayOf(phraseId.toString())).use { cursor ->
+            val suffix = Regex("\\d+$")
+            buildList {
+                while (cursor.moveToNext()) {
+                    val word = cursor.getString(1).trim().replace(suffix, "")
+                    if (word in missingWords) add(cursor.getLong(0) to word)
+                }
+            }.distinct()
+        }
+        val uncovered = missingWords - linked.map { it.second }.toSet()
+        if (uncovered.isEmpty()) return linked.map { it.first }
+        val text = readableDatabase.rawQuery("SELECT content FROM dictionary_phrases WHERE id=?",
+            arrayOf(phraseId.toString())).use { if (it.moveToFirst()) it.getString(0) else "" }
+        val actual = uncovered.filter { text.contains(it) }.toSet()
+        if (actual.isEmpty()) return linked.map { it.first }
+        val fallback = getKnownPhraseCards(getTrainingSettings()?.firstLearningHskLevel ?: 1, emptySet())
+            .filter { phraseMatchingWordKey(it) in actual }.distinctBy(::phraseMatchingWordKey)
+        return (linked.map { it.first } + fallback.map { it.id }).distinct()
+    }
+
+    /** Resolve actual task words, including distractors, without importing or enrolling anything. */
+    fun getPhraseMatchingCards(phrase: DictionaryPhrase, words: List<String>, firstHskLevel: Int,
+        activeIds: Set<Long>, languageCode: String): List<HanziCard> {
+        val linked = getCardsByIds(phrase.linkedCardIds, languageCode)
+        val known = getKnownPhraseCards(firstHskLevel, activeIds, languageCode)
+        fun key(card: HanziCard) = card.hanzi.trim().replace(Regex("\\d+$"), "")
+        val byWord = known.groupBy(::key)
+        return words.distinct().flatMap { word ->
+            val exact = linked.filter { key(it) == word }
+            exact.ifEmpty { byWord[word].orEmpty() }.sortedBy { it.id !in activeIds }.take(1)
+        }.distinctBy { it.id }.filter { it.translation.isNotBlank() }
     }
 
     fun getSentenceOrderStreaks(): Map<Long, Int> = readableDatabase.rawQuery(
@@ -1762,9 +1716,10 @@ class HanziDatabase(
         JOIN card_sets phrase_set ON phrase_set.id = phrase.set_id
         LEFT JOIN card_progress p ON p.card_id = c.id
         LEFT JOIN card_translations ct ON ct.card_id = c.id AND ct.language_code = ?
-        WHERE ? = 0 OR phrase_set.is_read_only = 0
+        WHERE (phrase_set.is_read_only = 1 OR phrase.set_id = ?)
+          AND (CAST(? AS INTEGER) = 0 OR phrase_set.is_read_only = 0)
         ORDER BY c.id
-    """.trimIndent(), arrayOf(setId.toString(), languageCode, if (userTextsOnly) "1" else "0")).use { cursor ->
+    """.trimIndent(), arrayOf(setId.toString(), languageCode, setId.toString(), if (userTextsOnly) "1" else "0")).use { cursor ->
         buildList { while (cursor.moveToNext()) add(HanziCard(
             cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getString(3), cursor.getString(4),
             correctAnswers = cursor.getInt(5), wrongAnswers = cursor.getInt(6),
@@ -1775,7 +1730,7 @@ class HanziDatabase(
         SELECT DISTINCT sch.card_id, sch.status, sch.repeat_level, sch.cycle_correct, sch.cycle_errors,
                sch.global_correct_streak, sch.review_interval_millis, sch.next_review_at,
                sch.successful_review_cycles, sch.total_presentations, sch.total_correct,
-               sch.total_errors, sch.enqueued_at, sch.learning_origin
+               sch.total_errors, sch.enqueued_at, sch.learning_origin, sch.review_first_pending, sch.clean_cycles, sch.consolidation_step
         FROM card_scheduler sch
         JOIN card_set_entries entry ON entry.card_id = sch.card_id AND entry.set_id = ?
         JOIN dictionary_phrase_cards phrase_card ON phrase_card.card_id = sch.card_id
@@ -1787,7 +1742,8 @@ class HanziDatabase(
             repeatLevel = cursor.getInt(2), cycleCorrect = cursor.getInt(3), cycleErrors = cursor.getInt(4),
             globalCorrectStreak = cursor.getInt(5), reviewIntervalMillis = cursor.getLong(6), nextReviewAt = cursor.getLong(7),
             successfulReviewCycles = cursor.getInt(8), totalPresentations = cursor.getInt(9), totalCorrect = cursor.getInt(10),
-            totalErrors = cursor.getInt(11), enqueuedAt = cursor.getLong(12), learningOrigin = LearningOrigin.valueOf(cursor.getString(13)),
+            totalErrors = cursor.getInt(11), enqueuedAt = cursor.getLong(12), learningOrigin = LearningOrigin.valueOf(cursor.getString(13)), reviewFirstPending = cursor.getInt(14) != 0,
+            cleanCycles = cursor.getInt(15), consolidationStep = cursor.getInt(16),
         )) }
     }
 
@@ -1817,18 +1773,18 @@ class HanziDatabase(
         }
     }
 
-    /** Phrases linked to cards in this dictionary, optionally excluding bundled texts. */
-    fun getPhraseTrainingPhrases(setId: Long, languageCode: String = AppLanguage.RUSSIAN.code, userTextsOnly: Boolean = false): List<DictionaryPhrase> {
-        val cardIds = getSetCardIds(setId)
-        val userPhraseIds = if (userTextsOnly) readableDatabase.rawQuery("""
-            SELECT p.id FROM dictionary_phrases p
-            JOIN card_sets s ON s.id = p.set_id
-            WHERE s.is_read_only = 0
-        """.trimIndent(), null).use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getLong(0)) } } else emptySet()
-        return getAllPhrases(languageCode).filter { phrase ->
-            phrase.linkedCardIds.any { it in cardIds } && (!userTextsOnly || phrase.id in userPhraseIds)
-        }
-    }
+    /** Shared bundled phrases and this dictionary's own user phrases, linked to its cards. */
+    fun getPhraseTrainingPhrases(
+        setId: Long,
+        languageCode: String = AppLanguage.RUSSIAN.code,
+        userTextsOnly: Boolean = false,
+        maxCorrectStreakExclusive: Int? = null,
+        includeWithoutFullAssembly: Boolean = false,
+    ): List<DictionaryPhrase> = queryTrainingPhrases(
+        setId, languageCode, userTextsOnly, linkedToSet = true,
+        maxCorrectStreakExclusive = maxCorrectStreakExclusive,
+        includeWithoutFullAssembly = includeWithoutFullAssembly,
+    )
 
     private fun getSentenceOrderStreak(phraseId: Long): Int = readableDatabase.rawQuery(
         "SELECT correct_streak FROM phrase_order_progress WHERE phrase_id = ?", arrayOf(phraseId.toString()),
@@ -1870,6 +1826,9 @@ class HanziDatabase(
             JOIN card_sets s ON s.id = e.set_id
             WHERE (s.name GLOB 'HSK-[0-9]*' AND CAST(SUBSTR(s.name, 5) AS INTEGER) BETWEEN ? AND ?)
                OR s.id = ?
+               OR e.card_id IN (SELECT a.card_id FROM training_answers a JOIN card_scheduler r ON r.card_id = a.card_id
+                    WHERE (a.exercise_type IN ('WORD_MATCH', 'WORD_PINYIN_MATCH', 'CHOICE_CONFUSION') OR a.attempt_key LIKE 'voluntary-review:%')
+                        AND a.is_correct = 0 AND r.status IN ('LEARNING', 'REVIEW_WAITING'))
         """.trimIndent(), arrayOf(firstHskLevel.toString(), lastOpenedLevel.toString(), (learningUserSetId ?: -1L).toString())).use { cursor ->
             buildSet { while (cursor.moveToNext()) add(cursor.getLong(0)) }
         }
@@ -1930,21 +1889,53 @@ class HanziDatabase(
 
     /**
      * Imports a list without duplicating cards. Hanzi + Pinyin is the stable
-     * identity; an existing card keeps its translation and learning progress.
+     * identity; existing translations stay unchanged unless a built-in correction is requested.
      */
-    fun importCardsLinkingExisting(setId: Long, rows: Collection<Triple<String, String, String>>) {
+    fun importCardsLinkingExisting(setId: Long, rows: Collection<Triple<String, String, String>>,
+        correctTranslation: Boolean = false) = importCardListRows(setId,
+            rows.map { CardListRow(it.first, it.second, it.third) }, correctTranslation)
+
+    fun exportCardListCsv(setId: Long): String = CardListCsv.encode(getCards(setId, AppLanguage.RUSSIAN.code).map {
+        CardListRow(it.hanzi, it.pinyin, it.translation, it.note, it.partOfSpeech,
+            getCardTranslation(it.id, AppLanguage.ENGLISH.code).orEmpty())
+    })
+
+    fun importCardListRows(setId: Long, rows: Collection<CardListRow>, correctTranslation: Boolean = false) {
+        consolidationCache.revision++
+        require(rows.all { it.hanzi.isNotBlank() && it.pinyin.isNotBlank() && it.translation.isNotBlank() }) {
+            "Заполните слово, пиньинь и перевод."
+        }
         val db = writableDatabase
         db.beginTransaction()
         try {
-            rows.forEach { (hanzi, pinyin, translation) ->
-                val existingId = findCardIdByKey(db, hanzi, pinyin)
+            rows.forEach { row ->
+                val hanzi = row.hanzi
+                val pinyin = compactCardPinyin(row.pinyin)
+                val translation = row.translation
+                val existingId = findImportCardId(db, hanzi, pinyin)
                 if (existingId != null) {
                     db.insertWithOnConflict(
                         "card_set_entries", null, valuesOf("set_id" to setId, "card_id" to existingId),
                         SQLiteDatabase.CONFLICT_IGNORE,
                     )
+                    val existing = getCardsByIds(listOf(existingId)).single()
+                    val correctedPinyin = if (compactCardPinyin(existing.pinyin).equals(pinyin, ignoreCase = true)) compactCardPinyin(existing.pinyin) else pinyin
+                    if (existing.isSystem) {
+                        if (correctTranslation && (existing.translation != translation.trim() || existing.pinyin != correctedPinyin)) {
+                            val corrected = existing.copy(pinyin = correctedPinyin, translation = translation.trim())
+                            updateSystemCard(setId, corrected,
+                                getCardTranslation(existingId, AppLanguage.ENGLISH.code).orEmpty())
+                            addPhraseExerciseReadingAlias(db, existingId, corrected)
+                        }
+                    } else if (existing.pinyin != correctedPinyin || correctTranslation && existing.translation != translation.trim()) {
+                        val corrected = existing.copy(pinyin = correctedPinyin,
+                            translation = if (correctTranslation) translation.trim() else existing.translation)
+                        updateCard(corrected)
+                        addPhraseExerciseReadingAlias(db, existingId, corrected)
+                    }
                 } else {
-                    addCard(db, setId, hanzi, pinyin, translation, "")
+                    val id = addCard(db, setId, hanzi, pinyin, translation, row.note, row.partOfSpeech)
+                    if (row.translationEnglish.isNotBlank()) saveCardTranslation(id, AppLanguage.ENGLISH.code, row.translationEnglish)
                 }
             }
             db.setTransactionSuccessful()
@@ -1970,13 +1961,104 @@ class HanziDatabase(
     }
 
     fun updateCard(card: HanziCard) {
+        consolidationCache.revision++
         if (card.isSystem) return
-        writableDatabase.update("cards", valuesOf(
+        val updated = writableDatabase.update("cards", valuesOf(
             "hanzi" to card.hanzi.trim(), "pinyin" to card.pinyin.trim(),
             "translation" to card.translation.trim(), "note" to card.note.trim(),
             "part_of_speech" to card.partOfSpeech.trim(),
-        ), "id = ?", arrayOf(card.id.toString()))
-        saveCardTranslation(card.id, AppLanguage.RUSSIAN.code, card.translation)
+        ), "id = ? AND is_system = 0", arrayOf(card.id.toString()))
+        if (updated > 0) saveCardTranslation(card.id, AppLanguage.RUSSIAN.code, card.translation)
+    }
+
+    /** Explicit, owner-scoped correction; ordinary updateCard never edits built-in cards. */
+    fun updateSystemCard(setId: Long, card: HanziCard, englishTranslation: String) {
+        consolidationCache.revision++
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val allowed = db.rawQuery("""
+                SELECT 1 FROM cards c JOIN card_set_entries e ON e.card_id = c.id
+                WHERE c.id = ? AND e.set_id = ? AND c.is_system = 1
+            """.trimIndent(), arrayOf(card.id.toString(), setId.toString())).use { it.moveToFirst() }
+            require(allowed) { "Встроенная карточка не найдена в выбранном словаре." }
+            require(card.hanzi.isNotBlank() && card.pinyin.isNotBlank() && card.translation.isNotBlank()) {
+                "Заполните слово, пиньинь и перевод."
+            }
+            val previous = checkNotNull(systemCardData(db, card.id))
+            if (card.hanzi.trim() != previous.getString("hanzi") ||
+                normalizedPinyinKey(card.pinyin) != normalizedPinyinKey(previous.getString("pinyin"))) {
+                val duplicate = findCardIdByKey(db, card.hanzi, card.pinyin)
+                require(duplicate == null || duplicate == card.id) { "Карточка с таким словом и пиньинем уже существует." }
+            }
+            val corrected = JSONObject().apply {
+                put("hanzi", card.hanzi.trim()); put("pinyin", card.pinyin.trim())
+                put("translation", card.translation.trim()); put("translation_en", englishTranslation.trim())
+                put("note", card.note.trim()); put("part_of_speech", card.partOfSpeech.trim())
+            }
+            db.insertWithOnConflict("system_card_corrections", null, valuesOf(
+                "card_id" to card.id, "original_hanzi" to previous.getString("hanzi"),
+                "original_pinyin" to previous.getString("pinyin"), "original_data" to previous.toString(),
+                "corrected_data" to corrected.toString(),
+            ), SQLiteDatabase.CONFLICT_IGNORE)
+            db.update("system_card_corrections", valuesOf("corrected_data" to corrected.toString()), "card_id = ?", arrayOf(card.id.toString()))
+            writeSystemCardData(db, card.id, corrected)
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    private fun systemCardData(db: SQLiteDatabase, cardId: Long): JSONObject? = db.rawQuery("""
+        SELECT c.hanzi, c.pinyin, COALESCE(ru.translation, c.translation), c.note, c.part_of_speech,
+               COALESCE(en.translation, '')
+        FROM cards c
+        LEFT JOIN card_translations ru ON ru.card_id = c.id AND ru.language_code = 'ru'
+        LEFT JOIN card_translations en ON en.card_id = c.id AND en.language_code = 'en'
+        WHERE c.id = ? AND c.is_system = 1
+    """.trimIndent(), arrayOf(cardId.toString())).use { cursor ->
+        if (!cursor.moveToFirst()) null else JSONObject().apply {
+            listOf("hanzi", "pinyin", "translation", "note", "part_of_speech", "translation_en")
+                .forEachIndexed { index, key -> put(key, cursor.getString(index)) }
+        }
+    }
+
+    private fun writeSystemCardData(db: SQLiteDatabase, cardId: Long, data: JSONObject) {
+        require(listOf("hanzi", "pinyin", "translation").all { data.getString(it).isNotBlank() }) { "Некорректные данные исправленной карточки." }
+        db.update("cards", valuesOf(
+            "hanzi" to data.getString("hanzi"), "pinyin" to data.getString("pinyin"),
+            "translation" to data.getString("translation"), "note" to data.optString("note"),
+            "part_of_speech" to data.optString("part_of_speech"),
+        ), "id = ? AND is_system = 1", arrayOf(cardId.toString()))
+        for ((language, translation) in listOf("ru" to data.getString("translation"), "en" to data.optString("translation_en"))) {
+            if (translation.isBlank()) db.delete("card_translations", "card_id = ? AND language_code = ?", arrayOf(cardId.toString(), language))
+            else db.insertWithOnConflict("card_translations", null, valuesOf(
+                "card_id" to cardId, "language_code" to language, "translation" to translation,
+            ), SQLiteDatabase.CONFLICT_REPLACE)
+        }
+    }
+
+    private fun restoreSystemCardOriginals(db: SQLiteDatabase) {
+        db.rawQuery("SELECT card_id, original_data FROM system_card_corrections", null).use { cursor ->
+            while (cursor.moveToNext()) writeSystemCardData(db, cursor.getLong(0), JSONObject(cursor.getString(1)))
+        }
+    }
+
+    private fun refreshSystemCardOriginals(db: SQLiteDatabase) {
+        db.rawQuery("SELECT card_id FROM system_card_corrections", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                val cardId = cursor.getLong(0)
+                val original = systemCardData(db, cardId) ?: continue
+                db.update("system_card_corrections", valuesOf(
+                    "original_hanzi" to original.getString("hanzi"), "original_pinyin" to original.getString("pinyin"),
+                    "original_data" to original.toString(),
+                ), "card_id = ?", arrayOf(cardId.toString()))
+            }
+        }
+    }
+
+    private fun applySystemCardCorrections(db: SQLiteDatabase) {
+        db.rawQuery("SELECT card_id, corrected_data FROM system_card_corrections", null).use { cursor ->
+            while (cursor.moveToNext()) writeSystemCardData(db, cursor.getLong(0), JSONObject(cursor.getString(1)))
+        }
     }
 
     fun getApplicationLanguage(): AppLanguage = readableDatabase.rawQuery(
@@ -2068,6 +2150,7 @@ class HanziDatabase(
     ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
 
     fun deleteCard(setId: Long, cardId: Long) {
+        consolidationCache.revision++
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -2146,6 +2229,7 @@ class HanziDatabase(
         cardIds: Collection<Long>,
         phrases: Collection<ImportedTextPhrase>,
     ): Int {
+        consolidationCache.revision++
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -2157,10 +2241,13 @@ class HanziDatabase(
                 )
             }
             var createdPhrases = 0
-            phrases.distinctBy { it.content }.forEach { phrase ->
-                // The content is part of the key, so a repeated import does not
-                // create another copy of the same sentence in this dictionary.
-                val phraseId = db.insertWithOnConflict(
+            val existing = uniquePhrasesByContent(getPhrases(setId))
+                .associateBy { phraseContentKey(it.content) }.toMutableMap()
+            phrases.forEach { phrase ->
+                val key = phraseContentKey(phrase.content)
+                val old = existing[key]
+                // Match prepared imports as well as text imports; punctuation is not identity.
+                val phraseId = old?.id ?: db.insertWithOnConflict(
                     "dictionary_phrases", null,
                     valuesOf(
                         "set_id" to setId,
@@ -2177,17 +2264,113 @@ class HanziDatabase(
                     SQLiteDatabase.CONFLICT_IGNORE,
                 )
                 if (phraseId != -1L) {
-                    phrase.cardIds.distinct().forEachIndexed { position, cardId ->
-                        db.insertOrThrow(
+                    val linkedIds = (old?.linkedCardIds.orEmpty() + phrase.cardIds).distinct()
+                    linkedIds.forEachIndexed { position, cardId ->
+                        db.insertWithOnConflict(
                             "dictionary_phrase_cards", null,
                             valuesOf("phrase_id" to phraseId, "card_id" to cardId, "position" to position),
+                            SQLiteDatabase.CONFLICT_IGNORE,
                         )
                     }
-                    createdPhrases++
+                    existing[key] = old?.copy(linkedCardIds = linkedIds) ?: DictionaryPhrase(
+                        id = phraseId, setId = setId, textKey = "text-import:${phrase.content}", number = 1,
+                        content = phrase.content, pinyin = phrase.pinyin, translation = "", construction = "",
+                        exerciseTypes = setOf(ExerciseType.SENTENCE_ORDER), linkedCardIds = linkedIds,
+                    )
+                    if (old == null) createdPhrases++
                 }
             }
             db.setTransactionSuccessful()
             return createdPhrases
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** Merge by content inside the owner dictionary, keeping IDs and all learning history. */
+    fun importPreparedPhrases(
+        setId: Long, phrases: List<DictionaryPhrase>, languageCode: String,
+        newWords: List<HanziCard> = emptyList(),
+        wordReadings: Map<Long, String> = emptyMap(),
+    ): PhraseImportResult {
+        consolidationCache.revision++
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            require(getSets().any { it.id == setId && !it.isReadOnly }) { "Импорт разрешён только в пользовательский словарь." }
+            val existing = uniquePhrasesByContent(getPhrases(setId, languageCode))
+                .associateBy { phraseContentKey(it.content) }.toMutableMap()
+            val temporaryIds = phrases.flatMap { it.linkedCardIds }.filter { it < 0 }.toSet()
+            val resolvedIds = mutableMapOf<Long, Long>()
+            var wordsAdded = 0
+            if (temporaryIds.isNotEmpty()) {
+                // Recheck the live catalogue: the same preview may be imported twice, or
+                // another dictionary may have created a word after preview generation.
+                val byKey = getTextImportCards().groupBy(::phraseImportIdentity)
+                    .mapValues { (_, cards) -> cards.firstOrNull { it.isSystem } ?: cards.first() }
+                    .toMutableMap()
+                for (word in newWords.filter { it.id in temporaryIds }) {
+                    require(word.hanzi.isNotBlank() && word.pinyin.isNotBlank() && word.translation.isNotBlank()) {
+                        "Для нового слова нужны иероглифы, пиньинь и перевод."
+                    }
+                    val key = phraseImportIdentity(word)
+                    val existingWord = byKey[key]
+                    val id = existingWord?.id ?: addCard(db, setId, word.hanzi, compactCardPinyin(word.pinyin), word.translation, "").also { createdId ->
+                        check(createdId > 0) { "Не удалось добавить слово «${word.hanzi}»." }
+                        if (languageCode != AppLanguage.RUSSIAN.code) {
+                            db.delete("card_translations", "card_id = ? AND language_code = ?", arrayOf(createdId.toString(), AppLanguage.RUSSIAN.code))
+                            saveCardTranslation(createdId, languageCode, word.translation)
+                        }
+                        byKey[key] = word.copy(id = createdId)
+                        wordsAdded++
+                    }
+                    resolvedIds[word.id] = id
+                    if (existingWord != null && !existingWord.isSystem) {
+                        val corrected = existingWord.copy(pinyin = compactCardPinyin(word.pinyin))
+                        db.update("cards", valuesOf("pinyin" to corrected.pinyin), "id=?", arrayOf(id.toString()))
+                        addPhraseExerciseReadingAlias(db, id, corrected)
+                    }
+                }
+                require(temporaryIds.all { it in resolvedIds }) { "Не хватает данных новых слов. Повторите проверку JSON." }
+            }
+            for ((id, incoming) in wordReadings) {
+                val card = getCardsByIds(listOf(id)).singleOrNull() ?: continue
+                require(cardReadingKey(card.pinyin) == cardReadingKey(incoming)) { "Чтение слова изменилось. Повторите проверку JSON." }
+                if (!card.isSystem) {
+                    val corrected = card.copy(pinyin = compactCardPinyin(incoming))
+                    db.update("cards", valuesOf("pinyin" to corrected.pinyin), "id=?", arrayOf(id.toString()))
+                    addPhraseExerciseReadingAlias(db, id, corrected)
+                }
+            }
+            var added = 0
+            var updated = 0
+            for (incoming in phrases) {
+                require(incoming.setId == setId) { "Фраза принадлежит другому словарю." }
+                val old = existing[phraseContentKey(incoming.content)]
+                val mergedCardData = old?.cardExerciseData.orEmpty().toMutableMap()
+                incoming.cardExerciseData.forEach { (key, data) ->
+                    mergedCardData[key] = mergedCardData[key].orEmpty() + data
+                }
+                val merged = incoming.copy(
+                    id = old?.id ?: 0,
+                    textKey = old?.textKey ?: incoming.textKey,
+                    number = old?.number ?: incoming.number,
+                    construction = incoming.construction.ifBlank { old?.construction.orEmpty() },
+                    exerciseTypes = old?.exerciseTypes.orEmpty() + incoming.exerciseTypes,
+                    exerciseData = old?.exerciseData.orEmpty() + incoming.exerciseData,
+                    cardExerciseData = mergedCardData,
+                    linkedCardIds = (old?.linkedCardIds.orEmpty() + incoming.linkedCardIds.map { id ->
+                        if (id < 0) resolvedIds.getValue(id) else id
+                    }).distinct(),
+                )
+                linkExistingCards(setId, merged.linkedCardIds)
+                val id = savePhrase(merged, merged.linkedCardIds, languageCode)
+                existing[phraseContentKey(incoming.content)] = merged.copy(id = id)
+                if (old == null) added++ else updated++
+            }
+            getCardsByIds((wordReadings.keys + resolvedIds.values).toList()).forEach { addPhraseExerciseReadingAlias(db, it.id, it) }
+            db.setTransactionSuccessful()
+            return PhraseImportResult(added, updated, wordsAdded)
         } finally {
             db.endTransaction()
         }
@@ -2207,6 +2390,7 @@ class HanziDatabase(
     }
 
     fun deleteSet(setId: Long) {
+        consolidationCache.revision++
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -2239,12 +2423,14 @@ class HanziDatabase(
             "card_scheduler",
             "training_answers",
             "card_translations",
-            "writing_progress",
             "learning_events",
             "dictionary_phrase_cards",
             "phrase_card_training_progress",
             "successful_review_events",
+            "system_card_corrections",
         ).forEach { table -> db.delete(table, missingCard, null) }
+        val hasTimers = db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='card_timer_history'",null).use { it.moveToFirst() }
+        if(hasTimers) db.delete("card_timer_history",missingCard,null)
     }
 
     /** Scheduler state is intentionally separate from the card content and UI. */
@@ -2252,7 +2438,7 @@ class HanziDatabase(
         SELECT s.card_id, s.status, s.repeat_level, s.cycle_correct, s.cycle_errors,
                s.global_correct_streak, s.review_interval_millis, s.next_review_at,
                s.successful_review_cycles, s.total_presentations, s.total_correct,
-               s.total_errors, s.enqueued_at, s.learning_origin
+               s.total_errors, s.enqueued_at, s.learning_origin, s.review_first_pending, s.clean_cycles, s.consolidation_step
         FROM card_scheduler s
         JOIN card_set_entries e ON e.card_id = s.card_id
         WHERE e.set_id = ?
@@ -2265,7 +2451,8 @@ class HanziDatabase(
                 nextReviewAt = cursor.getLong(7), successfulReviewCycles = cursor.getInt(8),
                 totalPresentations = cursor.getInt(9), totalCorrect = cursor.getInt(10),
                 totalErrors = cursor.getInt(11), enqueuedAt = cursor.getLong(12),
-                learningOrigin = LearningOrigin.valueOf(cursor.getString(13)),
+                learningOrigin = LearningOrigin.valueOf(cursor.getString(13)), reviewFirstPending = cursor.getInt(14) != 0,
+                cleanCycles = cursor.getInt(15), consolidationStep = cursor.getInt(16),
             ))
         }
     }
@@ -2279,7 +2466,7 @@ class HanziDatabase(
             SELECT s.card_id, s.status, s.repeat_level, s.cycle_correct, s.cycle_errors,
                    s.global_correct_streak, s.review_interval_millis, s.next_review_at,
                    s.successful_review_cycles, s.total_presentations, s.total_correct,
-                   s.total_errors, s.enqueued_at, s.learning_origin
+                   s.total_errors, s.enqueued_at, s.learning_origin, s.review_first_pending, s.clean_cycles, s.consolidation_step
             FROM card_scheduler s
             WHERE s.card_id IN ($placeholders)
         """.trimIndent(), ids.map(Long::toString).toTypedArray()).use { cursor ->
@@ -2288,7 +2475,8 @@ class HanziDatabase(
                 repeatLevel = cursor.getInt(2), cycleCorrect = cursor.getInt(3), cycleErrors = cursor.getInt(4),
                 globalCorrectStreak = cursor.getInt(5), reviewIntervalMillis = cursor.getLong(6), nextReviewAt = cursor.getLong(7),
                 successfulReviewCycles = cursor.getInt(8), totalPresentations = cursor.getInt(9), totalCorrect = cursor.getInt(10),
-                totalErrors = cursor.getInt(11), enqueuedAt = cursor.getLong(12), learningOrigin = LearningOrigin.valueOf(cursor.getString(13)),
+                totalErrors = cursor.getInt(11), enqueuedAt = cursor.getLong(12), learningOrigin = LearningOrigin.valueOf(cursor.getString(13)), reviewFirstPending = cursor.getInt(14) != 0,
+                cleanCycles = cursor.getInt(15), consolidationStep = cursor.getInt(16),
             )) }
         }
     }
@@ -2297,12 +2485,15 @@ class HanziDatabase(
         SELECT sch.card_id, sch.status, sch.repeat_level, sch.cycle_correct, sch.cycle_errors,
                sch.global_correct_streak, sch.review_interval_millis, sch.next_review_at,
                sch.successful_review_cycles, sch.total_presentations, sch.total_correct,
-               sch.total_errors, sch.enqueued_at, sch.learning_origin
+               sch.total_errors, sch.enqueued_at, sch.learning_origin, sch.review_first_pending, sch.clean_cycles, sch.consolidation_step
         FROM card_scheduler sch
         JOIN card_set_entries e ON e.card_id = sch.card_id
         JOIN card_sets s ON s.id = e.set_id
         WHERE (s.name GLOB 'HSK-[0-9]*' AND CAST(SUBSTR(s.name, 5) AS INTEGER) >= ?)
            OR s.id = ?
+           OR (sch.status IN ('LEARNING', 'REVIEW_WAITING') AND sch.card_id IN (SELECT a.card_id FROM training_answers a
+                WHERE (a.exercise_type IN ('WORD_MATCH', 'WORD_PINYIN_MATCH', 'CHOICE_CONFUSION') OR a.attempt_key LIKE 'voluntary-review:%')
+                    AND a.is_correct = 0))
         ORDER BY sch.card_id
     """.trimIndent(), arrayOf(firstHskLevel.toString(), (learningUserSetId ?: -1L).toString())).use { cursor ->
         buildList {
@@ -2313,24 +2504,26 @@ class HanziDatabase(
                 nextReviewAt = cursor.getLong(7), successfulReviewCycles = cursor.getInt(8),
                 totalPresentations = cursor.getInt(9), totalCorrect = cursor.getInt(10),
                 totalErrors = cursor.getInt(11), enqueuedAt = cursor.getLong(12),
-                learningOrigin = LearningOrigin.valueOf(cursor.getString(13)),
+                learningOrigin = LearningOrigin.valueOf(cursor.getString(13)), reviewFirstPending = cursor.getInt(14) != 0,
+                cleanCycles = cursor.getInt(15), consolidationStep = cursor.getInt(16),
             ))
         }
     }.distinctBy { it.cardId }
 
     /** Scheduler states available to a transient dictionary-specific stack. */
-    fun getLocalScheduledTrainingCards(setId: Long): List<ScheduledCard> = readableDatabase.rawQuery("""
+    fun getLocalScheduledTrainingCards(setId: Long, includeLearned: Boolean = false): List<ScheduledCard> = readableDatabase.rawQuery("""
         SELECT DISTINCT sch.card_id, sch.status, sch.repeat_level, sch.cycle_correct, sch.cycle_errors,
                sch.global_correct_streak, sch.review_interval_millis, sch.next_review_at,
                sch.successful_review_cycles, sch.total_presentations, sch.total_correct,
-               sch.total_errors, sch.enqueued_at, sch.learning_origin
+               sch.total_errors, sch.enqueued_at, sch.learning_origin, sch.review_first_pending, sch.clean_cycles, sch.consolidation_step
         FROM card_scheduler sch
         JOIN card_set_entries e ON e.card_id = sch.card_id
         WHERE e.set_id = ?
            OR sch.status = 'LEARNING'
            OR (sch.status = 'REVIEW_WAITING' AND sch.next_review_at <= ?)
+           OR (CAST(? AS INTEGER) = 1 AND sch.status != 'NEW')
         ORDER BY sch.card_id
-    """.trimIndent(), arrayOf(setId.toString(), clock.nowMillis().toString())).use { cursor ->
+    """.trimIndent(), arrayOf(setId.toString(), clock.nowMillis().toString(), if (includeLearned) "1" else "0")).use { cursor ->
         buildList {
             while (cursor.moveToNext()) add(ScheduledCard(
                 cardId = cursor.getLong(0), status = CardStatus.valueOf(cursor.getString(1)),
@@ -2339,41 +2532,74 @@ class HanziDatabase(
                 nextReviewAt = cursor.getLong(7), successfulReviewCycles = cursor.getInt(8),
                 totalPresentations = cursor.getInt(9), totalCorrect = cursor.getInt(10),
                 totalErrors = cursor.getInt(11), enqueuedAt = cursor.getLong(12),
-                learningOrigin = LearningOrigin.valueOf(cursor.getString(13)),
+                learningOrigin = LearningOrigin.valueOf(cursor.getString(13)), reviewFirstPending = cursor.getInt(14) != 0,
+                cleanCycles = cursor.getInt(15), consolidationStep = cursor.getInt(16),
             ))
         }
     }
 
+    fun getSpeechWarmupEnabled(): Boolean = readableDatabase.rawQuery(
+        "SELECT value FROM application_settings WHERE key = 'speech_warmup_enabled'", null,
+    ).use { cursor -> !cursor.moveToFirst() || cursor.getString(0) != "0" }
+
     fun getTrainingSettings(): TrainingSettings? = readableDatabase.rawQuery(
-        "SELECT known_hsk_level, working_stack_size, auto_pronounce, min_review_interval_millis, study_share, phrase_training_user_texts_only, word_correct_answers_required, phrase_correct_answers_required FROM training_settings WHERE id = 1",
+        "SELECT known_hsk_level, working_stack_size, auto_pronounce, min_review_interval_millis, study_share, phrase_training_user_texts_only, word_correct_answers_required, phrase_correct_answers_required, review_starting_correct_answers, match_words_after_phrase FROM training_settings WHERE id = 1",
         null,
     ).use { cursor ->
-        if (!cursor.moveToFirst()) null else TrainingSettings(cursor.getInt(0), cursor.getInt(1), cursor.getInt(2) != 0, cursor.getLong(3), cursor.getDouble(4), cursor.getInt(5) != 0, cursor.getInt(6), cursor.getInt(7))
+        if (!cursor.moveToFirst()) null else TrainingSettings(
+            cursor.getInt(0), cursor.getInt(1), cursor.getInt(2) != 0, cursor.getLong(3),
+            cursor.getDouble(4), cursor.getInt(5) != 0, cursor.getInt(6).coerceIn(1, 10), cursor.getInt(7).coerceIn(1, 10),
+            cursor.getInt(8).coerceIn(0, cursor.getInt(6).coerceIn(1, 10) - 1),
+            cursor.getInt(9) != 0,
+            getSpeechWarmupEnabled(),
+            readableDatabase.rawQuery("SELECT value FROM application_settings WHERE key='word_exercises_after_matching'", null)
+                .use { !it.moveToFirst() || it.getString(0) != "0" },
+            readableDatabase.rawQuery("SELECT value FROM application_settings WHERE key='hanzi_font_mode'", null)
+                .use { ru.kuzmin.hanzi.training.HanziFontMode.fromStored(if (it.moveToFirst()) it.getString(0) else null) },
+            getAiPromptTemplates(),
+        )
     }
 
     fun saveTrainingSettings(settings: TrainingSettings) {
-        writableDatabase.insertWithOnConflict("training_settings", null, valuesOf(
-            "id" to 1,
-            "known_hsk_level" to settings.knownHskLevel,
-            "working_stack_size" to settings.workingStackSize,
-            "auto_pronounce" to if (settings.autoPronounce) 1 else 0,
-            "min_review_interval_millis" to settings.minReviewIntervalMillis,
-            "study_share" to settings.studyShare,
-            "phrase_training_user_texts_only" to if (settings.phraseTrainingUserTextsOnly) 1 else 0,
-            "word_correct_answers_required" to settings.wordCorrectAnswersRequired.coerceIn(1, 10),
-            "phrase_correct_answers_required" to settings.phraseCorrectAnswersRequired.coerceIn(1, 10),
-            // This legacy column remains in existing installations but no longer controls a session limit.
-            "session_question_limit" to 0,
-        ), SQLiteDatabase.CONFLICT_REPLACE)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            saveAiPromptTemplates(settings.aiPromptTemplates)
+            db.insertWithOnConflict("application_settings", null, valuesOf(
+                "key" to "speech_warmup_enabled", "value" to if (settings.speechWarmupEnabled) "1" else "0",
+            ), SQLiteDatabase.CONFLICT_REPLACE)
+            db.insertWithOnConflict("application_settings", null, valuesOf(
+                "key" to "word_exercises_after_matching", "value" to if (settings.wordExercisesAfterMatching) "1" else "0",
+            ), SQLiteDatabase.CONFLICT_REPLACE)
+            db.insertWithOnConflict("application_settings", null, valuesOf(
+                "key" to "hanzi_font_mode", "value" to settings.hanziFontMode.name,
+            ), SQLiteDatabase.CONFLICT_REPLACE)
+            db.insertWithOnConflict("training_settings", null, valuesOf(
+                "id" to 1,
+                "known_hsk_level" to settings.knownHskLevel,
+                "working_stack_size" to settings.workingStackSize,
+                "auto_pronounce" to if (settings.autoPronounce) 1 else 0,
+                "min_review_interval_millis" to settings.minReviewIntervalMillis,
+                "study_share" to settings.studyShare,
+                "phrase_training_user_texts_only" to if (settings.phraseTrainingUserTextsOnly) 1 else 0,
+                "word_correct_answers_required" to settings.wordCorrectAnswersRequired.coerceIn(1, 10),
+                "phrase_correct_answers_required" to settings.phraseCorrectAnswersRequired.coerceIn(1, 10),
+                "review_starting_correct_answers" to settings.reviewStartingCorrectAnswers.coerceIn(0, settings.wordCorrectAnswersRequired.coerceIn(1, 10) - 1),
+                "match_words_after_phrase" to if (settings.matchWordsAfterPhrase) 1 else 0,
+                // This legacy column remains in existing installations but no longer controls a session limit.
+                "session_question_limit" to 0,
+            ), SQLiteDatabase.CONFLICT_REPLACE)
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
     }
 
     fun getTrainingSession(): TrainingSession? = readableDatabase.rawQuery(
-        "SELECT exercise_type, round_card_ids, correct_streak FROM training_session WHERE id = 1",
+        "SELECT exercise_type, round_card_ids, correct_streak, matching_state FROM training_session WHERE id = 1",
         null,
     ).use { cursor ->
         if (!cursor.moveToFirst()) return@use null
         val ids = JSONArray(cursor.getString(1)).let { json -> List(json.length()) { json.getLong(it) } }
-        TrainingSession(ExerciseType.valueOf(cursor.getString(0)), ids, cursor.getInt(2))
+        TrainingSession(ExerciseType.valueOf(cursor.getString(0)), ids, cursor.getInt(2), parseMatchingBoard(cursor.getString(3)), parsePhraseMatchingQueue(cursor.getString(3)), parseSentenceRetryPhraseId(cursor.getString(3)))
     }
 
     fun saveTrainingSession(session: TrainingSession) {
@@ -2383,21 +2609,25 @@ class HanziDatabase(
             "exercise_type" to session.exerciseType.name,
             "round_card_ids" to ids,
             "correct_streak" to session.correctStreak,
+            "matching_state" to matchingBoardJson(session.matchingBoard, session.phraseMatchingQueue, session.sentenceRetryPhraseId),
         ), SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     /** Keeps every card and set, but returns the user's learning state to first-launch status. */
     fun resetTrainingProgress() {
+        consolidationCache.revision++
         val db = writableDatabase
         db.beginTransaction()
         try {
             db.delete("training_answers", null, null)
+            db.delete("phrase_training_attempts", null, null)
             db.delete("card_progress", null, null)
             db.delete("card_scheduler", null, null)
             db.execSQL("INSERT INTO card_scheduler(card_id) SELECT id FROM cards")
             db.delete("training_settings", null, null)
             db.delete("training_session", null, null)
             db.delete("writing_progress", null, null)
+            db.delete("card_timer_history", null, null)
             db.delete("learning_events", null, null)
             db.delete("phrase_presentations", null, null)
             db.delete("phrase_answer_stats", null, null)
@@ -2411,22 +2641,35 @@ class HanziDatabase(
         }
     }
 
-    fun getWritingProgress(cardId: Long, hanzi: String): WritingProgress = readableDatabase.rawQuery(
-        "SELECT required_tail_strokes FROM writing_progress WHERE card_id = ? AND hanzi = ?",
-        arrayOf(cardId.toString(), hanzi),
+    fun getWritingProgress(hanzi: String): WritingProgress = readableDatabase.rawQuery(
+        "SELECT required_tail_strokes, last_practiced_at, full_drawing_correct FROM writing_progress WHERE hanzi = ?",
+        arrayOf(hanzi),
     ).use { cursor ->
-        if (cursor.moveToFirst()) WritingProgress(cursor.getInt(0).coerceAtLeast(1)) else WritingProgress()
+        if (cursor.moveToFirst()) WritingProgress(cursor.getInt(0).coerceAtLeast(1), cursor.getLong(1), cursor.getInt(2) != 0) else WritingProgress()
     }
 
-    fun recordWritingResult(cardId: Long, hanzi: String, totalStrokes: Int, success: Boolean) {
+    @Suppress("UNUSED_PARAMETER")
+    fun getWritingProgress(cardId: Long, hanzi: String): WritingProgress = getWritingProgress(hanzi)
+
+    @Suppress("UNUSED_PARAMETER")
+    fun recordWritingResult(cardId: Long, hanzi: String, totalStrokes: Int, success: Boolean) =
+        recordWritingResult(hanzi, totalStrokes, success)
+
+    fun recordWritingResult(hanzi: String, totalStrokes: Int, success: Boolean) {
+        consolidationCache.revision++
         require(totalStrokes > 0)
-        val current = getWritingProgress(cardId, hanzi).requiredTailStrokes.coerceIn(1, totalStrokes)
-        val next = if (success) (current + 1).coerceAtMost(totalStrokes) else (current - 1).coerceAtLeast(1)
-        writableDatabase.insertWithOnConflict("writing_progress", null, valuesOf(
-            "card_id" to cardId,
-            "hanzi" to hanzi,
-            "required_tail_strokes" to next,
-        ), SQLiteDatabase.CONFLICT_REPLACE)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val old = getWritingProgress(hanzi)
+            val current = old.requiredTailStrokes.coerceIn(1, totalStrokes)
+            val next = if (success) (current + 1).coerceAtMost(totalStrokes) else (current - 1).coerceAtLeast(1)
+            db.insertWithOnConflict("writing_progress", null, valuesOf(
+                "hanzi" to hanzi, "required_tail_strokes" to next, "last_practiced_at" to clock.nowMillis(),
+                "full_drawing_correct" to if(success && (old.fullDrawingCorrect || current == totalStrokes)) 1 else 0,
+            ), SQLiteDatabase.CONFLICT_REPLACE)
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
     }
 
     /** Produces an indented JSON backup of user data and changed system-card state. */
@@ -2440,13 +2683,15 @@ class HanziDatabase(
             "card_progress" to "SELECT * FROM card_progress",
             "card_scheduler" to "SELECT sch.* FROM card_scheduler sch JOIN cards c ON c.id = sch.card_id WHERE c.is_system = 0 OR sch.status != 'NEW' OR sch.cycle_correct != 0 OR sch.cycle_errors != 0 OR sch.global_correct_streak != 0 OR sch.review_interval_millis != 0 OR sch.next_review_at != 0 OR sch.successful_review_cycles != 0 OR sch.total_presentations != 0 OR sch.total_correct != 0 OR sch.total_errors != 0 OR sch.enqueued_at != 0",
             "training_answers" to "SELECT * FROM training_answers",
+            "phrase_training_attempts" to "SELECT * FROM phrase_training_attempts",
+            "card_timer_history" to "SELECT * FROM card_timer_history",
             "training_settings" to "SELECT * FROM training_settings",
             "training_session" to "SELECT * FROM training_session",
             "dictionary_phrases" to "SELECT p.* FROM dictionary_phrases p JOIN card_sets s ON s.id = p.set_id WHERE s.is_read_only = 0",
             "dictionary_phrase_cards" to "SELECT pc.* FROM dictionary_phrase_cards pc JOIN dictionary_phrases p ON p.id = pc.phrase_id JOIN card_sets s ON s.id = p.set_id WHERE s.is_read_only = 0",
             "card_translations" to "SELECT ct.* FROM card_translations ct JOIN cards c ON c.id = ct.card_id WHERE c.is_system = 0",
             "phrase_translations" to "SELECT pt.* FROM phrase_translations pt JOIN dictionary_phrases p ON p.id = pt.phrase_id JOIN card_sets s ON s.id = p.set_id WHERE s.is_read_only = 0",
-            "application_settings" to "SELECT * FROM application_settings WHERE key IN ('ui_language', 'learning_user_set_id')",
+            "application_settings" to "SELECT * FROM application_settings WHERE key IN ('ui_language', 'learning_user_set_id', 'speech_warmup_enabled', 'word_exercises_after_matching', 'hanzi_font_mode', 'ai_prompt_explain', 'ai_prompt_check', 'ai_prompt_error', 'ai_prompt_memory') OR key LIKE 'matching_seen:%' OR key LIKE 'study:%'",
             "writing_progress" to "SELECT * FROM writing_progress",
             "learning_events" to "SELECT * FROM learning_events",
             "phrase_presentations" to "SELECT * FROM phrase_presentations",
@@ -2455,6 +2700,7 @@ class HanziDatabase(
             "phrase_order_progress" to "SELECT * FROM phrase_order_progress",
             "phrase_card_training_progress" to "SELECT * FROM phrase_card_training_progress",
             "successful_review_events" to "SELECT * FROM successful_review_events",
+            "system_card_corrections" to "SELECT * FROM system_card_corrections",
         )
         PROGRESS_TABLES.forEach { table -> tables.put(table, exportQuery(db, queries.getValue(table))) }
         return JSONObject().apply {
@@ -2510,6 +2756,9 @@ class HanziDatabase(
         // They therefore need this new optional table explicitly as well.
         if (tables.optJSONArray("phrase_card_training_progress") == null) tables.put("phrase_card_training_progress", JSONArray())
         if (tables.optJSONArray("phrase_learning_progress") == null) tables.put("phrase_learning_progress", JSONArray())
+        if (snapshotVersion < 12 || tables.optJSONArray("system_card_corrections") == null) tables.put("system_card_corrections", JSONArray())
+        if (tables.optJSONArray("phrase_training_attempts") == null) tables.put("phrase_training_attempts", JSONArray())
+        if (tables.optJSONArray("card_timer_history") == null) tables.put("card_timer_history", JSONArray())
         PROGRESS_TABLES.forEach { table ->
             require(tables.optJSONArray(table) != null) { "В файле отсутствует таблица: $table." }
         }
@@ -2519,8 +2768,12 @@ class HanziDatabase(
         try {
             // Leave the bundled dictionaries on the device. Only user content
             // and mutable learning state are replaced by the backup.
+            restoreSystemCardOriginals(db)
+            db.delete("system_card_corrections", null, null)
             db.delete("training_session", null, null)
             db.delete("training_answers", null, null)
+            db.delete("phrase_training_attempts", null, null)
+            db.delete("card_timer_history", null, null)
             db.delete("learning_events", null, null)
             db.delete("phrase_presentations", null, null)
             db.delete("phrase_answer_stats", null, null)
@@ -2539,8 +2792,9 @@ class HanziDatabase(
             db.delete("card_sets", "is_read_only = 0", null)
             db.delete("training_settings", null, null)
             db.delete("writing_progress", null, null)
+            db.delete("card_timer_history", null, null)
             db.delete("learning_events", null, null)
-            db.delete("application_settings", "key IN ('ui_language', 'learning_user_set_id')", null)
+            db.delete("application_settings", "key IN ('ui_language', 'learning_user_set_id', 'speech_warmup_enabled', 'word_exercises_after_matching', 'hanzi_font_mode', 'ai_prompt_explain', 'ai_prompt_check') OR key LIKE 'matching_seen:%' OR key LIKE 'study:%'", null)
 
             // User rows receive fresh local ids.  A backup must not overwrite
             // a bundled row merely because a later catalogue grew into an old
@@ -2571,6 +2825,14 @@ class HanziDatabase(
                 else -> oldId.takeIf { it in existingSetIds }
             }
 
+            insertRows(db, "system_card_corrections", tables.getJSONArray("system_card_corrections")) { row ->
+                val cardId = mapCardId(row.getLong("card_id")) ?: return@insertRows null
+                // Preserve this installation's catalogue baseline, not the backup's version.
+                val original = systemCardData(db, cardId) ?: return@insertRows null
+                row.put("card_id", cardId).put("original_hanzi", original.getString("hanzi"))
+                    .put("original_pinyin", original.getString("pinyin")).put("original_data", original.toString())
+            }
+
             insertRows(db, "card_set_entries", tables.getJSONArray("card_set_entries")) { row ->
                 val setId = mapSetId(row.getLong("set_id")) ?: return@insertRows null
                 val cardId = mapCardId(row.getLong("card_id")) ?: return@insertRows null
@@ -2591,6 +2853,13 @@ class HanziDatabase(
                 phraseIds[row.getLong("phrase_id")]?.let { row.put("phrase_id", it) }
             }
             insertRows(db, "application_settings", tables.getJSONArray("application_settings")) { row ->
+                if (row.optString("key").startsWith("study:session:")) {
+                    val tail = row.getString("key").removePrefix("study:session:")
+                    val setId = mapSetId(tail.substringBefore(':').toLongOrNull() ?: return@insertRows null) ?: return@insertRows null
+                    val checkpoint = parseStudySession(row.getString("value")) ?: return@insertRows null
+                    row.put("key", "study:session:$setId:${tail.substringAfter(':')}")
+                    row.put("value", checkpoint.remap(::mapCardId) { phraseIds[it] ?: systemPhraseIds[it] }.json())
+                }
                 if (row.optString("key") == "learning_user_set_id") {
                     val oldId = row.optString("value").toLongOrNull() ?: return@insertRows null
                     val newId = mapSetId(oldId) ?: return@insertRows null
@@ -2600,24 +2869,59 @@ class HanziDatabase(
             }
             insertRows(db, "training_settings", tables.getJSONArray("training_settings"))
             insertRows(db, "training_session", tables.getJSONArray("training_session")) { row ->
+                val retryId = parseSentenceRetryPhraseId(row.optString("matching_state"))?.let { old ->
+                    phraseIds[old] ?: systemPhraseIds[old] ?: old.takeIf { it !in systemPhraseIds.knownIds }
+                }
+                val queue = parsePhraseMatchingQueue(row.optString("matching_state"))?.let { pending ->
+                    pending.remap(::mapCardId)
+                }
+                parseMatchingBoard(row.optString("matching_state"))?.let { board ->
+                    val mapped = ru.kuzmin.hanzi.training.WordMatchingBoard(
+                        board.wordOrder.mapNotNull(::mapCardId), board.translationOrder.mapNotNull(::mapCardId),
+                        board.matched.mapNotNull(::mapCardId).toSet(),
+                    ).takeIf { it.valid() }
+                    row.put("matching_state", matchingBoardJson(mapped, queue))
+                    if (mapped == null) row.put("exercise_type", ExerciseType.HANZI_TO_TRANSLATION.name)
+                }
+                if (parseMatchingBoard(row.optString("matching_state")) == null && queue != null) {
+                    row.put("matching_state", matchingBoardJson(null, queue))
+                }
                 val oldIds = JSONArray(row.getString("round_card_ids"))
+                if (retryId != null) {
+                    val state = runCatching { JSONObject(row.optString("matching_state")) }.getOrElse { JSONObject() }
+                    row.put("matching_state", state.put("retryPhrase", retryId).toString())
+                } else if (parseSentenceRetryPhraseId(row.optString("matching_state")) != null) {
+                    val state = JSONObject(row.optString("matching_state"))
+                    state.remove("retryPhrase")
+                    row.put("matching_state", state.toString())
+                }
                 val newIds = JSONArray()
                 for (index in 0 until oldIds.length()) mapCardId(oldIds.getLong(index))?.let(newIds::put)
-                if (newIds.length() == 0) null else row.put("round_card_ids", newIds.toString())
+                if (newIds.length() == 0 && queue == null && parseMatchingBoard(row.optString("matching_state")) == null) null
+                else row.put("round_card_ids", newIds.toString())
             }
-            // Different historic card ids can resolve to one current catalogue
-            // card after a catalogue migration.  Writing state is keyed by the
-            // resulting (card, character) pair, so restoring it must be
-            // idempotent instead of aborting the whole progress import on a
-            // repeated key.
-            insertRows(db, "writing_progress", tables.getJSONArray("writing_progress"), SQLiteDatabase.CONFLICT_REPLACE) { row ->
-                mapCardId(row.getLong("card_id"))?.let { row.put("card_id", it) }
+            // Legacy rows were per card; shared progress survives even if that
+            // card no longer exists. Keep the highest level across old copies.
+            val writingRows = tables.getJSONArray("writing_progress")
+            for (index in 0 until writingRows.length()) {
+                val row = writingRows.getJSONObject(index)
+                val hanzi = row.getString("hanzi")
+                val previous = getWritingProgress(hanzi)
+                db.insertWithOnConflict("writing_progress", null, valuesOf(
+                    "hanzi" to hanzi,
+                    "required_tail_strokes" to maxOf(previous.requiredTailStrokes, row.getInt("required_tail_strokes"), 1),
+                    "last_practiced_at" to maxOf(previous.lastPracticedAt, row.optLong("last_practiced_at", 0)),
+                    "full_drawing_correct" to if(previous.fullDrawingCorrect || row.optInt("full_drawing_correct",0) != 0) 1 else 0,
+                ), SQLiteDatabase.CONFLICT_REPLACE)
             }
             // A legacy export can contain a milestone twice (for example after
             // an interrupted earlier import).  The table deliberately keeps a
             // single event per card and type, therefore restoration replaces
             // that row instead of aborting the whole user-data import.
             insertRows(db, "learning_events", tables.getJSONArray("learning_events"), SQLiteDatabase.CONFLICT_REPLACE) { row ->
+                mapCardId(row.getLong("card_id"))?.let { row.put("card_id", it) }
+            }
+            insertRows(db, "card_timer_history", tables.getJSONArray("card_timer_history"), SQLiteDatabase.CONFLICT_IGNORE) { row ->
                 mapCardId(row.getLong("card_id"))?.let { row.put("card_id", it) }
             }
             insertRows(db, "phrase_presentations", tables.getJSONArray("phrase_presentations")) { row ->
@@ -2639,6 +2943,10 @@ class HanziDatabase(
                 phraseId?.let { row.put("phrase_id", it) }
             }
             insertRows(db, "phrase_order_progress", tables.getJSONArray("phrase_order_progress")) { row ->
+                if (!row.has("difficulty_level")) row.put("difficulty_level", row.optInt("correct_streak").coerceAtLeast(0))
+                if (!row.has("full_assembly_correct")) {
+                    row.put("full_assembly_correct", if (snapshotVersion < 14 && row.optInt("correct_streak") > 0) 1 else 0)
+                }
                 val oldId = row.getLong("phrase_id")
                 val phraseId = phraseIds[oldId] ?: systemPhraseIds[oldId]
                     ?: if (oldId in systemPhraseIds.knownIds) null else oldId
@@ -2659,6 +2967,8 @@ class HanziDatabase(
             }
             db.execSQL("INSERT INTO card_scheduler(card_id) SELECT id FROM cards")
             insertRows(db, "card_scheduler", tables.getJSONArray("card_scheduler"), SQLiteDatabase.CONFLICT_REPLACE) { row ->
+                if (!row.has("review_first_pending")) row.put("review_first_pending",
+                    if (row.optString("status") == "LEARNING" && row.optString("learning_origin") == "REVIEW") 1 else 0)
                 mapCardId(row.getLong("card_id"))?.let { row.put("card_id", it) }
             }
             insertRows(db, "card_progress", tables.getJSONArray("card_progress"), SQLiteDatabase.CONFLICT_REPLACE) { row ->
@@ -2669,6 +2979,14 @@ class HanziDatabase(
                 val setId = mapSetId(row.getLong("set_id")) ?: return@insertRows null
                 row.put("card_id", cardId).put("set_id", setId)
             }
+            insertRows(db, "phrase_training_attempts", tables.getJSONArray("phrase_training_attempts")) { row ->
+                mapSetId(row.getLong("set_id"))?.let { row.put("set_id", it) }
+            }
+            applySystemCardCorrections(db)
+            mergeDuplicateCardIdentities(db)
+            clampReviewStartingCorrectAnswers(db)
+            if(snapshotVersion < 23) backfillConsolidationStorage(db) else seedCurrentTimers(db)
+            consolidationCache.revision++
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -2683,13 +3001,14 @@ class HanziDatabase(
 
     private fun exportChangedSystemCardKeys(db: SQLiteDatabase): JSONObject = JSONObject().apply {
         db.rawQuery("""
-            SELECT DISTINCT c.id, c.hanzi, c.pinyin
+            SELECT DISTINCT c.id, COALESCE(correction.original_hanzi, c.hanzi), COALESCE(correction.original_pinyin, c.pinyin)
             FROM cards c
+            LEFT JOIN system_card_corrections correction ON correction.card_id = c.id
             WHERE c.is_system = 1 AND (
-                EXISTS(SELECT 1 FROM card_progress p WHERE p.card_id = c.id)
+                correction.card_id IS NOT NULL
+                OR EXISTS(SELECT 1 FROM card_progress p WHERE p.card_id = c.id)
                 OR EXISTS(SELECT 1 FROM training_answers a WHERE a.card_id = c.id)
                 OR EXISTS(SELECT 1 FROM learning_events e WHERE e.card_id = c.id)
-                OR EXISTS(SELECT 1 FROM writing_progress w WHERE w.card_id = c.id)
                 OR EXISTS(SELECT 1 FROM card_set_entries e JOIN card_sets s ON s.id = e.set_id
                           WHERE e.card_id = c.id AND s.is_read_only = 0)
                 OR EXISTS(SELECT 1 FROM dictionary_phrase_cards pc JOIN dictionary_phrases p ON p.id = pc.phrase_id
@@ -2735,11 +3054,23 @@ class HanziDatabase(
 
     private fun importedSystemCardIds(db: SQLiteDatabase, root: JSONObject): ImportedIdMap {
         val keys = root.optJSONObject("system_card_keys") ?: return ImportedIdMap(emptyMap(), emptySet())
+        val used = mutableSetOf<Long>()
         val mapped = buildMap {
             keys.keys().forEach { idText ->
                 val item = keys.getJSONObject(idText)
-                findCardIdByKey(db, item.getString("hanzi"), item.getString("pinyin"), systemOnly = true)
-                    ?.let { put(idText.toLong(), it) }
+                val candidate = findCardIdByKey(db, item.getString("hanzi"), item.getString("pinyin"), systemOnly = true)
+                    .let { it ?: findImportCardId(db, item.getString("hanzi"), item.getString("pinyin"), systemOnly = true) }
+                if (candidate != null) {
+                    // Keep old identities separate during restore; merge only after every state/history row is restored.
+                    val id = if (used.add(candidate)) candidate else {
+                        val data = checkNotNull(systemCardData(db, candidate))
+                        db.insertOrThrow("cards", null, valuesOf("hanzi" to item.getString("hanzi"),
+                            "pinyin" to item.getString("pinyin"), "translation" to data.getString("translation"),
+                            "note" to data.optString("note"), "part_of_speech" to data.optString("part_of_speech"), "is_system" to 1))
+                            .also { used.add(it) }
+                    }
+                    put(idText.toLong(), id)
+                }
             }
         }
         return ImportedIdMap(mapped, keys.keys().asSequence().map(String::toLong).toSet())
@@ -2809,16 +3140,22 @@ class HanziDatabase(
     /** Supports backups written by the first, full-catalog export format. */
     private fun importLegacyFullProgressSnapshot(root: JSONObject) {
         val tables = root.optJSONObject("tables") ?: error("В файле отсутствуют таблицы состояния.")
-        val legacyTables = PROGRESS_TABLES - "writing_progress" - "learning_events" - "phrase_learning_progress"
+        val legacyTables = PROGRESS_TABLES - "writing_progress" - "learning_events" - "phrase_learning_progress" - "system_card_corrections" - "phrase_training_attempts" - "card_timer_history"
         legacyTables.forEach { table -> require(tables.optJSONArray(table) != null) { "В файле отсутствует таблица: $table." } }
         val db = writableDatabase
         db.beginTransaction()
         try {
-            listOf("training_session", "training_answers", "learning_events", "card_scheduler", "card_progress", "writing_progress", "dictionary_phrase_cards", "phrase_translations", "dictionary_phrases", "card_translations", "card_set_entries", "cards", "card_sets", "training_settings", "application_settings").forEach { db.delete(it, null, null) }
+            db.delete("phrase_training_attempts", null, null)
+            db.delete("card_timer_history", null, null)
+            listOf("system_card_corrections", "training_session", "training_answers", "learning_events", "card_scheduler", "card_progress", "writing_progress", "dictionary_phrase_cards", "phrase_translations", "dictionary_phrases", "card_translations", "card_set_entries", "cards", "card_sets", "training_settings", "application_settings").forEach { db.delete(it, null, null) }
             listOf("card_sets", "cards", "card_set_entries", "card_progress", "card_scheduler", "training_settings", "training_session", "dictionary_phrases", "dictionary_phrase_cards", "card_translations", "phrase_translations", "application_settings", "training_answers").forEach { table ->
                 val rows = tables.getJSONArray(table)
                 for (index in 0 until rows.length()) db.insertOrThrow(table, null, jsonRowToValues(rows.getJSONObject(index)))
             }
+            mergeDuplicateCardIdentities(db)
+            clampReviewStartingCorrectAnswers(db)
+            seedCurrentTimers(db)
+            consolidationCache.revision++
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -2863,10 +3200,10 @@ class HanziDatabase(
         try {
             cards.forEach { card ->
                 val previous = db.rawQuery(
-                    "SELECT status, successful_review_cycles FROM card_scheduler WHERE card_id = ?",
+                    "SELECT status, successful_review_cycles, total_presentations, next_review_at, review_interval_millis FROM card_scheduler WHERE card_id = ?",
                     arrayOf(card.cardId.toString()),
                 ).use { cursor ->
-                    if (cursor.moveToFirst()) cursor.getString(0) to cursor.getInt(1) else null
+                    if (cursor.moveToFirst()) StoredScheduleSummary(cursor.getString(0), cursor.getInt(1), cursor.getInt(2), cursor.getLong(3), cursor.getLong(4)) else null
                 }
                 val now = clock.nowMillis()
                 if (previous?.first == CardStatus.NEW.name && card.status == CardStatus.LEARNING) {
@@ -2878,7 +3215,10 @@ class HanziDatabase(
                         SQLiteDatabase.CONFLICT_IGNORE,
                     )
                 }
-                if ((previous?.second ?: 0) == 0 && card.successfulReviewCycles > 0) {
+                val completedAnswer = previous?.first == CardStatus.LEARNING.name &&
+                    card.totalPresentations > (previous?.third ?: 0) &&
+                    (card.status == CardStatus.MASTERED || card.status == CardStatus.REVIEW_WAITING && card.nextReviewAt > now)
+                if ((previous?.second ?: 0) == 0 && card.successfulReviewCycles > 0 || completedAnswer) {
                     // Manual 8/32-day deferral leaves this counter at zero,
                     // so it is intentionally excluded from learned words.
                     db.insertWithOnConflict(
@@ -2888,6 +3228,8 @@ class HanziDatabase(
                     )
                 }
                 val completedCycles = (card.successfulReviewCycles - (previous?.second ?: 0)).coerceAtLeast(0)
+                recordTimerChange(db,previous,card,now,completedAnswer)
+                if (previous == null || previous.first != card.status.name || previous.third == 0 && card.totalPresentations > 0) consolidationCache.revision++
                 if (completedCycles > 0) {
                     val setId = db.rawQuery(
                         "SELECT set_id FROM card_set_entries WHERE card_id = ? LIMIT 1",
@@ -2907,6 +3249,8 @@ class HanziDatabase(
                     "total_presentations" to card.totalPresentations, "total_correct" to card.totalCorrect,
                     "total_errors" to card.totalErrors, "enqueued_at" to card.enqueuedAt,
                     "learning_origin" to card.learningOrigin.name,
+                    "review_first_pending" to if (card.reviewFirstPending) 1 else 0,
+                    "clean_cycles" to card.cleanCycles, "consolidation_step" to card.consolidationStep,
                 ), SQLiteDatabase.CONFLICT_REPLACE)
             }
             db.setTransactionSuccessful()
@@ -2915,7 +3259,119 @@ class HanziDatabase(
         }
     }
 
-    fun recordAnswer(cardId: Long, correct: Boolean, correctCredit: Int = 1, exerciseType: String = "") {
+    /** One indexed batch for pending first-review cards, never a scan per transition. */
+    fun getReviewExerciseHistory(cardIds: Collection<Long>): Map<Long, List<ExerciseAnswerStats>> {
+        val result = mutableMapOf<Long, MutableList<ExerciseAnswerStats>>()
+        cardIds.distinct().chunked(800).forEach { ids ->
+            readableDatabase.rawQuery("""
+                SELECT card_id, exercise_type, SUM(is_correct), COUNT(*) - SUM(is_correct)
+                FROM training_answers WHERE card_id IN (${ids.joinToString(",") { "?" }})
+                    AND exercise_type NOT IN ('WORD_MATCH','WORD_PINYIN_MATCH','')
+                GROUP BY card_id, exercise_type
+            """.trimIndent(), ids.map(Long::toString).toTypedArray()).use { cursor ->
+                while (cursor.moveToNext()) result.getOrPut(cursor.getLong(0)) { mutableListOf() }
+                    .add(ExerciseAnswerStats(cursor.getString(1), cursor.getInt(2), cursor.getInt(3)))
+            }
+        }
+        return result
+    }
+
+    fun getMatchingLastSeen(cardIds: Collection<Long>): Map<Long, Long> = cardIds.distinct().chunked(800).flatMap { ids ->
+        readableDatabase.rawQuery("""
+            SELECT c.id, MAX(COALESCE(p.last_practiced_at, 0), COALESCE(CAST(s.value AS INTEGER), 0))
+            FROM cards c LEFT JOIN card_progress p ON p.card_id=c.id
+            LEFT JOIN application_settings s ON s.key='matching_seen:' || c.hanzi
+            WHERE c.id IN (${ids.joinToString(",") { "?" }})
+        """.trimIndent(), ids.map(Long::toString).toTypedArray()).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getLong(0) to cursor.getLong(1)) }
+        }
+    }.toMap()
+
+    fun recordMatchingPresentation(cardIds: Collection<Long>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            getCardsByIds(cardIds.toList()).forEach { card ->
+                db.insertWithOnConflict("application_settings", null,
+                    valuesOf("key" to "matching_seen:${card.hanzi}", "value" to clock.nowMillis().toString()), SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    /** Ten actual latest answers, not scheduler credit or a lifetime total. */
+    fun getReliableLearnedWordIds(cardIds: Collection<Long>): Set<Long> = cardIds.distinct().chunked(800).flatMap { ids ->
+        readableDatabase.rawQuery("""
+            SELECT sch.card_id FROM card_scheduler sch
+            WHERE sch.card_id IN (${ids.joinToString(",") { "?" }})
+              AND (sch.status = 'MASTERED' OR (sch.status = 'REVIEW_WAITING' AND sch.next_review_at > ?))
+              AND (SELECT COUNT(*) = 10 AND MIN(recent.is_correct) = 1 FROM (
+                SELECT a.is_correct FROM training_answers a WHERE a.card_id = sch.card_id ORDER BY a.id DESC LIMIT 10
+              ) recent)
+        """.trimIndent(), (ids.map(Long::toString) + clock.nowMillis().toString()).toTypedArray()).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+        }
+    }.toSet()
+
+    /** Snapshot order: local learned words first, then all others; one row per card. */
+    fun getVoluntaryReviewCardIds(preferredSetId: Long? = null): List<Long> {
+        val now = clock.nowMillis()
+        return readableDatabase.rawQuery("""
+            SELECT sch.card_id FROM card_scheduler sch
+            JOIN cards c ON c.id = sch.card_id
+            LEFT JOIN (
+                SELECT card_id, COUNT(*) AS attempts,
+                    SUM(CASE WHEN is_correct = 0 THEN 1 ELSE 0 END) AS errors
+                FROM training_answers WHERE answered_at >= ? AND answered_at <= ? GROUP BY card_id
+            ) recent ON recent.card_id = sch.card_id
+            WHERE sch.status = 'MASTERED' OR (sch.status = 'REVIEW_WAITING' AND sch.next_review_at > ?)
+            ORDER BY CASE WHEN EXISTS(SELECT 1 FROM card_set_entries e
+                WHERE e.card_id = sch.card_id AND e.set_id = ?) THEN 0 ELSE 1 END,
+                COALESCE(1.0 * recent.errors / recent.attempts, 0) DESC,
+                COALESCE(recent.errors, 0) DESC, sch.card_id
+        """.trimIndent(), arrayOf((now - 30L * 24 * 60 * 60 * 1000).toString(), now.toString(),
+            now.toString(), (preferredSetId ?: -1L).toString())).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+        }
+    }
+
+    /** Persist one early review atomically without replacing the main training session. */
+    fun recordVoluntaryReviewAnswer(cardId: Long, correct: Boolean, type: ExerciseType, scheduler: ru.kuzmin.hanzi.training.CardScheduler): ScheduledCard {
+        val sql = writableDatabase
+        sql.beginTransaction()
+        try {
+            val current = getScheduledCardsByIds(listOf(cardId)).single()
+            val updated = scheduler.answerVoluntaryReview(current, correct, clock.nowMillis())
+            saveScheduledCards(listOf(updated))
+            recordAnswer(cardId, correct, exerciseType = type.name, attemptKey = "voluntary-review:${System.nanoTime()}")
+            sql.setTransactionSuccessful()
+            return updated
+        } finally { sql.endTransaction() }
+    }
+
+    /** The latest real answer, not the latest successful answer or a scheduler counter. */
+    fun getStandaloneMatchingEligibleIds(cardIds: Collection<Long>): Set<Long> =
+        getLatestNonMatchingAnswerIds(cardIds, requireCorrect = true)
+
+    /** Phrase fillers prefer another exercise regardless of whether its last answer was correct. */
+    fun getPhraseMatchingPreferredIds(cardIds: Collection<Long>): Set<Long> =
+        getLatestNonMatchingAnswerIds(cardIds, requireCorrect = false)
+
+    private fun getLatestNonMatchingAnswerIds(cardIds: Collection<Long>, requireCorrect: Boolean): Set<Long> = cardIds.distinct().chunked(900)
+        .flatMap { ids ->
+            readableDatabase.rawQuery("""
+                SELECT a.card_id FROM training_answers a
+                JOIN (SELECT MAX(id) AS last_id FROM training_answers
+                      WHERE card_id IN (${ids.joinToString(",") { "?" }}) GROUP BY card_id) last_answer
+                    ON a.id = last_answer.last_id
+                WHERE ${if (requireCorrect) "a.is_correct = 1 AND" else ""}
+                    a.exercise_type NOT IN ('WORD_MATCH', 'WORD_PINYIN_MATCH', '')
+            """.trimIndent(), ids.map(Long::toString).toTypedArray()).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+            }
+        }.toSet()
+
+    fun recordAnswer(cardId: Long, correct: Boolean, correctCredit: Int = 1, exerciseType: String = "", attemptKey: String = "") {
         val db = writableDatabase
         db.execSQL("INSERT OR IGNORE INTO card_progress(card_id) VALUES(?)", arrayOf(cardId))
         val column = if (correct) "correct_answers" else "wrong_answers"
@@ -2931,7 +3387,34 @@ class HanziDatabase(
             "is_correct" to if (correct) 1 else 0,
             "exercise_type" to exerciseType,
             "answered_at" to answeredAt,
+            "attempt_key" to attemptKey,
         ))
+    }
+
+    /** Pair credit, both error records and the main-board pause state commit atomically. */
+    fun recordWordMatchingPair(
+        left: Long, right: Long, scheduler: ru.kuzmin.hanzi.training.CardScheduler, now: Long,
+        session: TrainingSession? = null,
+        allowLearned: Boolean = false,
+        exerciseType: ExerciseType = ExerciseType.WORD_MATCH,
+    ): List<ScheduledCard> {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (session != null) getTrainingSession()?.matchingBoard?.let { require(it.accepts(left, right)) }
+            val ids = listOf(left, right).distinct()
+            val old = getScheduledCardsByIds(ids).map(::prepareConsolidation)
+            require(old.size == ids.size && (allowLearned || old.all { it.status == CardStatus.LEARNING }))
+            val correct = left == right
+            val updated = old.map { if (allowLearned) scheduler.answerPhraseMatching(it, correct, now) else scheduler.answer(it, correct, now) }
+            saveScheduledCards(updated)
+            val key = "match-" + java.util.UUID.randomUUID().toString()
+            require(exerciseType == ExerciseType.WORD_MATCH || exerciseType == ExerciseType.WORD_PINYIN_MATCH)
+            ids.forEach { recordAnswer(it, correct, exerciseType = exerciseType.name, attemptKey = key) }
+            session?.let(::saveTrainingSession)
+            db.setTransactionSuccessful()
+            return updated
+        } finally { db.endTransaction() }
     }
 
     fun getCardLearningDetails(cardId: Long): CardLearningDetails {
@@ -2939,7 +3422,7 @@ class HanziDatabase(
             SELECT card_id, status, repeat_level, cycle_correct, cycle_errors,
                    global_correct_streak, review_interval_millis, next_review_at,
                    successful_review_cycles, total_presentations, total_correct,
-                   total_errors, enqueued_at, learning_origin
+                   total_errors, enqueued_at, learning_origin, review_first_pending, clean_cycles, consolidation_step
             FROM card_scheduler WHERE card_id = ?
         """.trimIndent(), arrayOf(cardId.toString())).use { cursor ->
             if (!cursor.moveToFirst()) ScheduledCard(cardId) else ScheduledCard(
@@ -2948,7 +3431,8 @@ class HanziDatabase(
                 globalCorrectStreak = cursor.getInt(5), reviewIntervalMillis = cursor.getLong(6), nextReviewAt = cursor.getLong(7),
                 successfulReviewCycles = cursor.getInt(8), totalPresentations = cursor.getInt(9), totalCorrect = cursor.getInt(10),
                 totalErrors = cursor.getInt(11), enqueuedAt = cursor.getLong(12),
-                learningOrigin = LearningOrigin.valueOf(cursor.getString(13)),
+                learningOrigin = LearningOrigin.valueOf(cursor.getString(13)), reviewFirstPending = cursor.getInt(14) != 0,
+                cleanCycles = cursor.getInt(15), consolidationStep = cursor.getInt(16),
             )
         }
         val exerciseStats = readableDatabase.rawQuery("""
@@ -2963,63 +3447,24 @@ class HanziDatabase(
         return CardLearningDetails(schedule, dueIn, exerciseStats)
     }
 
-    fun getDashboardStats(): DashboardStats {
-        val now = clock.nowMillis()
-        val dayMillis = 24L * 60 * 60 * 1000
-        val todayStart = now - now % dayMillis
-        fun scalar(query: String, args: Array<String>? = null): Int = readableDatabase.rawQuery(query, args).use { cursor ->
-            cursor.moveToFirst(); cursor.getInt(0)
-        }
-        fun metricsFrom(start: Long): LearningMetrics = LearningMetrics(
-            exercises = scalar("SELECT COUNT(*) FROM training_answers WHERE answered_at >= ?", arrayOf(start.toString())),
-            newWords = scalar("SELECT COUNT(*) FROM learning_events WHERE event_type = 'NEW_WORD' AND happened_at >= ?", arrayOf(start.toString())),
-            learnedWords = scalar("SELECT COUNT(*) FROM learning_events WHERE event_type = 'LEARNED_WORD' AND happened_at >= ?", arrayOf(start.toString())),
-        )
-        val total = LearningMetrics(
-            exercises = scalar("SELECT COUNT(*) FROM training_answers"),
-            newWords = scalar("""
-                SELECT COUNT(*) FROM (
-                    SELECT card_id FROM card_scheduler WHERE status != 'NEW' OR total_presentations > 0
-                    UNION SELECT card_id FROM learning_events WHERE event_type = 'NEW_WORD'
-                )
-            """.trimIndent()),
-            learnedWords = scalar("""
-                SELECT COUNT(*) FROM (
-                    SELECT card_id FROM card_scheduler WHERE successful_review_cycles > 0
-                    UNION SELECT card_id FROM learning_events WHERE event_type = 'LEARNED_WORD'
-                )
-            """.trimIndent()),
-        )
-        val firstActivityAt = readableDatabase.rawQuery("""
-            SELECT MIN(happened_at) FROM learning_events
-            UNION ALL SELECT MIN(answered_at) FROM training_answers
-        """.trimIndent(), null).use { cursor ->
-            var first: Long? = null
-            while (cursor.moveToNext()) if (!cursor.isNull(0)) first = minOf(first ?: Long.MAX_VALUE, cursor.getLong(0))
-            first
-        }
-        val daysSinceStart = firstActivityAt?.let { ((todayStart - (it - it % dayMillis)) / dayMillis + 1).toInt() } ?: 1
-        val monthDayCount = daysSinceStart.coerceIn(1, 30)
-        val monthStart = todayStart - (monthDayCount - 1L) * dayMillis
-        return DashboardStats(total, metricsFrom(monthStart), monthDayCount, metricsFrom(todayStart))
-    }
+    fun getDashboardStats(): DashboardStats = calculateDashboardStats(clock.nowMillis())
 
     fun getDetailedLearningStats(languageCode: String = AppLanguage.RUSSIAN.code): DetailedLearningStats {
         val db = readableDatabase
         val now = clock.nowMillis()
-        val dayMillis = 24L * 60 * 60 * 1000
-        val todayStart = now - now % dayMillis
+        val periods = ru.kuzmin.hanzi.training.StatisticsPeriods(now)
+        val todayStart = periods.start(1)
         fun scalar(query: String, args: Array<String> = emptyArray()): Int = db.rawQuery(query, args).use { cursor ->
             if (cursor.moveToFirst()) cursor.getInt(0) else 0
         }
-        val firstActivity = db.rawQuery("SELECT MIN(value) FROM (SELECT MIN(answered_at) AS value FROM training_answers UNION ALL SELECT MIN(happened_at) AS value FROM learning_events)", null).use {
+        val firstActivity = db.rawQuery("SELECT MIN(value) FROM (SELECT MIN(answered_at) AS value FROM training_attempts UNION ALL SELECT MIN(happened_at) AS value FROM learning_events)", null).use {
             if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
         }
-        val daysSinceStart = firstActivity?.let { ((todayStart - (it - it % dayMillis)) / dayMillis + 1).toInt() } ?: 1
+        val daysSinceStart = firstActivity?.let(periods::daysSince) ?: 1
         fun period(start: Long, days: Int): PeriodLearningStats {
             val args = arrayOf(start.toString())
-            val exercises = scalar("SELECT COUNT(*) FROM training_answers WHERE answered_at >= ?", args)
-            val correct = scalar("SELECT COUNT(*) FROM training_answers WHERE answered_at >= ? AND is_correct = 1", args)
+            val exercises = scalar("SELECT COUNT(*) FROM training_attempts WHERE answered_at >= CAST(? AS INTEGER) AND answered_at <= $now", args)
+            val correct = scalar("SELECT COUNT(*) FROM training_attempts WHERE answered_at >= CAST(? AS INTEGER) AND answered_at <= $now AND is_correct = 1", args)
             val errors = exercises - correct
             val newCards = scalar("SELECT COUNT(DISTINCT card_id) FROM learning_events WHERE event_type = 'NEW_WORD' AND happened_at >= ?", args)
             val learned = scalar("SELECT COUNT(DISTINCT card_id) FROM learning_events WHERE event_type = 'LEARNED_WORD' AND happened_at >= ?", args)
@@ -3031,16 +3476,16 @@ class HanziDatabase(
             val reviews = scalar("SELECT COUNT(*) FROM successful_review_events WHERE happened_at >= ?", args)
             return PeriodLearningStats(days, exercises, correct, errors, newCards, learned, learnedFromNew, reviews)
         }
-        val weekDays = daysSinceStart.coerceIn(1, 7)
-        val monthDays = daysSinceStart.coerceIn(1, 30)
+        val weekDays = 7
+        val monthDays = 30
         val today = period(todayStart, 1)
-        val week = period(todayStart - (weekDays - 1L) * dayMillis, weekDays)
-        val month = period(todayStart - (monthDays - 1L) * dayMillis, monthDays)
-        val allTime = period(firstActivity?.let { it - it % dayMillis } ?: todayStart, daysSinceStart)
+        val week = period(periods.start(weekDays), weekDays)
+        val month = period(periods.start(monthDays), monthDays)
+        val allTime = period(firstActivity?.let(periods::dayStart) ?: todayStart, daysSinceStart)
         val dictionaryStats = getSets().map { set ->
             val setArgs = arrayOf(set.id.toString())
-            val exercises = scalar("SELECT COUNT(*) FROM training_answers WHERE set_id = ?", setArgs)
-            val correct = scalar("SELECT COUNT(*) FROM training_answers WHERE set_id = ? AND is_correct = 1", setArgs)
+            val exercises = scalar("SELECT COUNT(*) FROM dictionary_attempts WHERE set_id = ?", setArgs)
+            val correct = scalar("SELECT COUNT(*) FROM dictionary_attempts WHERE set_id = ? AND is_correct = 1", setArgs)
             val newCards = scalar("""
                 SELECT COUNT(DISTINCT e.card_id) FROM card_set_entries e JOIN learning_events l ON l.card_id = e.card_id
                 WHERE e.set_id = ? AND l.event_type = 'NEW_WORD'
@@ -3059,7 +3504,7 @@ class HanziDatabase(
         }
         val exerciseStats = db.rawQuery("""
             SELECT exercise_type, SUM(is_correct), SUM(CASE WHEN is_correct = 0 THEN 1 ELSE 0 END)
-            FROM training_answers GROUP BY exercise_type ORDER BY COUNT(*) DESC, exercise_type
+            FROM training_attempts GROUP BY exercise_type ORDER BY COUNT(*) DESC, exercise_type
         """.trimIndent(), null).use { cursor ->
             buildList { while (cursor.moveToNext()) add(ExerciseAnswerStats(cursor.getString(0), cursor.getInt(1), cursor.getInt(2))) }
         }
@@ -3070,7 +3515,7 @@ class HanziDatabase(
             LEFT JOIN card_translations t ON t.card_id = c.id AND t.language_code = ?
             WHERE a.answered_at >= ? AND a.is_correct = 0
             GROUP BY c.id ORDER BY errors DESC, attempts DESC, c.hanzi LIMIT 5
-        """.trimIndent(), arrayOf(languageCode, month.let { (todayStart - (it.dayCount - 1L) * dayMillis).toString() })).use { cursor ->
+        """.trimIndent(), arrayOf(languageCode, periods.start(month.dayCount).toString())).use { cursor ->
             buildList { while (cursor.moveToNext()) add(DifficultyCard(
                 HanziCard(cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getString(3), cursor.getString(4), cursor.getString(5), isSystem = cursor.getInt(6) != 0),
                 cursor.getInt(7), cursor.getInt(8),

@@ -31,12 +31,12 @@ class PhraseTranslationsInstrumentedTest {
     @Test
     fun hskOnePhraseSeedUsesOnlyHskOneVocabulary() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val hskSeed = JSONArray(context.assets.open("hsk_seed.json").bufferedReader().use { it.readText() })
+        val hskSeed = JSONObject(context.assets.open("system_catalog.json").bufferedReader().use { it.readText() }).getJSONArray("sets")
         val hskOne = (0 until hskSeed.length()).map(hskSeed::getJSONObject).first { it.getString("name") == "HSK-1" }
         val words = hskOne.getJSONArray("cards").let { cards ->
             (0 until cards.length()).map { cards.getJSONObject(it).getString("hanzi") }.sortedByDescending(String::length)
         }
-        val phrases = JSONObject(context.assets.open("hsk1_phrases_seed.json").bufferedReader().use { it.readText() }).getJSONArray("phrases")
+        val phrases = JSONObject(InstrumentationRegistry.getInstrumentation().context.assets.open("hsk1_phrases_seed.json").bufferedReader().use { it.readText() }).getJSONArray("phrases")
 
         repeat(phrases.length()) { index ->
             val phrase = phrases.getJSONObject(index)

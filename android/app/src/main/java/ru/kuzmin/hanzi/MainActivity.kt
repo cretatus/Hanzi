@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
@@ -20,11 +22,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,17 +45,70 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.TextUnit
 import ru.kuzmin.hanzi.data.*
 import ru.kuzmin.hanzi.training.CardScheduler
+import ru.kuzmin.hanzi.training.HanziFontMode
+import ru.kuzmin.hanzi.training.handwrittenHanzi
+import ru.kuzmin.hanzi.training.isSpokenPinyinPrompt
+import ru.kuzmin.hanzi.training.hasSpokenPrompt
+import ru.kuzmin.hanzi.ui.HandwrittenHanziFont
+import ru.kuzmin.hanzi.ui.HanziFontComparison
+import ru.kuzmin.hanzi.ui.handwrittenHanziStyle
+import ru.kuzmin.hanzi.ui.styledHanzi
 import ru.kuzmin.hanzi.training.CardStatus
+import ru.kuzmin.hanzi.training.learnedMatchingWordIds
+import ru.kuzmin.hanzi.training.standaloneMatchingCards
+import ru.kuzmin.hanzi.training.matchingCycleCorrectCounts
+import ru.kuzmin.hanzi.training.exerciseCommentPrompt
+import ru.kuzmin.hanzi.training.exerciseScreenText
+import ru.kuzmin.hanzi.training.ScheduledCard
+import ru.kuzmin.hanzi.training.localWordsCompletedAfterAnswer
+import ru.kuzmin.hanzi.training.PhraseVocabulary
+import ru.kuzmin.hanzi.training.PhraseUnlockPlanner
+import ru.kuzmin.hanzi.training.PhraseWordState
+import ru.kuzmin.hanzi.training.WordMatchingBoard
+import ru.kuzmin.hanzi.training.PhraseMatchingQueue
+import ru.kuzmin.hanzi.training.phraseMatchingContent
+import ru.kuzmin.hanzi.training.phraseMatchingFillerIds
+import ru.kuzmin.hanzi.training.balancedPhraseMatchingCards
+import ru.kuzmin.hanzi.training.unusedPhraseMatchingFillers
+import ru.kuzmin.hanzi.training.orderedPhraseMatchingFillers
+import ru.kuzmin.hanzi.training.postMatchingDrillIds
+import ru.kuzmin.hanzi.training.remainingWordDrillIds
+import ru.kuzmin.hanzi.training.phraseMatchingWordKey
+import ru.kuzmin.hanzi.training.phraseWordsLearned
+import ru.kuzmin.hanzi.training.remainingNewPhraseIds
+import ru.kuzmin.hanzi.training.phraseAssemblyWords
+import ru.kuzmin.hanzi.training.phraseMatchingRequiredCards
+import ru.kuzmin.hanzi.training.answerPhraseMatching
+import ru.kuzmin.hanzi.training.wordMatchingCandidates
+import ru.kuzmin.hanzi.training.matchingSelectionCards
+import ru.kuzmin.hanzi.training.isWordMatching
 import ru.kuzmin.hanzi.training.SchedulerConfig
 import ru.kuzmin.hanzi.training.SwitchableTrainingClock
 import ru.kuzmin.hanzi.training.canBuildToneExercise
 import ru.kuzmin.hanzi.training.toneOptions
+import ru.kuzmin.hanzi.training.completeWordAnswerOptions
+import ru.kuzmin.hanzi.training.isAvailableForVoluntaryReview
+import ru.kuzmin.hanzi.training.selectWritingCharacter
+import ru.kuzmin.hanzi.training.translationWords
+import ru.kuzmin.hanzi.training.makeTranslationTask
+import ru.kuzmin.hanzi.training.translationAnswerIsCorrect
+import ru.kuzmin.hanzi.training.translationLevelAfterAnswer
+import ru.kuzmin.hanzi.training.worstReviewExercise
+import ru.kuzmin.hanzi.training.translationRepeatAvailable
+import ru.kuzmin.hanzi.training.sentenceOrderCorrectJoins
+import ru.kuzmin.hanzi.training.sentenceOrderSeparators
+import ru.kuzmin.hanzi.training.makeSentenceOrderTask
+import ru.kuzmin.hanzi.training.advanceNewPhraseQueue
+import ru.kuzmin.hanzi.training.shouldMatchAfterSentence
 import ru.kuzmin.hanzi.ui.theme.HanziTheme
 import ru.kuzmin.hanzi.ui.LocalAppLanguage
 import ru.kuzmin.hanzi.ui.tr
@@ -61,7 +119,6 @@ import kotlinx.coroutines.withContext
 import kotlin.random.Random
 import kotlin.math.roundToInt
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : ComponentActivity() {
     private val appClock = SwitchableTrainingClock()
@@ -81,11 +138,29 @@ class MainActivity : ComponentActivity() {
     fun resetTrainingForUiTest() = database.resetTrainingProgress()
 }
 
-private enum class Screen { HOME, MODE, SET, CARDS, PHRASES, WRITING, TRAINING, RESULT }
-private enum class LocalTrainingMode { WORDS, PHRASES, NEW_PHRASES }
+private enum class Screen { HOME, MODE, SET, CARDS, PHRASES, WRITING, TRAINING, RESULT, STUDY }
+internal enum class LocalTrainingMode { WORDS, PHRASES, NEW_PHRASES }
 
 /** One item in a transient dictionary phrase session. */
 private data class PhraseQueueEntry(val phraseId: Long, val cardId: Long)
+
+private data class PhraseAvailabilityRefresh(
+    val vocabulary: PhraseVocabulary,
+    val cards: List<HanziCard>,
+    val queue: List<PhraseQueueEntry>,
+)
+
+private fun availablePhraseEntries(phrases: List<DictionaryPhrase>, vocabulary: PhraseVocabulary,
+    cards: List<HanziCard>): List<PhraseQueueEntry> {
+    val ranks = cards.mapIndexed { index, card -> card.id to index }.toMap()
+    val byId = cards.associateBy { it.id }
+    val keys = phrases.associate { it.id to phraseContentKey(it.content) }
+    return phrases.asSequence().filter { phraseWords(it, vocabulary).orEmpty().size >= 2 }
+        .mapNotNull { phrase -> phrase.linkedCardIds.filter { it in ranks &&
+            phraseOrderWords(phrase, vocabulary, byId.getValue(it)).orEmpty().size >= 2 }
+            .minByOrNull { ranks.getValue(it) }?.let { PhraseQueueEntry(phrase.id, it) } }
+        .distinctBy { keys.getValue(it.phraseId) }.toList()
+}
 
 private data class TrainingAdvance(
     val states: Map<Long, ru.kuzmin.hanzi.training.ScheduledCard>,
@@ -95,6 +170,10 @@ private data class TrainingAdvance(
     val correctStreak: Int,
     val deferredFailedExercises: Map<Long, ExerciseType>,
     val phraseQueue: List<PhraseQueueEntry>? = null,
+    val cards: List<HanziCard>? = null,
+    val phraseMatchingCards: List<HanziCard> = emptyList(),
+    val phraseMatchingSkippedIds: List<Long> = emptyList(),
+    val phraseMatchingRequiredIds: List<Long> = emptyList(),
 )
 
 private enum class CardManagementAction { RETURN_TO_DICTIONARY, REVIEW_IN_EIGHT_DAYS, REVIEW_IN_THIRTY_TWO_DAYS }
@@ -119,23 +198,28 @@ private data class TextImportResult(
 
 /**
  * Shows the learner's sentence after checking it. Adjacent fragments belong
- * together only when their original positions are consecutive; all other
- * joins are made explicit with a vertical bar.
+ * together when their visible words form a correct pair; repeated words are
+ * interchangeable. Exact positions are green; correct preceding joins are bold.
  */
-private fun sentenceOrderAnswerText(tokens: List<String>): AnnotatedString = buildAnnotatedString {
-    fun originalIndex(token: String): Int? = token.substringBefore('|').toIntOrNull()
-    fun correctPair(left: String, right: String): Boolean =
-        originalIndex(left)?.let { index -> originalIndex(right) == index + 1 } == true
-
+internal fun sentenceOrderAnswerText(
+    tokens: List<String>,
+    availableTokens: List<String>,
+    correctAnswer: String,
+    sourceText: String = correctAnswer,
+): AnnotatedString = buildAnnotatedString {
+    val correctJoins = sentenceOrderCorrectJoins(tokens, availableTokens, correctAnswer)
+    val separators = sentenceOrderSeparators(sourceText, availableTokens.map { it.substringAfter('|') })
     tokens.forEachIndexed { index, token ->
-        val linkedToCorrectNeighbour =
-            (index > 0 && correctPair(tokens[index - 1], token)) ||
-                (index < tokens.lastIndex && correctPair(token, tokens[index + 1]))
-        if (index > 0 && !correctPair(tokens[index - 1], token)) append(" | ")
-        pushStyle(SpanStyle(fontWeight = if (linkedToCorrectNeighbour) FontWeight.Bold else FontWeight.Normal))
+        append(separators.getOrElse(index) { "" })
+        val linkedToCorrectNeighbour = if (index == 0) token.substringAfter('|') == availableTokens.firstOrNull()?.substringAfter('|')
+            else correctJoins[index - 1]
+        val rightPosition = token.substringAfter('|') == availableTokens.getOrNull(index)?.substringAfter('|')
+        pushStyle(SpanStyle(color = if (rightPosition) Color(0xFF18733B) else Color.Unspecified,
+            fontWeight = if (linkedToCorrectNeighbour) FontWeight.Bold else FontWeight.Normal))
         append(token.substringAfter('|'))
         pop()
     }
+    append(separators.lastOrNull().orEmpty())
 }
 
 /**
@@ -161,9 +245,10 @@ private fun Text(
     style: TextStyle = LocalTextStyle.current,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
+    fontFamily: FontFamily? = null,
 ) {
     MaterialText(
-        text = translateFixedUiText(LocalAppLanguage.current, text),
+        text = styledHanzi(translateFixedUiText(LocalAppLanguage.current, text), fontFamily),
         modifier = modifier,
         color = color,
         fontSize = fontSize,
@@ -194,7 +279,10 @@ private fun pluralNoun(
 }
 
 @Composable
-private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.TrainingClock) {
+internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.TrainingClock) {
+    // Owned by the app, not Home: navigating away must not discard scroll.
+    // rememberLazyListState also restores index/offset after activity recreation.
+    val dictionaryListState = rememberLazyListState()
     var sets by remember { mutableStateOf(db.getSets()) }
     var dashboard by remember { mutableStateOf(db.getDashboardStats()) }
     var selected by remember { mutableStateOf<CardSet?>(null) }
@@ -204,19 +292,24 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
     var newSet by remember { mutableStateOf(false) }
     var editor by remember { mutableStateOf<HanziCard?>(null) }
     var cardDialog by remember { mutableStateOf(false) }
+    var cardEditError by remember { mutableStateOf<String?>(null) }
     var importer by remember { mutableStateOf(false) }
+    var cardExportSetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var cardTransferMessage by remember { mutableStateOf<String?>(null) }
     var textImporter by remember { mutableStateOf(false) }
+    var phraseImporter by remember { mutableStateOf(false) }
     var setNameEditor by remember { mutableStateOf(false) }
     var cardConflictCandidates by remember { mutableStateOf(emptyList<HanziCard>()) }
     var pendingCardDraft by remember { mutableStateOf<CardDraft?>(null) }
     var trainingSettings by remember { mutableStateOf(db.getTrainingSettings()) }
     var trainingCards by remember { mutableStateOf(emptyList<HanziCard>()) }
+    var voluntaryReview by remember { mutableStateOf(false) }
     // A dictionary session is deliberately transient: only card progress is shared
     // with the main programme, never its current round or stack composition.
     var localTrainingSet by remember { mutableStateOf<CardSet?>(null) }
     var localTrainingMode by remember { mutableStateOf(LocalTrainingMode.WORDS) }
     var localTrainingPhrases by remember { mutableStateOf(emptyList<DictionaryPhrase>()) }
-    var localPhraseKnownCards by remember { mutableStateOf(emptyList<HanziCard>()) }
+    var localPhraseKnownCards by remember { mutableStateOf(PhraseVocabulary()) }
     var phrases by remember { mutableStateOf(emptyList<DictionaryPhrase>()) }
     var phraseEditor by remember { mutableStateOf<DictionaryPhrase?>(null) }
     var phraseDialog by remember { mutableStateOf(false) }
@@ -238,13 +331,13 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
         trainingSettings = db.getTrainingSettings()
         learningUserSetId = db.getLearningUserSetId()
     }
-    fun openSet(set: CardSet) { selected = set; cards = db.getCards(set.id, appLanguage.code); phrases = db.getPhrases(set.id, appLanguage.code); screen = Screen.SET }
+    fun openSet(set: CardSet) { selected = set; cards = db.getBrowseCards(set.id, appLanguage.code); phrases = db.getBrowsePhrases(set.id, appLanguage.code); screen = Screen.SET }
     fun leaveSet() {
         selected = null
         localTrainingSet = null
         localTrainingMode = LocalTrainingMode.WORDS
         localTrainingPhrases = emptyList()
-        localPhraseKnownCards = emptyList()
+        localPhraseKnownCards = PhraseVocabulary()
         // Exporting a large backup reads the database on a worker thread.  Do not
         // synchronously reload dashboard data on the main thread at the same time:
         // the Back button must always leave this screen immediately.
@@ -252,34 +345,57 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
         screen = Screen.HOME
     }
     fun openTraining(settings: TrainingSettings) {
+        voluntaryReview = false
         localTrainingSet = null
         localTrainingMode = LocalTrainingMode.WORDS
         localTrainingPhrases = emptyList()
-        localPhraseKnownCards = emptyList()
+        localPhraseKnownCards = PhraseVocabulary()
         trainingCards = db.getTrainingCards(settings.firstLearningHskLevel, appLanguage.code, learningUserSetId)
         screen = Screen.TRAINING
     }
     fun openLocalTraining(set: CardSet, settings: TrainingSettings) {
+        voluntaryReview = false
         localTrainingSet = set
         localTrainingMode = LocalTrainingMode.WORDS
         localTrainingPhrases = emptyList()
-        localPhraseKnownCards = emptyList()
+        localPhraseKnownCards = PhraseVocabulary()
         trainingCards = db.getLocalTrainingCards(set.id, appLanguage.code)
         screen = Screen.TRAINING
     }
     fun openPhraseTraining(set: CardSet, settings: TrainingSettings, newOnly: Boolean = false) {
+        voluntaryReview = false
         scope.launch {
             val prepared = withContext(Dispatchers.IO) {
-                val allPhrases = db.getPhraseTrainingPhrases(set.id, appLanguage.code, settings.phraseTrainingUserTextsOnly)
-                val phraseStreaks = db.getPhraseLearningStreaks()
-                val phrasePool = if (newOnly) allPhrases.filter {
-                    (phraseStreaks[it.id] ?: 0) < settings.phraseCorrectAnswersRequired
-                } else allPhrases
-                val knownCards = db.getKnownPhraseCards(settings.firstLearningHskLevel, emptySet(), appLanguage.code)
-                val phraseCards = db.getPhraseTrainingCards(set.id, appLanguage.code, settings.phraseTrainingUserTextsOnly).filter { card ->
-                    linkedPhrases(card, phrasePool, ExerciseType.SENTENCE_ORDER).any { phrase -> phraseCanBeRead(phrase, knownCards) }
+                // Choose one stable representative BEFORE applying New phrases thresholds:
+                // an unfinished legacy duplicate must not reappear after its twin is learned.
+                val uniquePhrases = uniquePhrasesByContent(db.getPhraseTrainingPhrases(
+                    set.id, appLanguage.code, settings.phraseTrainingUserTextsOnly,
+                ), preferredSetId = set.id)
+                val phrasePool = if (newOnly) {
+                    val learned = db.getLearnedPhraseIds(uniquePhrases.map { it.id })
+                    uniquePhrases.filter { it.id !in learned }
+                } else uniquePhrases
+                val vocabulary = PhraseVocabulary(db.getKnownPhraseCards(
+                    settings.firstLearningHskLevel, emptySet(), appLanguage.code,
+                ).map { it.hanzi })
+                val cardsById = db.getPhraseTrainingCards(
+                    set.id, appLanguage.code, settings.phraseTrainingUserTextsOnly,
+                ).associateBy { it.id }
+                val eligibleCardIds = mutableSetOf<Long>()
+                // Segment once per phrase, not once per linked card. The same
+                // vocabulary (including successful/failed results) enters the UI.
+                phrasePool.forEach { phrase ->
+                    val words = phraseAssemblyWords(phrase, vocabulary).orEmpty()
+                    if (words.size >= 2) {
+                        phrase.linkedCardIds.forEach { id ->
+                            val card = cardsById[id]
+                            if (card != null && phraseOrderWords(phrase, vocabulary, card).orEmpty().size >= 2) {
+                                eligibleCardIds += id
+                            }
+                        }
+                    }
                 }
-                Triple(phrasePool, knownCards, phraseCards)
+                Triple(phrasePool, vocabulary, cardsById.values.filter { it.id in eligibleCardIds })
             }
             localTrainingSet = set
             localTrainingMode = if (newOnly) LocalTrainingMode.NEW_PHRASES else LocalTrainingMode.PHRASES
@@ -289,11 +405,40 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
             screen = Screen.TRAINING
         }
     }
+    fun openReview(set: CardSet? = null) {
+        val ids = db.getVoluntaryReviewCardIds(set?.id)
+        val byId = db.getCardsByIds(ids, appLanguage.code).associateBy { it.id }
+        trainingCards = ids.mapNotNull(byId::get)
+        localTrainingSet = null
+        localTrainingMode = LocalTrainingMode.WORDS
+        localTrainingPhrases = emptyList()
+        localPhraseKnownCards = PhraseVocabulary()
+        voluntaryReview = true
+        if (trainingSettings == null) trainingSettings = TrainingSettings(0, 20)
+        screen = Screen.TRAINING
+    }
     fun goBack() {
         when (screen) {
-            Screen.CARDS, Screen.PHRASES, Screen.WRITING -> screen = Screen.SET
+            Screen.CARDS, Screen.PHRASES, Screen.WRITING, Screen.STUDY -> screen = Screen.SET
             Screen.HOME -> Unit
             else -> leaveSet()
+        }
+    }
+    val exportCardsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val setId = cardExportSetId
+        cardExportSetId = null
+        if (uri != null && setId != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val csv = db.exportCardListCsv(setId)
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(csv) }
+                        ?: error("Не удалось открыть выбранный файл.")
+                }
+                cardTransferMessage = "Карточки экспортированы в CSV-файл."
+            } catch (error: Exception) {
+                Log.e("HanziCards", "Could not export cards", error)
+                cardTransferMessage = "Не удалось экспортировать карточки."
+            }
         }
     }
     val exportProgressLauncher = rememberLauncherForActivityResult(
@@ -365,11 +510,21 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
                 appLanguage, { language ->
                     db.setApplicationLanguage(language)
                     appLanguage = language
-                    selected?.let { cards = db.getCards(it.id, language.code) }
-                    selected?.let { phrases = db.getPhrases(it.id, language.code) }
+                    selected?.let { cards = db.getBrowseCards(it.id, language.code) }
+                    selected?.let { phrases = db.getBrowsePhrases(it.id, language.code) }
                     trainingSettings?.let { trainingCards = db.getTrainingCards(it.firstLearningHskLevel, language.code, learningUserSetId) }
                 },
+                dictionaryListState,
+                onReview = { openReview() },
+                onReviewSet = { openReview(it) },
+                onPrograms = { set -> openSet(set); screen=Screen.STUDY },
             )
+            Screen.STUDY -> selected?.let { set -> trainingSettings?.let { settings ->
+                StudyHub(db,set,settings) { reloadSets(); cards=db.getBrowseCards(set.id,appLanguage.code); phrases=db.getBrowsePhrases(set.id,appLanguage.code); screen=Screen.SET }
+            } ?: Column(Modifier.padding(20.dp)) {
+                Text("Сначала настройте режим обучения")
+                Button(onClick={ screen=Screen.MODE }) { Text("Режим обучения") }
+            } }
             Screen.MODE -> TrainingModePage(
                 savedSettings = trainingSettings,
                 onCancel = ::leaveSet,
@@ -402,20 +557,32 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
                 db.getSets().firstOrNull { it.id == set.id } ?: set, cards, phrases.size, ::goBack,
                 { screen = Screen.CARDS }, { editor = null; cardDialog = true }, { importer = true }, { textImporter = true },
                 { setNameEditor = true }, { deleteSetDialog = true }, { screen = Screen.WRITING }, { screen = Screen.PHRASES },
+                { phraseImporter = true },
+                {
+                    cardExportSetId = set.id
+                    exportCardsLauncher.launch(set.name.replace(Regex("[\\\\/:*?\"<>|]"), "_") + ".csv")
+                },
+                onPrograms = { screen=Screen.STUDY },
             ) }
-            Screen.CARDS -> selected?.let { set -> CardsPage(cards, db.getScheduledCards(set.id).associateBy { it.cardId }, clock.nowMillis(), set.isReadOnly, { screen = Screen.SET },
-                { card -> editor = card.copy(translation = db.getCardTranslation(card.id, AppLanguage.RUSSIAN.code) ?: card.translation); cardDialog = true }, { card -> db.deleteCard(set.id, card.id); cards = db.getCards(set.id, appLanguage.code); reloadSets() },
-                { editor = null; cardDialog = true }, { card -> cardInfo = card }) }
-            Screen.PHRASES -> selected?.let { set -> PhrasesPage(
+            Screen.CARDS -> selected?.let { set -> CardsPage(cards, db.getScheduledCardsByIds(cards.map { it.id }).associateBy { it.cardId }, clock.nowMillis(), set.isReadOnly || set.name == "Extra", { screen = Screen.SET },
+                { card -> editor = card.copy(translation = db.getCardTranslation(card.id, AppLanguage.RUSSIAN.code) ?: card.translation); cardEditError = null; cardDialog = true }, { card -> db.deleteCard(set.id, card.id); cards = db.getBrowseCards(set.id, appLanguage.code); reloadSets() },
+                { editor = null; cardDialog = true }, { card -> cardInfo = card }, globalBrowse = set.name == "Extra") }
+            Screen.PHRASES -> selected?.let { set ->
+                val wordPlanner = remember(set.id, phrases, screen) {
+                    db.getPhraseUnlockPlanner(set.id, trainingSettings?.firstLearningHskLevel ?: 1)
+                }
+                PhrasesPage(
                 setName = set.name,
                 phrases = phrases,
+                wordPlanner = wordPlanner,
                 learnedPhraseIds = db.getLearnedPhraseIds(phrases.map { it.id }, trainingSettings?.phraseCorrectAnswersRequired ?: 3),
-                readOnly = set.isReadOnly,
+                readOnly = set.isReadOnly || set.name == "Extra",
                 onBack = { screen = Screen.SET },
                 onAdd = { phraseEditor = null; phraseDialog = true },
                 onEdit = { phraseEditor = it; phraseDialog = true },
-                onDelete = { phrase -> db.deletePhrase(phrase.id); phrases = db.getPhrases(set.id, appLanguage.code) },
+                onDelete = { phrase -> db.deletePhrase(phrase.id); phrases = db.getBrowsePhrases(set.id, appLanguage.code) },
                 onInfo = { phrase -> phraseInfo = phrase },
+                globalBrowse = set.name == "Extra",
             ) }
             Screen.WRITING -> WritingPracticePage(
                 onBack = { screen = Screen.SET },
@@ -423,7 +590,7 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
             )
             Screen.TRAINING -> trainingSettings?.let { settings -> Training(
                 trainingCards,
-                localTrainingSet?.let { set -> if (localTrainingMode != LocalTrainingMode.WORDS) db.getPhraseTrainingScheduledCards(set.id) else db.getLocalScheduledTrainingCards(set.id) }
+                if (voluntaryReview) db.getScheduledCardsByIds(trainingCards.map { it.id }) else localTrainingSet?.let { set -> if (localTrainingMode != LocalTrainingMode.WORDS) db.getPhraseTrainingScheduledCards(set.id) else db.getLocalScheduledTrainingCards(set.id) }
                     ?: db.getScheduledTrainingCards(settings.firstLearningHskLevel, learningUserSetId),
                 settings.firstLearningHskLevel,
                 learningUserSetId,
@@ -437,6 +604,7 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
                     workingStackSize = settings.workingStackSize,
                     studyShare = settings.studyShare,
                     correctAnswersPerCycle = settings.wordCorrectAnswersRequired,
+                    reviewStartingCorrectAnswers = settings.reviewStartingCorrectAnswers,
                     initialIntervalMillis = settings.minReviewIntervalMillis,
                     minIntervalMillis = settings.minReviewIntervalMillis,
                 ),
@@ -450,6 +618,11 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
                     phraseTrainingCompletionMessage = "Все фразы словаря «${localTrainingSet?.name.orEmpty()}» выучены."
                     leaveSet()
                 },
+                matchWordsAfterPhrase = settings.matchWordsAfterPhrase,
+                speechWarmupEnabled = settings.speechWarmupEnabled,
+                wordExercisesAfterMatching = settings.wordExercisesAfterMatching,
+                hanziFontMode = settings.hanziFontMode,
+                voluntaryReview = voluntaryReview,
             ) }
             Screen.RESULT -> result?.let { summary -> Result(summary,
                 { trainingSettings?.let(::openTraining) },
@@ -464,20 +637,35 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
     if (cardDialog) selected?.let { set -> CardDialog(
         card = editor,
         englishTranslation = editor?.let { db.getCardTranslation(it.id, AppLanguage.ENGLISH.code).orEmpty() }.orEmpty(),
-        dismiss = { cardDialog = false },
+        errorText = cardEditError,
+        dismiss = { cardDialog = false; cardEditError = null },
     ) { h, p, t, en, n, partOfSpeech ->
-        val draft = CardDraft(h, p, t, en, n, partOfSpeech, editor?.id)
-        val candidates = db.findCardsByHanzi(h).filter { it.id != editor?.id }
-        if (candidates.isEmpty()) {
-            val cardId = editor?.let {
-                db.updateCard(it.copy(hanzi = h, pinyin = p, translation = t, note = n, partOfSpeech = partOfSpeech)); it.id
-            } ?: db.addCard(set.id, h, p, t, n, partOfSpeech)
-            db.saveCardTranslation(cardId, AppLanguage.ENGLISH.code, en)
-            cards = db.getCards(set.id, appLanguage.code); reloadSets(); cardDialog = false
+        val systemEditor = editor?.takeIf { it.isSystem }
+        if (systemEditor != null) {
+            try {
+                db.updateSystemCard(if (set.name == "Extra") db.getCardOwnerSetId(systemEditor.id) else set.id,
+                    systemEditor.copy(hanzi = h, pinyin = p, translation = t, note = n, partOfSpeech = partOfSpeech), en)
+                cards = db.getBrowseCards(set.id, appLanguage.code)
+                reloadSets()
+                cardDialog = false
+                cardEditError = null
+            } catch (error: IllegalArgumentException) {
+                cardEditError = error.message
+            }
         } else {
-            pendingCardDraft = draft
-            cardConflictCandidates = candidates
-            cardDialog = false
+            val draft = CardDraft(h, p, t, en, n, partOfSpeech, editor?.id)
+            val candidates = db.findCardsByHanzi(h).filter { it.id != editor?.id }
+            if (candidates.isEmpty()) {
+                val cardId = editor?.let {
+                    db.updateCard(it.copy(hanzi = h, pinyin = p, translation = t, note = n, partOfSpeech = partOfSpeech)); it.id
+                } ?: db.addCard(set.id, h, p, t, n, partOfSpeech)
+                db.saveCardTranslation(cardId, AppLanguage.ENGLISH.code, en)
+                cards = db.getBrowseCards(set.id, appLanguage.code); reloadSets(); cardDialog = false
+            } else {
+                pendingCardDraft = draft
+                cardConflictCandidates = candidates
+                cardDialog = false
+            }
         }
     } }
     pendingCardDraft?.let { draft -> selected?.let { set -> CardConflictDialog(
@@ -486,8 +674,9 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
         dismiss = { pendingCardDraft = null; cardConflictCandidates = emptyList() },
         useExisting = { existing ->
             if (draft.replacingCardId == null) db.linkExistingCard(set.id, existing.id)
-            else db.replaceCardInSet(set.id, draft.replacingCardId, existing.id)
-            cards = db.getCards(set.id, appLanguage.code); reloadSets(); pendingCardDraft = null; cardConflictCandidates = emptyList()
+            else db.replaceCardInSet(if(set.name=="Extra") db.getCardOwnerSetId(draft.replacingCardId) else set.id,
+                draft.replacingCardId, existing.id)
+            cards = db.getBrowseCards(set.id, appLanguage.code); reloadSets(); pendingCardDraft = null; cardConflictCandidates = emptyList()
         },
         createNew = {
             val cardId = if (draft.replacingCardId == null) {
@@ -497,12 +686,17 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
                 draft.replacingCardId
             }
             db.saveCardTranslation(cardId, AppLanguage.ENGLISH.code, draft.translationEnglish)
-            cards = db.getCards(set.id, appLanguage.code); reloadSets(); pendingCardDraft = null; cardConflictCandidates = emptyList()
+            cards = db.getBrowseCards(set.id, appLanguage.code); reloadSets(); pendingCardDraft = null; cardConflictCandidates = emptyList()
         },
     ) } }
-    if (importer) selected?.let { set -> ImportDialog({ importer = false }) { rows ->
-        db.importCardsLinkingExisting(set.id, rows); cards = db.getCards(set.id, appLanguage.code); reloadSets(); importer = false
+    if (importer) selected?.let { set -> ImportDialog({ importer = false }) { rows, correctTranslation ->
+        db.importCardListRows(set.id, rows, correctTranslation); cards = db.getBrowseCards(set.id, appLanguage.code); reloadSets(); importer = false
     } }
+    cardTransferMessage?.let { message -> AlertDialog(
+        onDismissRequest = { cardTransferMessage = null },
+        title = { Text(tr("Экспорт карточек", "Export cards")) }, text = { Text(message) },
+        confirmButton = { TextButton(onClick = { cardTransferMessage = null }) { Text("OK") } },
+    ) }
     if (textImporter) selected?.let { set -> TextImportDialog(
         dismiss = { textImporter = false },
         importText = { text ->
@@ -512,9 +706,18 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
                 result.recognizedCards.map { it.id },
                 result.recognisedPhrases,
             )
-            cards = db.getCards(set.id, appLanguage.code)
+            cards = db.getBrowseCards(set.id, appLanguage.code)
             reloadSets()
             result.copy(importedPhraseCount = importedPhraseCount)
+        },
+    ) }
+    if (phraseImporter) selected?.let { set -> PhraseImportDialog(
+        setId = set.id, language = appLanguage, db = db,
+        dismiss = { phraseImporter = false },
+        onImported = {
+            cards = db.getBrowseCards(set.id, appLanguage.code)
+            phrases = db.getBrowsePhrases(set.id, appLanguage.code)
+            reloadSets()
         },
     ) }
     if (setNameEditor) selected?.let { set -> SetNameDialog(set.name, { setNameEditor = false }) { name ->
@@ -525,12 +728,12 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
     } }
     if (phraseDialog) selected?.let { set -> PhraseDialog(
         phrase = phraseEditor,
-        setId = set.id,
+        setId = phraseEditor?.setId ?: set.id,
         cards = cards,
         dismiss = { phraseDialog = false },
         save = { phrase, linkedCardIds ->
             db.savePhrase(phrase, linkedCardIds)
-            phrases = db.getPhrases(set.id, appLanguage.code)
+            phrases = db.getBrowsePhrases(set.id, appLanguage.code)
             phraseDialog = false
         },
     ) }
@@ -546,9 +749,10 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
         details = cardInfoRevision.let { db.getCardLearningDetails(card.id) },
         dictionaryNames = db.getCardSetNames(card.id),
         relatedPhrases = db.getRelatedPhrases(card.id, appLanguage.code),
-        writingProgress = card.hanzi.map(Char::toString).associateWith { db.getWritingProgress(card.id, it) },
+        writingProgress = card.hanzi.map(Char::toString).associateWith { db.getWritingProgress(it) },
         correctAnswersRequired = trainingSettings?.wordCorrectAnswersRequired ?: 5,
         minimumReviewIntervalMillis = trainingSettings?.minReviewIntervalMillis ?: 24L * 60 * 60 * 1000,
+        speechWarmupEnabled = trainingSettings?.speechWarmupEnabled ?: true,
         onScheduleReview = { multiplier ->
             val interval = (trainingSettings?.minReviewIntervalMillis ?: 24L * 60 * 60 * 1000) * multiplier
             val scheduled = CardScheduler().scheduleManualReview(
@@ -565,7 +769,9 @@ private fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Training
     phraseInfo?.let { phrase -> PhraseInfoDialog(
         phrase = phrase,
         details = db.getPhraseLearningDetails(phrase.id),
+        wordPlanner = remember(phrase, cardInfoRevision) { db.getPhraseUnlockPlanner(phrase.setId, trainingSettings?.firstLearningHskLevel ?: 1) },
         correctAnswersRequired = trainingSettings?.phraseCorrectAnswersRequired ?: 3,
+        speechWarmupEnabled = trainingSettings?.speechWarmupEnabled ?: true,
         dismiss = { phraseInfo = null },
     ) }
     if (detailedStatsOpen) DetailedStatisticsDialog(
@@ -596,40 +802,61 @@ private fun Home(
     onLearnPhrases: (CardSet, Boolean) -> Unit,
     language: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
+    dictionaryListState: LazyListState,
+    onReview: () -> Unit,
+    onReviewSet: (CardSet) -> Unit,
+    onPrograms: (CardSet) -> Unit = {},
 ) {
     val visibleSets = sets.filterNot { it.name == "Общий китайский" }
+    val restoredAnchor = remember(dictionaryListState) {
+        dictionaryListState.firstVisibleItemIndex to dictionaryListState.firstVisibleItemScrollOffset
+    }
+    LaunchedEffect(dictionaryListState) {
+        // The first edge-to-edge measurement can precede window insets and
+        // clamp a restored position at the list end. Restore after layout settles.
+        withFrameNanos { }
+        withFrameNanos { }
+        dictionaryListState.scrollToItem(restoredAnchor.first, restoredAnchor.second)
+    }
     var learningChoiceSet by remember { mutableStateOf<CardSet?>(null) }
-    LazyColumn(Modifier.fillMaxSize().padding(20.dp).testTag("home.list"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (settings == null) {
-                    Button(onClick = onMode, modifier = Modifier.weight(1f).testTag("home.learningMode")) { Text(tr("Начать обучение", "Start learning")) }
-                } else {
-                    OutlinedButton(onClick = onMode, modifier = Modifier.weight(1f).testTag("home.learningMode")) { Text(tr("Режим обучения", "Learning mode")) }
-                    Button(onClick = onContinue, modifier = Modifier.weight(1f).testTag("home.continue")) { Text(tr("Продолжить обучение", "Continue learning")) }
-                }
-                LanguageMenuButton(language, onSelectLanguage)
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val modeDescription = tr("Режим обучения", "Learning mode")
+        val createDescription = tr("Новый словарь", "New dictionary")
+        Row(Modifier.fillMaxWidth().testTag("home.header"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (settings == null) {
+                Button(onClick = onMode, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("home.start"), contentPadding = PaddingValues(horizontal = 8.dp)) { Text(tr("▶ Начать", "▶ Start"), maxLines = 1) }
+            } else {
+                Button(onClick = onContinue, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("home.continue"), contentPadding = PaddingValues(horizontal = 8.dp)) { Text(tr("▶ Учить", "▶ Study"), maxLines = 1) }
+            }
+            OutlinedButton(onClick = onReview, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("home.review"), contentPadding = PaddingValues(horizontal = 8.dp)) { Text(tr("↻ Повторить", "↻ Review"), maxLines = 1, fontSize = 14.sp) }
+            OutlinedButton(onClick = onMode, modifier = Modifier.size(48.dp).testTag("home.learningMode").semantics { contentDescription = modeDescription },
+                shape = CircleShape, contentPadding = PaddingValues(0.dp)) { Text("⚙", fontSize = 20.sp) }
+            LanguageMenuButton(language, onSelectLanguage)
+        }
+        DashboardPanels(stats, onDetailedStats)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Словари", "Dictionaries"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).testTag("home.dictionariesHeading"))
+            Text("${visibleSets.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            IconButton(onClick = onCreate, modifier = Modifier.size(48.dp).testTag("home.createDictionary").semantics { contentDescription = createDescription }) { Text("＋", fontSize = 26.sp) }
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f).testTag("home.list"),
+            state = dictionaryListState,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(visibleSets, key = { it.id }) { set ->
+                SetTile(
+                    set = set,
+                    modifier = Modifier.fillMaxWidth().testTag("dictionary.tile.${set.id}"),
+                    learningSelected = learningUserSetId == set.id,
+                    onToggleLearning = if (!set.isReadOnly && set.name != "Extra") ({ onToggleLearningSet(set) }) else null,
+                    learningToggleEnabled = set.unintroducedCards > 0,
+                    onLearn = { learningChoiceSet = set },
+                    learningSessionAvailable = settings != null,
+                    onClick = { onOpen(set) },
+                )
             }
         }
-        item { Text(tr("Статистика", "Statistics"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-        item { DashboardPanels(stats, onDetailedStats) }
-        item { Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Словари", "Dictionaries"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("${visibleSets.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } }
-        items(visibleSets, key = { it.id }) { set ->
-            SetTile(
-                set = set,
-                modifier = Modifier.fillMaxWidth(),
-                learningSelected = learningUserSetId == set.id,
-                onToggleLearning = if (!set.isReadOnly && set.name != "Extra") ({ onToggleLearningSet(set) }) else null,
-                learningToggleEnabled = set.unintroducedCards > 0,
-                onLearn = { learningChoiceSet = set },
-                learningSessionAvailable = settings != null,
-                onClick = { onOpen(set) },
-            )
-        }
-        item { OutlinedButton(onClick = onCreate, modifier = Modifier.fillMaxWidth().testTag("home.createDictionary")) { Text(tr("+ Новый словарь", "+ New dictionary")) } }
     }
     learningChoiceSet?.let { set -> LearnDictionaryDialog(
         set = set,
@@ -637,7 +864,9 @@ private fun Home(
         onWords = { learningChoiceSet = null; onLearnSet(set) },
         onAllPhrases = { learningChoiceSet = null; onLearnPhrases(set, false) },
         onNewPhrases = { learningChoiceSet = null; onLearnPhrases(set, true) },
+        onReview = { learningChoiceSet = null; onReviewSet(set) },
         dismiss = { learningChoiceSet = null },
+        onPrograms = { learningChoiceSet=null; onPrograms(set) },
     ) }
 }
 
@@ -648,7 +877,9 @@ private fun LearnDictionaryDialog(
     onWords: () -> Unit,
     onAllPhrases: () -> Unit,
     onNewPhrases: () -> Unit,
+    onReview: () -> Unit,
     dismiss: () -> Unit,
+    onPrograms: () -> Unit = {},
 ) = AlertDialog(
     onDismissRequest = dismiss,
     title = { Text(tr("Учить", "Study")) },
@@ -656,8 +887,10 @@ private fun LearnDictionaryDialog(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(set.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = onWords, enabled = learningAvailable, modifier = Modifier.fillMaxWidth()) { Text(tr("Слова", "Words")) }
-            Button(onClick = onAllPhrases, enabled = learningAvailable, modifier = Modifier.fillMaxWidth()) { Text(tr("Все фразы", "All phrases")) }
-            Button(onClick = onNewPhrases, enabled = learningAvailable, modifier = Modifier.fillMaxWidth()) { Text(tr("Новые фразы", "New phrases")) }
+            Button(onClick = onReview, modifier = Modifier.fillMaxWidth().testTag("learn.reviewWords")) { Text(tr("Повторить слова", "Review words")) }
+            Button(onClick = onAllPhrases, enabled = learningAvailable, modifier = Modifier.fillMaxWidth().testTag("learn.allPhrases")) { Text(tr("Все фразы", "All phrases")) }
+            Button(onClick = onNewPhrases, enabled = learningAvailable, modifier = Modifier.fillMaxWidth().testTag("learn.newPhrases")) { Text(tr("Новые фразы", "New phrases")) }
+            OutlinedButton(onClick=onPrograms,enabled=learningAvailable,modifier=Modifier.fillMaxWidth().testTag("learn.programs")) { Text("Другие тренировки") }
         }
     },
     confirmButton = { TextButton(onClick = dismiss) { Text(tr("Отмена", "Cancel")) } },
@@ -669,11 +902,11 @@ private fun LanguageMenuButton(language: AppLanguage, onSelectLanguage: (AppLang
     Box {
         Button(
             onClick = { expanded = true },
-            modifier = Modifier.size(46.dp).testTag("home.language"),
+            modifier = Modifier.size(48.dp).testTag("home.language"),
             shape = CircleShape,
             contentPadding = PaddingValues(0.dp),
         ) {
-            MaterialText(if (language == AppLanguage.RUSSIAN) "🇷🇺" else "🇬🇧", fontSize = 23.sp)
+            MaterialText(if (language == AppLanguage.RUSSIAN) "RU ▾" else "EN ▾", fontSize = 12.sp)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
@@ -706,8 +939,17 @@ private fun TrainingModePage(
     var autoPronounce by remember(savedSettings) { mutableStateOf(savedSettings?.autoPronounce ?: true) }
     var phraseTrainingUserTextsOnly by remember(savedSettings) { mutableStateOf(savedSettings?.phraseTrainingUserTextsOnly ?: false) }
     var wordCorrectAnswersRequired by remember(savedSettings) { mutableIntStateOf((savedSettings?.wordCorrectAnswersRequired ?: 5).coerceIn(1, 10)) }
+    var reviewStartingCorrectAnswers by remember(savedSettings) {
+        mutableIntStateOf((savedSettings?.reviewStartingCorrectAnswers ?: 3).coerceIn(0, wordCorrectAnswersRequired - 1))
+    }
     var phraseCorrectAnswersRequired by remember(savedSettings) { mutableIntStateOf((savedSettings?.phraseCorrectAnswersRequired ?: 3).coerceIn(1, 10)) }
     var resetRequested by remember { mutableStateOf(false) }
+    var matchWordsAfterPhrase by remember(savedSettings) { mutableStateOf(savedSettings?.matchWordsAfterPhrase ?: true) }
+    var wordExercisesAfterMatching by remember(savedSettings) { mutableStateOf(savedSettings?.wordExercisesAfterMatching ?: true) }
+    var hanziFontMode by remember(savedSettings) { mutableStateOf(savedSettings?.hanziFontMode ?: HanziFontMode.MIXED) }
+    var speechWarmupEnabled by remember(savedSettings) { mutableStateOf(savedSettings?.speechWarmupEnabled ?: true) }
+    var aiTemplates by remember(savedSettings) { mutableStateOf(savedSettings?.aiPromptTemplates ?: ru.kuzmin.hanzi.training.AiPromptTemplates()) }
+    var showAiTemplates by remember { mutableStateOf(false) }
     var confirmProgressImport by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val hasProgress = savedSettings != null
@@ -786,19 +1028,31 @@ private fun TrainingModePage(
         Text(tr("Правильных ответов подряд для изучения слова: $wordCorrectAnswersRequired", "Consecutive correct answers to learn a word: $wordCorrectAnswersRequired"), fontWeight = FontWeight.Medium)
         Slider(
             value = wordCorrectAnswersRequired.toFloat(),
-            onValueChange = { wordCorrectAnswersRequired = it.roundToInt().coerceIn(1, 10) },
+            onValueChange = {
+                wordCorrectAnswersRequired = it.roundToInt().coerceIn(1, 10)
+                reviewStartingCorrectAnswers = reviewStartingCorrectAnswers.coerceIn(0, wordCorrectAnswersRequired - 1)
+            },
             valueRange = 1f..10f,
             steps = 8,
             enabled = editable,
+            modifier = Modifier.testTag("mode.wordCorrectAnswers"),
         )
-        Text(tr("Правильных ответов подряд для изучения фразы: $phraseCorrectAnswersRequired", "Consecutive correct answers to learn a phrase: $phraseCorrectAnswersRequired"), fontWeight = FontWeight.Medium)
+        Text(tr("Начальный счётчик при повторении слова: $reviewStartingCorrectAnswers", "Starting counter for word reviews: $reviewStartingCorrectAnswers"), fontWeight = FontWeight.Medium)
+        Text(tr(
+            "Для повторения нужно ещё ${wordCorrectAnswersRequired - reviewStartingCorrectAnswers} правильных ответов подряд. После ошибки счётчик обнуляется. Значение 0 — полный цикл, как для нового слова.",
+            "A review needs ${wordCorrectAnswersRequired - reviewStartingCorrectAnswers} more consecutive correct answers. An error resets the counter. Zero means a full cycle, as for a new word.",
+        ), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val reviewMaximum = wordCorrectAnswersRequired - 1
         Slider(
-            value = phraseCorrectAnswersRequired.toFloat(),
-            onValueChange = { phraseCorrectAnswersRequired = it.roundToInt().coerceIn(1, 10) },
-            valueRange = 1f..10f,
-            steps = 8,
-            enabled = editable,
+            value = reviewStartingCorrectAnswers.toFloat(),
+            onValueChange = { reviewStartingCorrectAnswers = it.roundToInt().coerceIn(0, reviewMaximum) },
+            valueRange = 0f..reviewMaximum.coerceAtLeast(1).toFloat(),
+            steps = (reviewMaximum - 1).coerceAtLeast(0),
+            enabled = editable && reviewMaximum > 0,
+            modifier = Modifier.testTag("mode.reviewStartingCorrectAnswers"),
         )
+        Text(tr("Фраза выучена после полной сборки, если все её слова выучены.", "A phrase is learned after full assembly when all its words are learned."),
+            style = MaterialTheme.typography.bodySmall)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -830,6 +1084,21 @@ private fun TrainingModePage(
                 )
             }
         }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Прогрев перед озвучиванием (Bluetooth)", "Warm up before speech (Bluetooth)"), modifier = Modifier.weight(1f))
+            Switch(checked = speechWarmupEnabled, onCheckedChange = { speechWarmupEnabled = it }, enabled = editable,
+                modifier = Modifier.testTag("mode.speech.warmup"))
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("После сборки фразы сопоставлять слова и переводы", "Match words and translations after phrase assembly"), modifier = Modifier.weight(1f))
+            Switch(checked = matchWordsAfterPhrase, onCheckedChange = { matchWordsAfterPhrase = it }, enabled = editable,
+                modifier = Modifier.testTag("mode.match.after.phrase"))
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("После сопоставления — упражнения по другим словам очереди", "After phrase matching, practise other queued words"), modifier = Modifier.weight(1f))
+            Switch(checked = wordExercisesAfterMatching, onCheckedChange = { wordExercisesAfterMatching = it }, enabled = editable,
+                modifier = Modifier.testTag("mode.words.after.matching"))
+        }
         progressTransferMessage?.let { message ->
             Text(
                 message,
@@ -837,13 +1106,36 @@ private fun TrainingModePage(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+        Text(tr("Начертание иероглифов в упражнениях со словами", "Chinese character style in word exercises"))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            HanziFontMode.entries.forEach { mode ->
+                OutlinedButton(onClick = { hanziFontMode = mode }, enabled = editable,
+                    modifier = Modifier.weight(1f).testTag("mode.hanziFont.${mode.name}"),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor =
+                        if (hanziFontMode == mode) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)) {
+                    Text(when (mode) {
+                        HanziFontMode.PRINTED -> tr("Печатный", "Printed")
+                        HanziFontMode.HANDWRITTEN -> tr("Рукописный", "Handwritten")
+                        HanziFontMode.MIXED -> tr("Чередовать", "Mixed")
+                    }, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Text(tr("При чередовании новое слово сначала показывается печатным. Фразы сохраняют печатное начертание.",
+            "In mixed mode, new words start in print. Phrases keep their printed style."), style = MaterialTheme.typography.bodySmall)
         Button(
             onClick = {
                 onApply(
                     TrainingSettings(
                         knownHsk, stackSize, autoPronounce, minimumIntervalHours * 60L * 60 * 1000,
                         studyShare / 100.0, phraseTrainingUserTextsOnly,
-                        wordCorrectAnswersRequired, phraseCorrectAnswersRequired,
+                        wordCorrectAnswersRequired, phraseCorrectAnswersRequired, reviewStartingCorrectAnswers,
+                        matchWordsAfterPhrase,
+                        speechWarmupEnabled,
+                        wordExercisesAfterMatching,
+                        hanziFontMode,
+                        aiTemplates,
                     ),
                     resetRequested,
                 )
@@ -858,6 +1150,27 @@ private fun TrainingModePage(
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) { Text("Сбросить прогресс") }
+        HorizontalDivider()
+        OutlinedButton(onClick = { showAiTemplates = !showAiTemplates }, modifier = Modifier.fillMaxWidth().testTag("mode.aiTemplates")) {
+            Text(tr("Промпты для ИИ", "AI prompts"))
+        }
+        if (showAiTemplates) {
+            Text(tr("{expressions} заменяется выражениями задания. Если убрать метку, выражения добавятся в конец. Изменения сохраняются кнопкой «Принять».",
+                "{expressions} is replaced with the exercise expressions. Without it, expressions are appended. Save with Apply."), style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(aiTemplates.explain, { aiTemplates = aiTemplates.copy(explain = it) },
+                label = { Text(tr("Пояснить выражение", "Explain expression")) }, minLines = 4, maxLines = 8,
+                modifier = Modifier.fillMaxWidth().testTag("mode.aiExplain"), enabled = editable)
+            OutlinedTextField(aiTemplates.check, { aiTemplates = aiTemplates.copy(check = it) },
+                label = { Text(tr("Проверить перевод", "Check translation")) }, minLines = 4, maxLines = 8,
+                modifier = Modifier.fillMaxWidth().testTag("mode.aiCheck"), enabled = editable)
+            OutlinedTextField(aiTemplates.error, { aiTemplates = aiTemplates.copy(error = it) },
+                label={ Text("В чём ошибка") },minLines=4,maxLines=8,modifier=Modifier.fillMaxWidth().testTag("mode.aiError"),enabled=editable)
+            OutlinedTextField(aiTemplates.memory, { aiTemplates = aiTemplates.copy(memory = it) },
+                label={ Text("Как запомнить") },minLines=4,maxLines=8,modifier=Modifier.fillMaxWidth().testTag("mode.aiMemory"),enabled=editable)
+            TextButton(onClick = { aiTemplates = ru.kuzmin.hanzi.training.AiPromptTemplates() }, enabled = editable) {
+                Text(tr("Вернуть исходные промпты", "Restore default prompts"))
+            }
+        }
         HorizontalDivider()
         Text(
             tr("Резервная копия прогресса", "Progress backup"),
@@ -897,20 +1210,23 @@ private fun TrainingModePage(
 @Composable
 private fun DashboardPanels(stats: DashboardStats, onOpen: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        DashboardPanel(tr("Знания", "Knowledge"), Modifier.weight(1f), onOpen) { DashboardMetrics(stats.total) }
-        DashboardPanel(tr("30 дней", "30 days"), Modifier.weight(1f), onOpen) {
-            DashboardMetrics(stats.month, stats.monthDayCount)
+        DashboardPanel(tr("Сегодня", "Today"), Modifier.weight(1f).testTag("home.stats.today"), onOpen) {
+            Text(tr("Ответов: ${stats.today.exercises}", "Answers: ${stats.today.exercises}"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("home.stats.today.answers"))
+            val accuracy = if (stats.today.exercises == 0) "—" else "${percentage(stats.todayCorrect, stats.today.exercises)}%"
+            Text(tr("Верно: $accuracy", "Correct: $accuracy"), style = MaterialTheme.typography.labelSmall)
+            Text(tr("+${stats.todayTimersStarted} −${stats.todayTimersExpired} выучено", "+${stats.todayTimersStarted} −${stats.todayTimersExpired} learned"), style = MaterialTheme.typography.labelSmall)
         }
-        DashboardPanel(tr("Сегодня", "Today"), Modifier.weight(1f), onOpen) { DashboardMetrics(stats.today) }
+        DashboardPanel(tr("30 дней", "30 days"), Modifier.weight(1f).testTag("home.stats.month"), onOpen) {
+            Text(tr("Дней: ${stats.monthActiveDays}/30", "Days: ${stats.monthActiveDays}/30"), style = MaterialTheme.typography.labelSmall)
+            Text(tr("${formatDaily(stats.month.exercises, stats.monthDayCount)} отв./день", "${formatDaily(stats.month.exercises, stats.monthDayCount)} ans/day"), style = MaterialTheme.typography.labelSmall)
+            Text(tr("+${stats.month.learnedWords} выучено", "+${stats.month.learnedWords} learned"), style = MaterialTheme.typography.labelSmall)
+        }
+        DashboardPanel(tr("Слова", "Words"), Modifier.weight(1f).testTag("home.stats.words"), onOpen) {
+            Text(tr("Выучено: ${stats.currentlyLearned}", "Learned: ${stats.currentlyLearned}"), style = MaterialTheme.typography.labelSmall)
+            Text(tr("Учатся: ${stats.currentlyLearning}", "Learning: ${stats.currentlyLearning}"), style = MaterialTheme.typography.labelSmall)
+            Text(tr("Повторить: ${stats.dueForReview}", "Due: ${stats.dueForReview}"), style = MaterialTheme.typography.labelSmall)
+        }
     }
-}
-
-@Composable
-private fun DashboardMetrics(metrics: LearningMetrics, averageOverDays: Int? = null) {
-    fun display(value: Int): String = if (averageOverDays == null) "$value" else String.format(Locale.US, "%.1f", value.toDouble() / averageOverDays)
-    Text("${display(metrics.exercises)} ${tr("упр.", "ex.")}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text("${display(metrics.newWords)} ${tr("новых", "new")}", style = MaterialTheme.typography.labelSmall)
-    Text("${display(metrics.learnedWords)} ${tr("выучено", "learned")}", style = MaterialTheme.typography.labelSmall)
 }
 
 @Composable
@@ -951,7 +1267,8 @@ private fun DetailedStatisticsDialog(stats: DetailedLearningStats, dismiss: () -
                 Text(tr("Упражнения", "Exercises"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                 if (stats.exerciseStats.isEmpty()) Text(tr("Ответов пока нет", "No answers yet"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 stats.exerciseStats.forEach { item ->
-                    val title = ExerciseType.entries.firstOrNull { it.name == item.exerciseType }?.title ?: item.exerciseType
+                    val title = ExerciseType.entries.firstOrNull { it.name == item.exerciseType }?.title
+                        ?: if (item.exerciseType == "CHOICE_CONFUSION") tr("Перепутанное слово", "Confused word") else item.exerciseType
                     Text("$title: ${item.correct + item.errors} (${tr("верно", "correct")} ${item.correct}, ${tr("ошибок", "errors")} ${item.errors}, ${percentage(item.correct, item.correct + item.errors)}%)", style = MaterialTheme.typography.bodySmall)
                 }
                 HorizontalDivider()
@@ -969,11 +1286,11 @@ private fun PeriodStatisticsSection(title: String, value: PeriodLearningStats, s
     val accuracy = percentage(value.correct, value.exercises)
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-        Text(tr("Выполнено упражнений: ${value.exercises}", "Exercises completed: ${value.exercises}"))
+        Text(tr("Ответов: ${value.exercises}", "Answers: ${value.exercises}"))
         Text(tr("Верно: ${value.correct}; ошибок: ${value.errors}; точность: $accuracy%", "Correct: ${value.correct}; errors: ${value.errors}; accuracy: $accuracy%"))
         Text(tr("Новых карточек: ${value.newCards}; из них выучено: ${value.learnedFromNewCards}", "New cards: ${value.newCards}; learned among them: ${value.learnedFromNewCards}"))
         Text(tr("Выучено всего: ${value.learnedCards}; успешных повторений: ${value.successfulReviews}", "Learned total: ${value.learnedCards}; successful reviews: ${value.successfulReviews}"))
-        if (showAverage) Text(tr("Среднее за день (${value.dayCount} дн.): ${formatDaily(value.exercises, value.dayCount)} упражнений, ${formatDaily(value.newCards, value.dayCount)} новых, ${formatDaily(value.learnedCards, value.dayCount)} выучено, ${formatDaily(value.successfulReviews, value.dayCount)} повторений", "Daily average (${value.dayCount} days): ${formatDaily(value.exercises, value.dayCount)} exercises, ${formatDaily(value.newCards, value.dayCount)} new, ${formatDaily(value.learnedCards, value.dayCount)} learned, ${formatDaily(value.successfulReviews, value.dayCount)} reviews"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (showAverage) Text(tr("Среднее за день (${value.dayCount} дн.): ${formatDaily(value.exercises, value.dayCount)} ответов, ${formatDaily(value.newCards, value.dayCount)} новых, ${formatDaily(value.learnedCards, value.dayCount)} выучено, ${formatDaily(value.successfulReviews, value.dayCount)} повторений", "Daily average (${value.dayCount} days): ${formatDaily(value.exercises, value.dayCount)} answers, ${formatDaily(value.newCards, value.dayCount)} new, ${formatDaily(value.learnedCards, value.dayCount)} learned, ${formatDaily(value.successfulReviews, value.dayCount)} reviews"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1009,7 +1326,7 @@ private fun SetTile(
     val shape = RoundedCornerShape(18.dp)
     Box(
         modifier
-            .height(142.dp)
+            .height(124.dp)
             .clip(shape)
             .background(Color(0xFF5D636D))
             .clickable(onClick = onClick),
@@ -1019,7 +1336,7 @@ private fun SetTile(
         // a future review timer or already mastered.
         Box(Modifier.fillMaxHeight().fillMaxWidth(inRotationFraction).background(Color(0xFFE8AD2C)))
         Box(Modifier.fillMaxHeight().fillMaxWidth(learnedFraction).background(Color(0xFF25986D)))
-        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Text(set.name, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${set.cardCount} ${pluralNoun(set.cardCount, "слово", "слова", "слов", "word", "words")} (${set.introducedCards} / ${set.learnedCards})", color = Color.White, style = MaterialTheme.typography.bodyMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1036,11 +1353,11 @@ private fun SetTile(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp),
                     ) { Text(tr(if (learningSelected) "Включено ✓" else "Включить", if (learningSelected) "Enabled ✓" else "Enable")) }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (set.name != "Extra") Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button(
                         onClick = onLearn,
                         enabled = set.cardCount > 0 && learningSessionAvailable,
-                        modifier = Modifier.height(32.dp),
+                        modifier = Modifier.height(32.dp).testTag("dictionary.learn.${set.id}"),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.24f), contentColor = Color.White),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp),
                     ) { Text(tr("Учить", "Study")) }
@@ -1064,10 +1381,19 @@ private fun SetPage(
     onDelete: () -> Unit,
     onWriting: () -> Unit,
     onPhrases: () -> Unit,
+    onImportPhrases: () -> Unit,
+    onExportCards: () -> Unit,
+    onPrograms: () -> Unit = {},
 ) {
     val learnedPercent = if (set.cardCount == 0) 0 else set.waitingCards * 100 / set.cardCount
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BackButton(onBack)
+        if (set.name == "Extra") {
+            Text("Все карточки и фразы", style = MaterialTheme.typography.headlineMedium)
+            OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth().testTag("set.cards")) { Text("Карточки (${cards.size})") }
+            OutlinedButton(onClick = onPhrases, modifier = Modifier.fillMaxWidth().testTag("set.phrases")) { Text("Фразы ($phraseCount)") }
+            return@Column
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(set.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (!set.isReadOnly) TextButton(onClick = onEditName, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Изменить") }
@@ -1082,6 +1408,7 @@ private fun SetPage(
         } }
         OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth().testTag("set.cards")) { Text(tr("Карточки (${cards.size})", "Cards (${cards.size})")) }
         OutlinedButton(onClick = onPhrases, modifier = Modifier.fillMaxWidth().testTag("set.phrases")) { Text(tr("Фразы ($phraseCount)", "Phrases ($phraseCount)")) }
+        OutlinedButton(onClick=onPrograms,modifier=Modifier.fillMaxWidth().testTag("set.programs")) { Text("Тренировки") }
         if (set.name.matches(Regex("HSK-[1-6]"))) {
             OutlinedButton(onClick = onWriting, modifier = Modifier.fillMaxWidth()) {
                 Text(tr("Письмо и черты", "Writing and strokes"))
@@ -1093,12 +1420,15 @@ private fun SetPage(
                 OutlinedButton(onClick = onImport, modifier = Modifier.weight(1f).testTag("set.importList")) { Text("Импорт списка") }
             }
             OutlinedButton(onClick = onImportText, modifier = Modifier.fillMaxWidth().testTag("set.importText")) { Text("Импорт текста") }
+            OutlinedButton(onClick = onImportPhrases, modifier = Modifier.fillMaxWidth().testTag("set.importPhrases")) { Text(tr("Импорт фраз", "Import phrases")) }
             OutlinedButton(
                 onClick = onDelete,
                 modifier = Modifier.fillMaxWidth().testTag("set.delete"),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) { Text("Удалить словарь") }
         }
+        OutlinedButton(onClick = onExportCards, enabled = cards.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().testTag("set.exportCards")) { Text(tr("Экспорт карточек (CSV)", "Export cards (CSV)")) }
         if (cards.isEmpty()) Text("Добавьте карточку вручную или вставьте список.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -1117,15 +1447,23 @@ private fun CardSet.isSystemSet() = name.matches(Regex("HSK-[1-6]")) || name == 
     Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CardsPage(cards: List<HanziCard>, schedules: Map<Long, ru.kuzmin.hanzi.training.ScheduledCard>, now: Long, readOnly: Boolean, onBack: () -> Unit, onEdit: (HanziCard) -> Unit, onDelete: (HanziCard) -> Unit, onAdd: () -> Unit, onInfo: (HanziCard) -> Unit) {
+private fun CardsPage(cards: List<HanziCard>, schedules: Map<Long, ru.kuzmin.hanzi.training.ScheduledCard>, now: Long, readOnly: Boolean, onBack: () -> Unit, onEdit: (HanziCard) -> Unit, onDelete: (HanziCard) -> Unit, onAdd: () -> Unit, onInfo: (HanziCard) -> Unit, globalBrowse: Boolean = false) {
     var query by remember { mutableStateOf("") }
-    val shown = cards.filter { listOf(it.hanzi, it.pinyin, it.translation, it.partOfSpeech).any { value -> value.contains(query, true) } }
+    val ordered = remember(cards, schedules, now) {
+        val byId = cards.associateBy { it.id }
+        ru.kuzmin.hanzi.training.cardBrowseOrder(cards.map { it.id }, schedules, now).mapNotNull(byId::get)
+    }
+    val shown = remember(ordered, query) {
+        ordered.filter { listOf(it.hanzi, it.pinyin, it.translation, it.partOfSpeech).any { value -> value.contains(query, true) } }
+    }
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         BackButton(onBack); Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Карточки", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); if (!readOnly) TextButton(onClick = onAdd) { Text("+ Добавить") }
         }
-        OutlinedTextField(query, { query = it }, label = { Text("Поиск") }, singleLine = true, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(10.dp))
+        OutlinedTextField(query, { query = it }, label = { Text("Поиск") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("cards.search")); Spacer(Modifier.height(10.dp))
+        if (cards.any { it.isSystem }) Text(tr("Чтобы исправить встроенную карточку, нажмите и удерживайте её.", "To correct a built-in card, press and hold it."), style = MaterialTheme.typography.bodySmall)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(shown, key = { it.id }) { card ->
             val schedule = schedules[card.id]
             val statusColor = when {
@@ -1134,7 +1472,15 @@ private fun CardsPage(cards: List<HanziCard>, schedules: Map<Long, ru.kuzmin.han
                 schedule?.status == CardStatus.LEARNING || (schedule?.status == CardStatus.REVIEW_WAITING && schedule.nextReviewAt <= now) -> Color(0xFFE8AD2C)
                 else -> MaterialTheme.colorScheme.surface
             }
-            Card(Modifier.fillMaxWidth().then(if (!readOnly && !card.isSystem) Modifier.clickable { onEdit(card) } else Modifier), colors = CardDefaults.cardColors(containerColor = statusColor)) {
+            val editModifier = when {
+                card.isSystem -> Modifier.combinedClickable(
+                    onClick = {}, onLongClick = { onEdit(card) },
+                    onLongClickLabel = tr("Исправить карточку", "Correct card"),
+                )
+                (!readOnly || globalBrowse) && !card.isSystem -> Modifier.clickable { onEdit(card) }
+                else -> Modifier
+            }
+            Card(Modifier.fillMaxWidth().testTag("cards.card.${card.id}").then(editModifier), colors = CardDefaults.cardColors(containerColor = statusColor)) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(displayHanzi(card.hanzi), fontSize = 30.sp, textAlign = TextAlign.Center, modifier = Modifier.width(74.dp)); Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1144,7 +1490,17 @@ private fun CardsPage(cards: List<HanziCard>, schedules: Map<Long, ru.kuzmin.han
                     Text(card.translation, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (card.partOfSpeech.isNotBlank()) Text(card.partOfSpeech, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { onInfo(card) }) { Text("ⓘ") }
+                Column(Modifier.widthIn(min = 48.dp, max = 76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    TextButton(onClick = { onInfo(card) }) { Text("ⓘ") }
+                    if (schedule != null && (schedule.status == CardStatus.MASTERED ||
+                        schedule.status == CardStatus.REVIEW_WAITING && schedule.nextReviewAt > now)) {
+                        val timer = if (schedule.status == CardStatus.MASTERED) "∞" else
+                            tr(ru.kuzmin.hanzi.training.cardReviewTimer(schedule.nextReviewAt - now),
+                                ru.kuzmin.hanzi.training.cardReviewTimer(schedule.nextReviewAt - now, english = true))
+                        Text(timer, fontSize = 11.sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.testTag("cards.timer.${card.id}"))
+                    }
+                }
                 if (!readOnly) TextButton(onClick = { onDelete(card) }) { Text("Удалить") }
             }
         } } }
@@ -1163,6 +1519,7 @@ private fun CardInfoDialog(
     correctAnswersRequired: Int = 5,
     minimumReviewIntervalMillis: Long = 0,
     onScheduleReview: ((Long) -> Unit)? = null,
+    speechWarmupEnabled: Boolean = true,
     dismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1185,7 +1542,7 @@ private fun CardInfoDialog(
     fun pronounce(text: String) {
         val engine = speech
         if (engine == null || speechUnavailable) showSpeechHelp = true
-        else engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "card-info-${System.nanoTime()}")
+        else if (!speakChinese(engine, text, speechWarmupEnabled, "card-info-${System.nanoTime()}")) showSpeechHelp = true
     }
     val schedule = details.schedule
     val queueStatus = when (schedule.status) {
@@ -1264,7 +1621,11 @@ private fun CardInfoDialog(
                     Text(tr("Ответов пока нет", "No answers yet"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else details.exerciseStats.forEach { stat ->
                     val title = ExerciseType.entries.firstOrNull { it.name == stat.exerciseType }?.title
-                        ?: if (stat.exerciseType.isBlank()) tr("Ранее записанные ответы", "Previously recorded answers") else stat.exerciseType
+                        ?: when {
+                            stat.exerciseType == "CHOICE_CONFUSION" -> tr("Перепутанное слово", "Confused word")
+                            stat.exerciseType.isBlank() -> tr("Ранее записанные ответы", "Previously recorded answers")
+                            else -> stat.exerciseType
+                        }
                     Text("$title: ${stat.correct + stat.errors} (${tr("верно", "correct")} ${stat.correct}, ${tr("ошибок", "errors")} ${stat.errors})")
                 }
                 val writing = details.exerciseStats.firstOrNull { it.exerciseType == ExerciseType.WRITE_HANZI.name }
@@ -1301,9 +1662,39 @@ private fun CardInfoDialog(
 }
 
 @Composable
+private fun PhraseWords(phrase: DictionaryPhrase, planner: PhraseUnlockPlanner) {
+    val status = remember(phrase, planner) { planner.inspect(phrase) }
+    if (status.words.isEmpty()) return
+    val normal = MaterialTheme.colorScheme.onSurfaceVariant
+    val red = MaterialTheme.colorScheme.error
+    val text = buildAnnotatedString {
+        append(tr("Слова: ", "Words: "))
+        status.words.forEachIndexed { index, word ->
+            if (index > 0) append(", ")
+            val start = length
+            append(word.word)
+            addStyle(SpanStyle(color = when (word.state) {
+                PhraseWordState.LEARNED -> Color(0xFF25804F)
+                PhraseWordState.INTRODUCED -> normal
+                PhraseWordState.BLOCKING -> red
+            }), start, length)
+        }
+    }
+    BasicText(text, modifier = Modifier.fillMaxWidth().testTag("phrase.words.${phrase.id}"),
+        style = MaterialTheme.typography.bodySmall.copy(color = normal))
+    if (status.unavailableWords.isNotEmpty()) Text(
+        tr("Нет доступной новой карточки в этом словаре: ${status.unavailableWords.joinToString(", ")}",
+            "No available new card in this dictionary: ${status.unavailableWords.joinToString(", ")}"),
+        modifier = Modifier.testTag("phrase.unavailable.${phrase.id}"),
+        style = MaterialTheme.typography.bodySmall, color = red,
+    )
+}
+
+@Composable
 private fun PhrasesPage(
     setName: String,
     phrases: List<DictionaryPhrase>,
+    wordPlanner: PhraseUnlockPlanner,
     learnedPhraseIds: Set<Long>,
     readOnly: Boolean,
     onBack: () -> Unit,
@@ -1311,6 +1702,7 @@ private fun PhrasesPage(
     onEdit: (DictionaryPhrase) -> Unit,
     onDelete: (DictionaryPhrase) -> Unit,
     onInfo: (DictionaryPhrase) -> Unit,
+    globalBrowse: Boolean = false,
 ) {
     var query by remember { mutableStateOf("") }
     val shown = phrases.filter { phrase ->
@@ -1327,6 +1719,7 @@ private fun PhrasesPage(
         }
         OutlinedTextField(query, { query = it }, label = { Text(tr("Поиск", "Search")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
+        Text(tr("Зелёный — выучено; обычный — в обучении; красный — блокирует фразу.", "Green: learned; normal: introduced; red: blocks the phrase."), style = MaterialTheme.typography.bodySmall)
         if (shown.isEmpty()) {
             Text(
                 if (phrases.isEmpty()) tr("Пока нет фраз. Добавьте предложение, диалог или небольшой текст и свяжите его с карточками словаря.", "There are no phrases yet. Add a sentence, dialogue, or short text and link it to dictionary cards.") else tr("Ничего не найдено.", "Nothing found."),
@@ -1335,14 +1728,14 @@ private fun PhrasesPage(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(shown, key = { it.id }) { phrase ->
-                    Card(Modifier.fillMaxWidth().then(if (readOnly) Modifier else Modifier.clickable { onEdit(phrase) })) {
+                    Card(Modifier.fillMaxWidth().then(if (readOnly && !globalBrowse) Modifier else Modifier.clickable { onEdit(phrase) })) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("${phrase.textKey} · ${phrase.number}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             Text(phrase.content, style = MaterialTheme.typography.titleMedium)
                             if (phrase.pinyin.isNotBlank()) Text(phrase.pinyin, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (phrase.translation.isNotBlank()) Text(phrase.translation)
                             if (phrase.id in learnedPhraseIds) Text(tr("Выучена", "Learned"), color = Color(0xFF25986D), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
-                            if (phrase.linkedHanzi.isNotEmpty()) Text(tr("Слова: ${phrase.linkedHanzi.joinToString(", ")}", "Words: ${phrase.linkedHanzi.joinToString(", ")}"), style = MaterialTheme.typography.bodySmall)
+                            PhraseWords(phrase, wordPlanner)
                             if (phrase.construction.isNotBlank()) Text(tr("Конструкция: ${phrase.construction}", "Pattern: ${phrase.construction}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row {
                                 TextButton(onClick = { onInfo(phrase) }, contentPadding = PaddingValues(0.dp)) { Text(tr("Свойства и статистика", "Details and statistics")) }
@@ -1360,7 +1753,9 @@ private fun PhrasesPage(
 private fun PhraseInfoDialog(
     phrase: DictionaryPhrase,
     details: PhraseLearningDetails,
+    wordPlanner: PhraseUnlockPlanner,
     correctAnswersRequired: Int = 3,
+    speechWarmupEnabled: Boolean = true,
     dismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1383,13 +1778,14 @@ private fun PhraseInfoDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(phrase.content, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { speech?.speak(phrase.content, TextToSpeech.QUEUE_FLUSH, null, "phrase-info-${phrase.id}") }, enabled = speech != null) { Text("🔊") }
+                    TextButton(onClick = { speech?.let { speakChinese(it, phrase.content, speechWarmupEnabled, "phrase-info-${System.nanoTime()}") } }, enabled = speech != null) { Text("🔊") }
                 }
                 if (phrase.pinyin.isNotBlank()) Text(phrase.pinyin, style = MaterialTheme.typography.titleMedium)
                 if (phrase.translation.isNotBlank()) Text(phrase.translation)
                 Text(tr("Текст: ${phrase.textKey} · ${phrase.number}", "Text: ${phrase.textKey} · ${phrase.number}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (phrase.construction.isNotBlank()) Text(tr("Конструкция: ${phrase.construction}", "Pattern: ${phrase.construction}"), style = MaterialTheme.typography.bodySmall)
-                if (phrase.linkedHanzi.isNotEmpty()) Text(tr("Связанные слова: ${phrase.linkedHanzi.joinToString(", ")}", "Linked words: ${phrase.linkedHanzi.joinToString(", ")}"), style = MaterialTheme.typography.bodySmall)
+                PhraseWords(phrase, wordPlanner)
+                Text(tr("Зелёный — выучено; обычный — в обучении; красный — блокирует фразу.", "Green: learned; normal: introduced; red: blocks the phrase."), style = MaterialTheme.typography.bodySmall)
                 if (phrase.exerciseTypes.isNotEmpty()) Text(tr("Упражнения: ${phrase.exerciseTypes.joinToString { it.title }}", "Exercises: ${phrase.exerciseTypes.joinToString { it.title }}"), style = MaterialTheme.typography.bodySmall)
                 HorizontalDivider()
                 Text(tr("Статистика", "Statistics"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
@@ -1411,8 +1807,8 @@ private fun PhraseInfoDialog(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Training(
-    cards: List<HanziCard>,
+internal fun Training(
+    initialCards: List<HanziCard>,
     scheduledCards: List<ru.kuzmin.hanzi.training.ScheduledCard>,
     firstHskLevel: Int,
     learningUserSetId: Long?,
@@ -1421,7 +1817,7 @@ private fun Training(
     localTrainingMode: LocalTrainingMode,
     phraseTrainingUserTextsOnly: Boolean,
     localTrainingPhrases: List<DictionaryPhrase>,
-    localPhraseKnownCards: List<HanziCard>,
+    localPhraseKnownCards: PhraseVocabulary,
     schedulerConfig: SchedulerConfig,
     phraseCorrectAnswersRequired: Int,
     autoPronounce: Boolean,
@@ -1430,42 +1826,110 @@ private fun Training(
     clock: ru.kuzmin.hanzi.training.TrainingClock,
     onBack: () -> Unit,
     onPhraseTrainingCompleted: () -> Unit,
+    matchWordsAfterPhrase: Boolean = true,
+    speechWarmupEnabled: Boolean = true,
+    wordExercisesAfterMatching: Boolean = true,
+    wordDrillIds: List<Long>? = null,
+    onWordDrillProgress: (List<Long>) -> Unit = {},
+    hanziFontMode: HanziFontMode = HanziFontMode.MIXED,
+    voluntaryReview: Boolean = false,
+    queueContext: (() -> ru.kuzmin.hanzi.training.TrainingQueueContext)? = null,
 ) {
+    remember(db,localTrainingSetId,firstHskLevel,phraseTrainingUserTextsOnly) {
+        if(wordDrillIds == null) db.configureConsolidation(localTrainingSetId,firstHskLevel,phraseTrainingUserTextsOnly)
+        true
+    }
+    var cards by remember(initialCards) { mutableStateOf(initialCards) }
+    fun loadQueueCards(requiredIds: Collection<Long>, knownCards: List<HanziCard> = cards): List<HanziCard> {
+        val knownIds = knownCards.mapTo(mutableSetOf()) { it.id }
+        val missingIds = requiredIds.filter { it !in knownIds }.distinct()
+        if (missingIds.isEmpty()) return knownCards
+        val loaded = db.getCardsByIds(missingIds, languageCode)
+        check(loaded.mapTo(mutableSetOf()) { it.id }.containsAll(missingIds)) {
+            "Training queue contains missing cards: ${missingIds - loaded.map { it.id }.toSet()}"
+        }
+        return knownCards + loaded
+    }
     var states by remember(scheduledCards) { mutableStateOf(scheduledCards.associateBy { it.cardId }) }
     var type by remember { mutableStateOf(ExerciseType.HANZI_TO_TRANSLATION) }
+    var matchingBoard by remember { mutableStateOf<WordMatchingBoard?>(null) }
+    var phraseMatchingQueue by remember { mutableStateOf<PhraseMatchingQueue?>(null) }
+    var phraseMatchingCards by remember { mutableStateOf(emptyList<HanziCard>()) }
+    var deferredLocalCompletion by remember { mutableStateOf<Map<Long, ScheduledCard>?>(null) }
     var activeIds by remember { mutableStateOf(emptyList<Long>()) }
     var round by remember { mutableStateOf(emptyList<Long>()) }
     var correctStreak by remember { mutableIntStateOf(0) }
     var attemptRevision by remember { mutableIntStateOf(0) }
     var deferredFailedExercises by remember { mutableStateOf(emptyMap<Long, ExerciseType>()) }
+    var sentenceRetryPhraseId by remember { mutableStateOf<Long?>(null) }
     var phraseQueue by remember(localTrainingSetId, localTrainingMode) { mutableStateOf(emptyList<PhraseQueueEntry>()) }
     var initialized by remember { mutableStateOf(false) }
     var isAdvancing by remember { mutableStateOf(false) }
     var advanceError by remember { mutableStateOf<String?>(null) }
     var showTrainingInfo by remember { mutableStateOf(false) }
     var showCardManagement by remember { mutableStateOf(false) }
+    var queuePreviewContext by remember { mutableStateOf<ru.kuzmin.hanzi.training.TrainingQueueContext?>(null) }
+    var editingTrainingCard by remember { mutableStateOf<HanziCard?>(null) }
+    var editingTrainingPhrase by remember { mutableStateOf<DictionaryPhrase?>(null) }
+    var trainingEditError by remember { mutableStateOf<String?>(null) }
+    var contentRevision by remember { mutableIntStateOf(0) }
+    var trainingImportSetId by remember { mutableStateOf<Long?>(null) }
+    val aiTemplates = remember(db) { db.getAiPromptTemplates() }
+    var sessionTrainingPhrases by remember(localTrainingPhrases) { mutableStateOf(localTrainingPhrases) }
+    var showLocalWordsCompleted by remember { mutableStateOf(false) }
     val scheduler = remember(schedulerConfig) { CardScheduler(schedulerConfig) }
     val localSetCardIds = remember(localTrainingSetId) {
         localTrainingSetId?.let(db::getSetCardIds).orEmpty()
     }
-    val isLocalTraining = localTrainingSetId != null
+    val isWordDrill = wordDrillIds != null
+    val isLocalTraining = localTrainingSetId != null || isWordDrill || voluntaryReview
     val isPhraseTraining = localTrainingMode != LocalTrainingMode.WORDS && localTrainingSetId != null
-    val phraseTrainingCardIds = remember(cards, isPhraseTraining) { cards.mapTo(mutableSetOf()) { it.id } }
-    // This exact set defines the session: excluded texts and phrases containing
-    // still unseen words cannot block completion of a card in this session.
-    val phraseTrainingAvailablePhraseIds = remember(isPhraseTraining, localTrainingPhrases, localPhraseKnownCards) {
-        if (isPhraseTraining) localTrainingPhrases.asSequence()
-            .filter { phraseCanBeRead(it, localPhraseKnownCards) }
-            .mapTo(mutableSetOf()) { it.id }
-        else emptySet()
+    var sessionPhraseVocabulary by remember(localPhraseKnownCards) { mutableStateOf(localPhraseKnownCards) }
+    val wordVocabularyCache=remember(db,localTrainingSetId) { ru.kuzmin.hanzi.training.TrainingVocabularyCache() }
+    fun wordVocabulary(active: Collection<Long>,source: Map<Long,ScheduledCard> = states): PhraseVocabulary =
+        wordVocabularyCache.get(firstHskLevel,languageCode,contentRevision,source.values,active) {
+            db.getKnownPhraseCards(firstHskLevel,active.toSet(),languageCode).map { it.hanzi }
+        }
+    fun refillAfterAnswer(before: Map<Long, ScheduledCard>, after: Map<Long, ScheduledCard>): Map<Long, ScheduledCard> {
+        // The parent owns the context and replenishes after an embedded word drill.
+        if (isWordDrill) return after
+        return after + db.replenishLearningStackAfterAnswer(before, after, schedulerConfig,
+            firstHskLevel, learningUserSetId, localTrainingSetId, clock.nowMillis()).associateBy { it.cardId }
     }
-    val initialPhraseQueue = remember(isPhraseTraining, localTrainingPhrases, localPhraseKnownCards, cards) {
-        if (!isPhraseTraining) emptyList() else localTrainingPhrases.asSequence()
-            .filter { phraseCanBeRead(it, localPhraseKnownCards) }
-            .mapNotNull { phrase ->
-                cards.firstOrNull { it.id in phrase.linkedCardIds }?.let { card -> PhraseQueueEntry(phrase.id, card.id) }
-            }
-            .toList()
+    fun preparePhraseAvailability(before: Map<Long, ScheduledCard>, after: Map<Long, ScheduledCard>): PhraseAvailabilityRefresh? {
+        if (!isPhraseTraining || !ru.kuzmin.hanzi.training.newlyLearnedCards(before, after, clock.nowMillis())) return null
+        val knownWords = db.getKnownPhraseCards(firstHskLevel, emptySet(), languageCode).map { it.hanzi }
+        val vocabulary = if (knownWords.toSet() == sessionPhraseVocabulary.distractorWords.toSet()) sessionPhraseVocabulary else PhraseVocabulary(knownWords)
+        var refreshedCards = cards
+        var refreshedQueue = phraseQueue
+        if (localTrainingMode == LocalTrainingMode.NEW_PHRASES) {
+            refreshedCards = loadQueueCards(db.getPhraseTrainingCards(checkNotNull(localTrainingSetId), languageCode,
+                phraseTrainingUserTextsOnly).map { it.id })
+            val available = availablePhraseEntries(sessionTrainingPhrases, vocabulary, refreshedCards)
+            val learned = db.getLearnedPhraseIds((phraseQueue + available).map { it.phraseId })
+            refreshedQueue = ru.kuzmin.hanzi.training.refreshNewPhraseQueue(phraseQueue, available, learned,
+                sentenceRetryPhraseId) { it.phraseId }
+        }
+        return PhraseAvailabilityRefresh(vocabulary, refreshedCards, refreshedQueue)
+    }
+    fun applyPhraseAvailability(refresh: PhraseAvailabilityRefresh?) {
+        if (refresh == null) return
+        sessionPhraseVocabulary = refresh.vocabulary
+        cards = refresh.cards
+        phraseQueue = refresh.queue
+    }
+    fun refreshPhraseAvailability(before: Map<Long, ScheduledCard>, after: Map<Long, ScheduledCard>) {
+        applyPhraseAvailability(preparePhraseAvailability(before, after))
+    }
+    fun checkLocalWordsCompleted(before: Map<Long, ScheduledCard>, after: Map<Long, ScheduledCard>) {
+        if (isLocalTraining && !isWordDrill && !isPhraseTraining &&
+            localWordsCompletedAfterAnswer(localSetCardIds, before, after, clock.nowMillis())) {
+            if (phraseMatchingQueue != null) deferredLocalCompletion = before else showLocalWordsCompleted = true
+        }
+    }
+    val phraseTrainingCardIds = remember(cards, isPhraseTraining) { cards.mapTo(mutableSetOf()) { it.id } }
+    val initialPhraseQueue = remember(isPhraseTraining, sessionTrainingPhrases, sessionPhraseVocabulary, cards) {
+        if (!isPhraseTraining) emptyList() else availablePhraseEntries(sessionTrainingPhrases, sessionPhraseVocabulary, cards)
     }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -1473,7 +1937,7 @@ private fun Training(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var textToSpeech by remember { mutableStateOf<TextToSpeech?>(null) }
     var speechUnavailable by remember { mutableStateOf(false) }
-    val pendingWarmups = remember { ConcurrentHashMap<String, String>() }
+    var activeSpeechId by remember { mutableStateOf<String?>(null) }
     var soundEnabled by remember(autoPronounce) { mutableStateOf(false) }
     var audioPlaybackPending by remember { mutableStateOf(false) }
     DisposableEffect(context) {
@@ -1495,33 +1959,20 @@ private fun Training(
             override fun onStart(utteranceId: String?) = Unit
 
             override fun onDone(utteranceId: String?) {
-                val hanzi = utteranceId?.let(pendingWarmups::remove)
-                if (hanzi == null) {
-                    if (utteranceId?.startsWith("hanzi-") == true) mainHandler.post { audioPlaybackPending = false }
-                    return
-                }
-                // TTS invokes listeners on a background thread; Compose state
-                // is changed through Android's main executor. At this point
-                // the same word has been fully synthesized at zero volume, so
-                // the audible request no longer loses an internal syllable.
                 mainHandler.post {
-                    textToSpeech?.takeIf { it === engine }?.speak(
-                        hanzi,
-                        TextToSpeech.QUEUE_ADD,
-                        null,
-                        "hanzi-$utteranceId",
-                    )
+                    if (utteranceId == activeSpeechId) audioPlaybackPending = false
                 }
             }
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                utteranceId?.let(pendingWarmups::remove)
-                mainHandler.post { audioPlaybackPending = false }
+                mainHandler.post {
+                    if (activeSpeechId != null && (utteranceId == activeSpeechId || utteranceId == "warmup-$activeSpeechId")) audioPlaybackPending = false
+                }
             }
         })
         onDispose {
-            pendingWarmups.clear()
+            activeSpeechId = null
             engine?.stop()
             engine?.shutdown()
         }
@@ -1530,46 +1981,16 @@ private fun Training(
         if (speechUnavailable) soundEnabled = false
     }
     fun pronounce(hanzi: String) {
-        // Every playback warms the *current* word first. This also covers a
-        // long pause while the TTS engine has put its voice back to sleep.
-        pendingWarmups.clear()
         val engine = textToSpeech
         if (engine != null) {
             audioPlaybackPending = true
-            val utteranceId = "warmup-${System.nanoTime()}"
-            pendingWarmups[utteranceId] = hanzi
-            val silentParams = Bundle().apply {
-                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 0f)
-            }
-            engine.speak(hanzi, TextToSpeech.QUEUE_FLUSH, silentParams, utteranceId)
+            val utteranceId = "hanzi-${System.nanoTime()}"
+            activeSpeechId = utteranceId
+            if (!speakChinese(engine, hanzi, speechWarmupEnabled, utteranceId)) audioPlaybackPending = false
         }
     }
-    fun selectedPhraseForTrainingCard(
-        card: HanziCard,
-        progress: Map<Pair<Long, Long>, PhraseTrainingProgress>,
-    ): DictionaryPhrase? = linkedPhrases(card, localTrainingPhrases, ExerciseType.SENTENCE_ORDER)
-        .filter { phraseCanBeRead(it, localPhraseKnownCards) }
-        .minWithOrNull(compareBy<DictionaryPhrase> {
-            val item = progress[card.id to it.id]
-            if (item?.retryExerciseType != null) -1 else item?.exerciseCount ?: 0
-        }.thenBy { progress[card.id to it.id]?.lastFailedAt?.unaryMinus() ?: 0L }.thenBy { it.id })
-
-    /** One representative card per phrase makes the transient stack phrase-based. */
-    fun buildPhraseRound(
-        stack: Collection<ru.kuzmin.hanzi.training.ScheduledCard>,
-        previousPhraseId: Long? = null,
-    ): List<Long> {
-        val progress = db.getPhraseTrainingProgress(checkNotNull(localTrainingSetId))
-        val representatives = stack.mapNotNull { scheduled ->
-            val card = cards.firstOrNull { it.id == scheduled.cardId } ?: return@mapNotNull null
-            selectedPhraseForTrainingCard(card, progress)?.let { phrase -> phrase.id to card.id }
-        }.groupBy({ it.first }, { it.second })
-            .mapValues { (_, cardIds) -> cardIds.minOrNull() ?: return@mapValues 0L }
-        return representatives.entries
-            .sortedWith(compareBy<Map.Entry<Long, Long>> { if (it.key == previousPhraseId) 1 else 0 }.thenBy { it.key })
-            .map { it.value }
-    }
     fun buildAllowedStack(candidates: Collection<ru.kuzmin.hanzi.training.ScheduledCard>, now: Long): List<ru.kuzmin.hanzi.training.ScheduledCard> {
+        if (isWordDrill) return candidates.filter { it.cardId in wordDrillIds.orEmpty() && it.status == CardStatus.LEARNING }
         if (isPhraseTraining) {
             return candidates.asSequence()
                 .filter { it.cardId in phraseTrainingCardIds }
@@ -1578,42 +1999,12 @@ private fun Training(
                 .toList()
         }
         if (isLocalTraining) {
-            // The transient stack may introduce only words from its dictionary.
-            // Due reviews remain common for the whole programme. Existing common
-            // active cards are used solely as a last resort when this is not enough.
-            val currentLocalIds = activeIds.toSet()
-            val localDueReviews = candidates.filter {
-                it.cardId in localSetCardIds && it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt <= now
-            }
-            val sharedDueReviews = candidates.filter {
-                it.cardId !in localSetCardIds && it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt <= now
-            }
-            // A local session must clear ready repetitions before introducing
-            // further words. This intentionally overrides the normal new/review
-            // proportion while both queues contain due cards.
-            if (localDueReviews.isNotEmpty() && sharedDueReviews.isNotEmpty()) {
-                val reviewOnly = (localDueReviews + sharedDueReviews).distinctBy { it.cardId }
-                return CardScheduler(schedulerConfig.copy(studyShare = 0.0)).buildWorkingStack(
-                    reviewOnly,
-                    now,
-                    reviewCardPriority = localDueReviews.associate { it.cardId to 0 },
-                )
-            }
-            val primary = candidates.filter { card ->
-                card.cardId in localSetCardIds ||
-                    card.status != CardStatus.LEARNING ||
-                    card.cardId in currentLocalIds
-            }
-            val localReviewPriority = primary
-                .filter { it.cardId in localSetCardIds && it.status == CardStatus.REVIEW_WAITING }
-                .associate { it.cardId to 0 }
-            val primaryStack = scheduler.buildWorkingStack(primary, now, reviewCardPriority = localReviewPriority)
-            if (primaryStack.size >= schedulerConfig.workingStackSize) return primaryStack
-
-            val fallbackActive = candidates.filter { card ->
-                card.status == CardStatus.LEARNING && card.cardId !in primaryStack.map { it.cardId }.toSet()
-            }
-            return scheduler.buildWorkingStack(primaryStack + fallbackActive, now)
+            val needsNewCard = candidates.count { it.cardId in localSetCardIds && it.status == CardStatus.LEARNING } < schedulerConfig.workingStackSize &&
+                candidates.any { it.cardId in localSetCardIds && it.status == CardStatus.NEW }
+            val priority = if (needsNewCard) db.getLocalPhraseNewCardPriorities(
+                checkNotNull(localTrainingSetId), firstHskLevel, candidates, activeIds.toSet(),
+            ) else emptyMap()
+            return scheduler.buildLocalWorkingStack(candidates, localSetCardIds, now, activeIds.toSet(), priority)
         }
         // The database query must be made once. Calling it from filter's predicate
         // repeated the same SQLite work for every card in the scheduler state.
@@ -1636,51 +2027,174 @@ private fun Training(
             },
         )
     }
-    val contextPhrasePool = remember(languageCode, localTrainingSetId, isPhraseTraining, phraseTrainingUserTextsOnly, localTrainingPhrases) {
-        if (isPhraseTraining) localTrainingPhrases else db.getAllPhrases(languageCode)
+    val contextPhrasePool = remember(languageCode, localTrainingSetId, isPhraseTraining, phraseTrainingUserTextsOnly, sessionTrainingPhrases, contentRevision) {
+        if (isWordDrill || voluntaryReview) emptyList() else if (isPhraseTraining) sessionTrainingPhrases else db.getContextTrainingPhrases(localTrainingSetId, languageCode)
+    }
+    val russianPhrasePool = remember(contextPhrasePool, languageCode, contentRevision) {
+        if (languageCode == "ru") contextPhrasePool else db.getContextTrainingPhrases(localTrainingSetId, "ru")
+    }
+    val commonTranslationPhrases = remember(db, contentRevision) { lazy { db.getContextTrainingPhrases(null, "ru") } }
+    val translationSuccessTimes = remember(db) { db.getSentenceTranslationSuccessTimes().toMutableMap() }
+    fun translationAllowed(phrase: DictionaryPhrase, now: Long) =
+        translationRepeatAvailable(translationSuccessTimes[phraseContentKey(phrase.content)] ?: 0L, now)
+    fun availableContextExercises(card: HanziCard?, pool: List<DictionaryPhrase>, vocabulary: PhraseVocabulary): List<ExerciseType> {
+        val ordinary = availableContextExerciseTypes(card, pool, vocabulary)
+        if (card == null) return ordinary
+        val now = clock.nowMillis()
+        val translation = linkedPhrases(card, russianPhrasePool, ExerciseType.SENTENCE_TRANSLATION).any {
+            translationAllowed(it, now) && translationWords(it.translation).size >= 2 && phraseCanBeRead(it, vocabulary)
+        }
+        return contextExerciseTypes.filter { if (it == ExerciseType.SENTENCE_TRANSLATION) translation else it in ordinary }
+    }
+    val reviewHistoryCache = remember(db) { mutableMapOf<Long, List<ExerciseAnswerStats>>() }
+    fun reviewHistoryFor(card: HanziCard?, source: Map<Long, ScheduledCard>): List<ExerciseAnswerStats>? {
+        if (card == null || source[card.id]?.reviewFirstPending != true || isPhraseTraining) return null
+        val missing = (source.values.filter { it.reviewFirstPending && it.status == CardStatus.LEARNING }.map { it.cardId } + card.id)
+            .distinct().filterNot(reviewHistoryCache::containsKey)
+        if (missing.isNotEmpty()) {
+            val loaded = db.getReviewExerciseHistory(missing)
+            missing.forEach { reviewHistoryCache[it] = loaded[it].orEmpty() }
+        }
+        return reviewHistoryCache[card.id].orEmpty()
+    }
+    fun trainingExerciseType(
+        card: HanziCard?, cards: List<HanziCard>, previous: ExerciseType?,
+        audioExercisesEnabled: Boolean = false, writableHanzi: Set<String> = emptySet(),
+        contextExercises: List<ExerciseType> = emptyList(),
+        priorityStates: Map<Long, ScheduledCard> = states,
+    ): ExerciseType {
+        val state = card?.let { priorityStates[it.id] }?.let(db::prepareConsolidation)
+        if (!isPhraseTraining && !voluntaryReview && card != null && state != null) {
+            if (state.consolidationStep == 1) return exerciseTypeFor(card,cards,null,audioExercisesEnabled,
+                writableHanzi,emptyList(),reviewHistoryFor(card,priorityStates) ?: db.getReviewExerciseHistory(listOf(card.id))[card.id].orEmpty())
+            if (state.consolidationStep == 2) {
+                val plan = db.consolidationPlan(card.id)
+                if(plan.writing.isNotEmpty()) return ExerciseType.WRITE_HANZI
+                if(!isWordDrill && plan.phrases.isNotEmpty()) return ExerciseType.SENTENCE_ORDER
+            }
+        }
+        if (isWordDrill || voluntaryReview) return exerciseTypeFor(card, cards, previous, audioExercisesEnabled,
+            if (voluntaryReview) emptySet() else writableHanzi, firstReviewHistory = reviewHistoryFor(card, priorityStates))
+        val pool = cards.filter { it.id in activeIds && states[it.id]?.status == CardStatus.LEARNING }
+        if (!isPhraseTraining && previous?.isWordMatching() != true && Random.nextInt(8) == 0) {
+            val eligible = db.getStandaloneMatchingEligibleIds(pool.map { it.id })
+            val matchingTypes = listOf(ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH).filter {
+                wordMatchingCandidates(matchingSelectionCards(pool.filter { c -> c.id in eligible }, it == ExerciseType.WORD_PINYIN_MATCH), card?.id).size >= ru.kuzmin.hanzi.training.WORD_MATCHING_PAIR_COUNT
+            }
+            if (matchingTypes.isNotEmpty()) return matchingTypes.random()
+        }
+        return exerciseTypeFor(card, cards, previous, audioExercisesEnabled, writableHanzi, contextExercises,
+            firstReviewHistory = reviewHistoryFor(card, priorityStates))
     }
 
     LaunchedEffect(Unit) {
-        if (isPhraseTraining) phraseQueue = initialPhraseQueue
+        if (voluntaryReview) {
+            round = initialCards.map { it.id }.filter { states[it]?.isAvailableForVoluntaryReview(clock.nowMillis()) == true }
+            activeIds = round
+            type = trainingExerciseType(round.firstOrNull()?.let { id -> cards.find { it.id == id } }, cards, null)
+            initialized = true
+            return@LaunchedEffect
+        }
+        if (isWordDrill) {
+            val stored = db.getScheduledCardsByIds(wordDrillIds.orEmpty()).filter { it.status == CardStatus.LEARNING ||
+                it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt <= clock.nowMillis() }.map { scheduler.beginCycle(it) }
+            db.saveScheduledCards(stored)
+            states = states + stored.associateBy { it.cardId }
+            activeIds = stored.map { it.cardId }
+            cards = loadQueueCards(activeIds)
+            round = wordDrillIds.orEmpty().filter { it in activeIds }
+            type = trainingExerciseType(round.firstOrNull()?.let { id -> cards.find { it.id == id } }, cards, null,
+                writableHanzi = writingCharacters.keys)
+            initialized = true
+            return@LaunchedEffect
+        }
+        if (isPhraseTraining) {
+            // Phrase sessions already have a prepared queue. Do not construct or
+            // persist a word-scheduler stack just to choose their first question.
+            phraseQueue = initialPhraseQueue
+            type = ExerciseType.SENTENCE_ORDER
+            initialized = true
+            return@LaunchedEffect
+        }
         val previewContextExercises = CONTEXT_EXERCISES_DEBUG_MODE && contextPhrasePool.isNotEmpty()
         val saved = if (isLocalTraining) null else db.getTrainingSession()
+        sentenceRetryPhraseId = saved?.sentenceRetryPhraseId
+        val savedBoard = saved?.matchingBoard
+        if (saved?.phraseMatchingQueue != null) {
+            val pending = saved.phraseMatchingQueue
+            val ids = (pending.wordIds + pending.shownIds + savedBoard?.wordOrder.orEmpty()).distinct()
+            phraseMatchingCards = db.getCardsByIds(ids, languageCode)
+            states = states + db.getScheduledCardsByIds(ids).associateBy { it.cardId }
+            phraseMatchingQueue = savedBoard?.let { pending.start(it, phraseMatchingCards) }
+                ?: pending.withoutShownAliases(phraseMatchingCards)
+            matchingBoard = savedBoard
+            round = saved.roundCardIds
+            if (saved.exerciseType.isAssemblyExercise()) {
+                round.firstOrNull()?.let { deferredFailedExercises = mapOf(it to saved.exerciseType) }
+            }
+            activeIds = states.values.filter { it.status == CardStatus.LEARNING }.take(schedulerConfig.workingStackSize).map { it.cardId }
+            correctStreak = saved.correctStreak
+            initialized = true
+            return@LaunchedEffect
+        }
+        if (saved?.exerciseType?.isWordMatching() == true && savedBoard != null &&
+            (savedBoard.wordOrder - savedBoard.matched).all { states[it]?.status == CardStatus.LEARNING }) {
+            val content = db.getCardsByIds(savedBoard.wordOrder, languageCode)
+            if (content.size == savedBoard.wordOrder.size) {
+                matchingBoard = savedBoard
+                activeIds = states.values.filter { it.status == CardStatus.LEARNING }
+                    .sortedWith(compareBy<ru.kuzmin.hanzi.training.ScheduledCard> { it.cardId !in savedBoard.wordOrder }.thenBy { it.cardId })
+                    .take(schedulerConfig.workingStackSize).map { it.cardId }
+                cards = loadQueueCards(activeIds + savedBoard.wordOrder)
+                round = (saved.roundCardIds + savedBoard.wordOrder).distinct().filter { id -> cards.any { it.id == id } }
+                correctStreak = saved.correctStreak
+                type = saved.exerciseType
+                initialized = true
+                return@LaunchedEffect
+            }
+        }
         if (saved != null && saved.roundCardIds.any { id -> cards.any { it.id == id } }) {
             val stack = buildAllowedStack(states.values, clock.nowMillis())
             states = states + stack.associateBy { it.cardId }
             db.saveScheduledCards(stack)
             activeIds = stack.map { it.cardId }
+            cards = loadQueueCards(activeIds)
             round = saved.roundCardIds.filter { id -> id in activeIds }
             if (round.isEmpty()) round = scheduler.nextRound(activeIds, null, Random(0))
             correctStreak = saved.correctStreak
             val savedCard = round.firstOrNull()?.let { id -> cards.firstOrNull { it.id == id } }
-            val knownPhraseCards = if (isPhraseTraining) localPhraseKnownCards else db.getKnownPhraseCards(firstHskLevel, activeIds.toSet(), languageCode)
+            val knownPhraseCards = if (isPhraseTraining) sessionPhraseVocabulary else wordVocabulary(activeIds)
             val availableContext = availableContextExercises(savedCard, contextPhrasePool, knownPhraseCards)
             type = if (isPhraseTraining) ExerciseType.SENTENCE_ORDER else if (previewContextExercises) {
                 nextContextExerciseType(null, savedCard, contextPhrasePool, knownPhraseCards)
-                    ?: exerciseTypeFor(savedCard, cards, null, writableHanzi = writingCharacters.keys, contextExercises = availableContext)
+                    ?: trainingExerciseType(savedCard, cards, null, writableHanzi = writingCharacters.keys, contextExercises = availableContext)
             } else if (saved.exerciseType.isContextExercise() && saved.exerciseType !in availableContext) {
-                exerciseTypeFor(savedCard, cards, null, audioExercisesEnabled = soundEnabled && textToSpeech != null, writableHanzi = writingCharacters.keys, contextExercises = availableContext)
+                trainingExerciseType(savedCard, cards, null, audioExercisesEnabled = soundEnabled && textToSpeech != null, writableHanzi = writingCharacters.keys, contextExercises = availableContext)
             } else if (saved.exerciseType.isAudioExercise() && !(soundEnabled && textToSpeech != null)) {
-                exerciseTypeFor(savedCard, cards, null, writableHanzi = writingCharacters.keys, contextExercises = availableContext)
+                trainingExerciseType(savedCard, cards, null, writableHanzi = writingCharacters.keys, contextExercises = availableContext)
             } else if (saved.exerciseType == ExerciseType.HANZI_TO_TONES &&
                 (savedCard == null || !canBuildToneExercise(savedCard.pinyin))) {
-                exerciseTypeFor(savedCard, cards, null, writableHanzi = writingCharacters.keys, contextExercises = availableContext)
+                trainingExerciseType(savedCard, cards, null, writableHanzi = writingCharacters.keys, contextExercises = availableContext)
             } else {
-                saved.exerciseType
+                if (savedCard != null && states[savedCard.id]?.reviewFirstPending == true) {
+                    exerciseTypeFor(savedCard, cards, null, soundEnabled && textToSpeech != null, writingCharacters.keys, availableContext,
+                        firstReviewHistory = reviewHistoryFor(savedCard, states))
+                } else if (saved.exerciseType.isWordMatching()) ExerciseType.HANZI_TO_TRANSLATION else saved.exerciseType
             }
         } else {
             val stack = buildAllowedStack(states.values, clock.nowMillis())
             states = states + stack.associateBy { it.cardId }
             db.saveScheduledCards(stack)
             activeIds = stack.map { it.cardId }
-            round = if (isPhraseTraining) buildPhraseRound(stack) else scheduler.nextRound(activeIds, null, Random(0))
+            cards = loadQueueCards(activeIds)
+            round = if (isPhraseTraining) emptyList() else scheduler.nextRound(activeIds, null, Random(0))
             val startingCard = round.firstOrNull()?.let { id -> cards.firstOrNull { it.id == id } }
-            val knownPhraseCards = if (isPhraseTraining) localPhraseKnownCards else db.getKnownPhraseCards(firstHskLevel, activeIds.toSet(), languageCode)
+            val knownPhraseCards = if (isPhraseTraining) sessionPhraseVocabulary else wordVocabulary(activeIds)
             val availableContext = availableContextExercises(startingCard, contextPhrasePool, knownPhraseCards)
             val startingType = if (isPhraseTraining) ExerciseType.SENTENCE_ORDER else if (previewContextExercises) {
                 nextContextExerciseType(null, startingCard, contextPhrasePool, knownPhraseCards)
-                    ?: exerciseTypeFor(startingCard, cards, null, writableHanzi = writingCharacters.keys, contextExercises = availableContext)
-            } else exerciseTypeFor(
+                    ?: trainingExerciseType(startingCard, cards, null, writableHanzi = writingCharacters.keys, contextExercises = availableContext)
+            } else trainingExerciseType(
                 startingCard, cards, null,
                 audioExercisesEnabled = soundEnabled && textToSpeech != null,
                 writableHanzi = writingCharacters.keys,
@@ -1689,10 +2203,223 @@ private fun Training(
             type = startingType
             if (!isLocalTraining) db.saveTrainingSession(TrainingSession(startingType, round, correctStreak))
         }
+        if (!isPhraseTraining) round.firstOrNull()?.let { id -> cards.firstOrNull { it.id == id } }?.let { card ->
+            if (db.prepareConsolidation(states.getValue(card.id)).consolidationStep > 0) {
+                type = trainingExerciseType(card,cards,null,soundEnabled && textToSpeech != null,writingCharacters.keys)
+            }
+        }
         initialized = true
     }
 
     if (!initialized) return Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    if (voluntaryReview && round.isEmpty()) {
+        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            BackButton(onBack)
+            Text(tr("Повторение завершено", "Review complete"), style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.testTag("review.completed"))
+            Text(tr("Выученных карточек для повторения больше нет.", "No more learned cards to review."))
+        }
+        return
+    }
+    if (isWordDrill && round.isEmpty()) {
+        LaunchedEffect(Unit) { onWordDrillProgress(emptyList()) }
+        return
+    }
+
+    if (showLocalWordsCompleted) AlertDialog(
+        onDismissRequest = { showLocalWordsCompleted = false },
+        modifier = Modifier.testTag("training.local.completed"),
+        title = { Text(tr("Словарь выучен", "Dictionary learned")) },
+        text = { Text(tr(
+            "Все слова словаря «${localTrainingSetName.orEmpty()}» выучены. Сейчас нет слов для изучения или повторения.",
+            "All words in “${localTrainingSetName.orEmpty()}” are learned. No words need learning or review right now.",
+        )) },
+        confirmButton = { TextButton(onClick = { showLocalWordsCompleted = false; onBack() }) {
+            Text(tr("К словарям", "Back to dictionaries"))
+        } },
+        dismissButton = { TextButton(onClick = { showLocalWordsCompleted = false }) {
+            Text(tr("Продолжить тренировку", "Continue training"))
+        } },
+    )
+
+    var matchingSeenIds by remember { mutableStateOf(emptySet<Long>()) }
+    fun followupStates(): List<ScheduledCard> = (db.getLocalScheduledTrainingCards(localTrainingSetId ?: -1L, includeLearned = true) +
+        db.getScheduledTrainingCards(firstHskLevel, learningUserSetId)).distinctBy { it.cardId }
+    fun loadPhraseMatchingFillers(excludedIds: Collection<Long>, stackIds: Collection<Long>, planning: Boolean = false): List<HanziCard> {
+        val stored = followupStates()
+        val reservedNewIds = if (planning) stored.filter { it.status == CardStatus.NEW }.mapTo(hashSetOf()) { it.cardId } else emptySet()
+        // Only active/due words use the latest-answer priority. Reading that
+        // history for every new or learned card cannot affect the ordering.
+        val now = clock.nowMillis()
+        val priorityIds = stored.filter { it.status == CardStatus.LEARNING ||
+            it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt <= now }.map { it.cardId }
+        val ids = orderedPhraseMatchingFillers(stored, db.getPhraseMatchingPreferredIds(priorityIds),
+            localSetCardIds, db.getMatchingLastSeen(stored.map { it.cardId }), matchingSeenIds, now)
+            .filter { it !in excludedIds && it !in reservedNewIds }
+        val loaded = db.getCardsByIds(ids, languageCode).associateBy { it.id }
+        return ids.mapNotNull(loaded::get)
+    }
+    val pendingPhraseMatch = phraseMatchingQueue
+    if (pendingPhraseMatch != null) {
+        fun followupResumeType() = round.firstOrNull()?.let { deferredFailedExercises[it] } ?: ExerciseType.WORD_MATCH
+        fun saveFollowup() {
+            if (!isLocalTraining) db.saveTrainingSession(TrainingSession(followupResumeType(), round, correctStreak,
+                matchingBoard, phraseMatchingQueue, sentenceRetryPhraseId))
+        }
+        fun finishPhraseMatchingField(startDrill: Boolean = true) {
+            if (startDrill && wordExercisesAfterMatching) {
+                val board = matchingBoard
+                val count = board?.wordOrder.orEmpty().count { it !in pendingPhraseMatch.requiredIds }
+                val stored = followupStates().filter { it.status == CardStatus.LEARNING ||
+                    it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt <= clock.nowMillis() }
+                val excludedWords = db.getCardsByIds(board?.wordOrder.orEmpty(), languageCode).map(::phraseMatchingWordKey).toSet()
+                val excluded = db.getCardsByIds(stored.map { it.cardId }, languageCode)
+                    .filter { phraseMatchingWordKey(it) in excludedWords }.map { it.id }.toSet()
+                val drill = postMatchingDrillIds(stored, excluded, localSetCardIds,
+                    db.getMatchingLastSeen(stored.map { it.cardId }), count, clock.nowMillis())
+                if (drill.isNotEmpty()) {
+                    phraseMatchingQueue = pendingPhraseMatch.copy(drillRemainingIds = drill)
+                    saveFollowup()
+                    return
+                }
+            }
+            if (pendingPhraseMatch.remainingIds.isNotEmpty()) {
+                phraseMatchingQueue = pendingPhraseMatch.copy(drillRemainingIds = null)
+                matchingBoard = null
+                saveFollowup()
+                return
+            }
+            phraseMatchingQueue = null
+            matchingBoard = null
+            phraseMatchingCards = emptyList()
+            if (isPhraseTraining) {
+                if (localTrainingMode == LocalTrainingMode.NEW_PHRASES) {
+                    val learned = db.getLearnedPhraseIds(phraseQueue.map { it.phraseId })
+                    phraseQueue = phraseQueue.filter { it.phraseId !in learned }
+                }
+                type = ExerciseType.SENTENCE_ORDER
+            } else if (followupResumeType().isAssemblyExercise()) {
+                // Matching must not replace the retry of an incorrectly assembled phrase.
+                cards = loadQueueCards(round)
+                type = followupResumeType()
+                deferredFailedExercises = deferredFailedExercises - round.first()
+                if (!isLocalTraining) db.saveTrainingSession(TrainingSession(type, round, correctStreak, sentenceRetryPhraseId = sentenceRetryPhraseId))
+            } else {
+                val stack = buildAllowedStack(states.values, clock.nowMillis())
+                db.saveScheduledCards(stack)
+                states = states + stack.associateBy { it.cardId }
+                activeIds = stack.map { it.cardId }
+                cards = loadQueueCards(activeIds)
+                round = round.filter { it in activeIds }.ifEmpty { scheduler.nextRound(activeIds, null, Random(System.nanoTime())) }
+                val next = round.firstOrNull()?.let { id -> cards.firstOrNull { it.id == id } }
+                val vocabulary = wordVocabulary(activeIds)
+                type = trainingExerciseType(next, cards, ExerciseType.WORD_MATCH, soundEnabled && textToSpeech != null,
+                    writingCharacters.keys, availableContextExercises(next, contextPhrasePool, vocabulary))
+                if (!isLocalTraining) db.saveTrainingSession(TrainingSession(type, round, correctStreak))
+                deferredLocalCompletion?.let { before ->
+                    if (localWordsCompletedAfterAnswer(localSetCardIds, before, states, clock.nowMillis())) showLocalWordsCompleted = true
+                }
+            }
+            deferredLocalCompletion = null
+            attemptRevision++
+        }
+        pendingPhraseMatch.drillRemainingIds?.let { drill ->
+            if (drill.isEmpty() || !wordExercisesAfterMatching) {
+                LaunchedEffect(pendingPhraseMatch) { finishPhraseMatchingField(startDrill = false) }
+            } else key(matchingBoard?.wordOrder) {
+                val drillCards = remember { db.getCardsByIds(drill, languageCode) }
+                val drillStates = remember { db.getScheduledCardsByIds(drill) }
+                Column(Modifier.fillMaxSize().testTag("training.wordDrill")) { Training(drillCards, drillStates, firstHskLevel, learningUserSetId, null, localTrainingSetName,
+                    LocalTrainingMode.WORDS, false, emptyList(), PhraseVocabulary(emptyList()), schedulerConfig,
+                    phraseCorrectAnswersRequired, autoPronounce, languageCode, db, clock, onBack, {},
+                    matchWordsAfterPhrase = false, speechWarmupEnabled = speechWarmupEnabled,
+                    wordExercisesAfterMatching = false, wordDrillIds = drill,
+                    hanziFontMode = hanziFontMode,
+                    queueContext = { ru.kuzmin.hanzi.training.TrainingQueueContext(
+                        activeIds.filter { states[it]?.status == CardStatus.LEARNING }, round,
+                        localTrainingSetName, isPhraseTraining) },
+                    onWordDrillProgress = { remaining ->
+                        val before = states
+                        states = refillAfterAnswer(before, states + db.getScheduledCardsByIds(drillCards.map { it.id }).associateBy { it.cardId })
+                        refreshPhraseAvailability(before, states)
+                        drillCards.forEach { reviewHistoryCache.remove(it.id) }
+                        checkLocalWordsCompleted(before, states)
+                        phraseMatchingQueue = pendingPhraseMatch.copy(drillRemainingIds = remaining)
+                        saveFollowup()
+                    }) }
+            }
+            return
+        }
+        // Prepare each field from current persisted active cards. Phrase-only modes
+        // do not build activeIds; they still need local and then global fillers.
+        val fillerSnapshot = remember(pendingPhraseMatch.wordIds, pendingPhraseMatch.shownIds, matchingBoard?.wordOrder?.toSet(), languageCode) {
+            val reservedIds = (pendingPhraseMatch.wordIds + pendingPhraseMatch.shownIds).distinct()
+            val reserved = db.getCardsByIds(reservedIds, languageCode)
+            val fillers = unusedPhraseMatchingFillers(loadPhraseMatchingFillers(reservedIds, activeIds), reserved)
+            fillers.map { it.id } to (fillers + db.getCardsByIds(matchingBoard?.wordOrder.orEmpty(), languageCode)).distinctBy { it.id }
+        }
+        val fillerIds = fillerSnapshot.first
+        val content = phraseMatchingContent(phraseMatchingCards, (fillerSnapshot.second + cards).distinctBy { it.id },
+            pendingPhraseMatch.remainingIds, fillerIds, matchingBoard)
+        if (advanceError != null) {
+            Column(Modifier.padding(20.dp)) { BackButton(onBack); Text(advanceError!!, color = MaterialTheme.colorScheme.error) }
+            return
+        }
+        WordMatchingExercise(
+            cards = content,
+            anchorId = null, board = matchingBoard, soundEnabled = soundEnabled && textToSpeech != null,
+            onSoundToggle = { if (textToSpeech != null) soundEnabled = !soundEnabled else speechUnavailable = true },
+            pronounce = ::pronounce, onBack = onBack,
+            onReady = { board ->
+                matchingBoard = board
+                val introduced = db.getScheduledCardsByIds(board.wordOrder).map {
+                    if (it.status == CardStatus.NEW) scheduler.beginCycle(it) else it
+                }
+                db.saveScheduledCards(introduced)
+                states = states + introduced.associateBy { it.cardId }
+                db.recordMatchingPresentation(board.wordOrder)
+                matchingSeenIds = matchingSeenIds + board.wordOrder
+                phraseMatchingQueue = pendingPhraseMatch.start(board, content)
+                saveFollowup()
+            },
+            onPair = { left, right, after ->
+                try {
+                    val before = states
+                    val streak = if (left == right) correctStreak + 1 else 0
+                    val session = if (isLocalTraining) null else TrainingSession(followupResumeType(), round, streak, after, phraseMatchingQueue, sentenceRetryPhraseId)
+                    val (nextStates, refresh) = withContext(Dispatchers.IO) { db.withAnswerTransaction {
+                        val updated = db.recordWordMatchingPair(left, right, scheduler, clock.nowMillis(), session, allowLearned = true)
+                        val next = refillAfterAnswer(before, before + updated.associateBy { it.cardId })
+                        next to preparePhraseAvailability(before, next)
+                    } }
+                    states = nextStates
+                    applyPhraseAvailability(refresh)
+                    matchingBoard = after
+                    correctStreak = streak
+                    if (left == right) checkLocalWordsCompleted(before, states)
+                    true
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
+                } catch (error: Exception) {
+                    Log.e("HanziTraining", "Could not save phrase matching pair", error)
+                    false
+                }
+            },
+            onNext = { if (matchingBoard?.complete == true) finishPhraseMatchingField() },
+            onUnavailable = { advanceError = "Не удалось подготовить переводы слов фразы. Выйдите из тренировки и проверьте карточки." },
+            requiredIds = pendingPhraseMatch.remainingIds,
+            correctAnswersRequired = schedulerConfig.correctAnswersPerCycle,
+            aiTemplates = aiTemplates,
+            aiExpressions = { ru.kuzmin.hanzi.training.aiWordExpressions(db.getCardsByIds(it.map { card -> card.id })) },
+            correctCounts = matchingCycleCorrectCounts(states.values, schedulerConfig.correctAnswersPerCycle, clock.nowMillis(), schedulerConfig.reviewStartingCorrectAnswers),
+            learnedIds = learnedMatchingWordIds(states.values, clock.nowMillis()),
+            hanziFontMode = hanziFontMode,
+            previouslyCorrectIds = remember(matchingBoard?.wordOrder?.toSet(), content) {
+                db.getCardsByIds(matchingBoard?.wordOrder.orEmpty())
+                    .filter { it.correctAnswers > 0 }.mapTo(mutableSetOf()) { it.id }
+            },
+        )
+        return
+    }
 
     val currentId = if (isPhraseTraining) phraseQueue.firstOrNull()?.cardId else round.firstOrNull()
     val currentCard = currentId?.let { id -> cards.firstOrNull { it.id == id } }
@@ -1708,8 +2435,16 @@ private fun Training(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                if (isPhraseTraining && cards.isEmpty()) "В этом словаре пока нет карточек со связанными фразами."
+                if (isPhraseTraining && cards.isEmpty() && localTrainingPhrases.isNotEmpty()) tr(
+                    "Фразы найдены: ${localTrainingPhrases.size}, но в каждой пока есть слова, ещё не введённые в обучение. Сначала запустите «Учить → Слова» для этого словаря. После введения всех слов предложения его фраза станет доступна.",
+                    "Phrases found: ${localTrainingPhrases.size}, but each still contains words not yet introduced into learning. Start Learn → Words for this dictionary first. A phrase becomes available once all its words have entered learning.",
+                )
+                else if (isPhraseTraining && cards.isEmpty()) "В этом словаре пока нет карточек со связанными фразами."
                 else if (cards.isEmpty()) "Для выбранного уровня пока нет карточек."
+                else if (currentId != null || activeIds.isNotEmpty()) tr(
+                    "Не удалось загрузить следующую карточку. Выйдите из тренировки и откройте её снова. Прогресс сохранён.",
+                    "Could not load the next card. Leave training and open it again. Your progress is saved.",
+                )
                 else "Все активные карточки ожидают следующего повторения.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1717,27 +2452,169 @@ private fun Training(
         return
     }
 
+    if (type.isWordMatching() && !isPhraseTraining) {
+        val matchingType = type
+        val boardCards = matchingBoard?.wordOrder.orEmpty().toSet()
+        val ordinaryFillers = remember(matchingBoard?.wordOrder?.toSet(), activeIds, cards, languageCode) {
+            val eligible = db.getStandaloneMatchingEligibleIds(activeIds)
+            standaloneMatchingCards(cards, states, activeIds, eligible)
+        }
+        val availableIds = ordinaryFillers.map { it.id }.filter { states[it]?.status?.let { status -> status == CardStatus.LEARNING } ?: true }.toSet()
+        val ordinaryCards = (ordinaryFillers + cards.filter { it.id in boardCards }).distinctBy { it.id }
+        fun finishMatchingBoard() {
+            val played = matchingBoard?.matched.orEmpty()
+            val stack = buildAllowedStack(states.values, clock.nowMillis())
+            db.saveScheduledCards(stack)
+            states = states + stack.associateBy { it.cardId }
+            activeIds = stack.map { it.cardId }
+            cards = loadQueueCards(activeIds)
+            val remaining = round.filter { it !in played && it in activeIds }
+            round = remaining.ifEmpty { scheduler.nextRound(activeIds, currentId, Random(System.nanoTime())) }
+            val next = round.firstOrNull()?.let { id -> cards.firstOrNull { it.id == id } }
+            val vocabulary = wordVocabulary(activeIds)
+            type = trainingExerciseType(next, cards, ExerciseType.WORD_MATCH, soundEnabled && textToSpeech != null,
+                writingCharacters.keys, availableContextExercises(next, contextPhrasePool, vocabulary))
+            matchingBoard = null
+            if (!isLocalTraining) db.saveTrainingSession(TrainingSession(type, round, correctStreak))
+            attemptRevision++
+        }
+        WordMatchingExercise(
+            cards = ordinaryCards.filter { it.id in boardCards || it.id in availableIds },
+            anchorId = currentId, board = matchingBoard, soundEnabled = soundEnabled && textToSpeech != null,
+            onSoundToggle = { if (textToSpeech != null) soundEnabled = !soundEnabled else speechUnavailable = true },
+            pronounce = ::pronounce, onBack = onBack,
+            onReady = { board ->
+                matchingBoard = board
+                states = states + db.getScheduledCardsByIds(board.wordOrder).associateBy { it.cardId }
+                db.recordMatchingPresentation(board.wordOrder)
+                matchingSeenIds = matchingSeenIds + board.wordOrder
+                if (!isLocalTraining) db.saveTrainingSession(TrainingSession(matchingType, round, correctStreak, board))
+            },
+            onPair = { left, right, after ->
+                try {
+                    val before = states
+                    val streak = if (left == right) correctStreak + 1 else 0
+                    val session = if (isLocalTraining) null else TrainingSession(matchingType, round, streak, after)
+                    states = withContext(Dispatchers.IO) { db.withAnswerTransaction {
+                        val updated = db.recordWordMatchingPair(left, right, scheduler, clock.nowMillis(), session, exerciseType = matchingType)
+                        refillAfterAnswer(before, before + updated.associateBy { it.cardId })
+                    } }
+                    if (left == right) checkLocalWordsCompleted(before, states)
+                    correctStreak = streak
+                    matchingBoard = after
+                    true
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
+                } catch (error: Exception) {
+                    Log.e("HanziTraining", "Could not save matching pair", error)
+                    false
+                }
+            },
+            onUnavailable = ::finishMatchingBoard,
+            onNext = { if (matchingBoard?.complete == true) finishMatchingBoard() },
+            correctCounts = matchingCycleCorrectCounts(states.values, schedulerConfig.correctAnswersPerCycle, clock.nowMillis(), schedulerConfig.reviewStartingCorrectAnswers),
+            learnedIds = learnedMatchingWordIds(states.values, clock.nowMillis()),
+            pinyinMode = matchingType == ExerciseType.WORD_PINYIN_MATCH,
+            correctAnswersRequired = schedulerConfig.correctAnswersPerCycle,
+            aiTemplates = aiTemplates,
+            aiExpressions = { ru.kuzmin.hanzi.training.aiWordExpressions(db.getCardsByIds(it.map { card -> card.id })) },
+            hanziFontMode = hanziFontMode,
+            previouslyCorrectIds = remember(matchingBoard?.wordOrder?.toSet(), ordinaryCards) {
+                db.getCardsByIds(matchingBoard?.wordOrder.orEmpty())
+                    .filter { it.correctAnswers > 0 }.mapTo(mutableSetOf()) { it.id }
+            },
+        )
+        return
+    }
+
     // The answers must stay unchanged after a choice triggers recomposition.
-    val sameSetCards = remember(currentId, languageCode) { db.getCardsFromSameSet(currentId, languageCode) }
+    val wordFontAllowed = !type.isContextExercise() && type != ExerciseType.WRITE_HANZI
+    val handwrittenWord = remember(currentId, type, attemptRevision, hanziFontMode) {
+        wordFontAllowed && handwrittenHanzi(hanziFontMode,
+            hanziFontMode != HanziFontMode.MIXED || db.getCardsByIds(listOf(currentId)).any { it.correctAnswers > 0 }, Random.nextBoolean())
+    }
+    val wordFont = if (!wordFontAllowed) null else if (handwrittenWord) HandwrittenHanziFont else FontFamily.Default
+    val sameSetCards = remember(currentId, languageCode, contentRevision) { db.getCardsFromSameSet(currentId, languageCode) }
+    val fallbackAnswerCards = remember(db, languageCode, contentRevision) { lazy {
+        (db.getKnownPhraseCards(1, emptySet(), languageCode) + db.getTrainingCards(1, languageCode)).distinctBy { it.id }
+    } }
+    val excludedDistractorHanzi = remember(isWordDrill, initialCards) {
+        if (isWordDrill) initialCards.mapTo(mutableSetOf()) { ru.kuzmin.hanzi.data.cardHanziKey(it.hanzi) } else emptySet()
+    }
     val rotationCards = cards.filter { it.id in activeIds }
     val phrasePool = contextPhrasePool
-    val knownPhraseCards = remember(firstHskLevel, activeIds, states, languageCode, isPhraseTraining, cards, localPhraseKnownCards) {
-        if (isPhraseTraining) localPhraseKnownCards else db.getKnownPhraseCards(firstHskLevel, activeIds.toSet(), languageCode)
+    val knownPhraseCards = remember(firstHskLevel, activeIds, states, languageCode, isPhraseTraining, cards, sessionPhraseVocabulary) {
+        if (voluntaryReview) PhraseVocabulary() else if (isPhraseTraining) sessionPhraseVocabulary else wordVocabulary(activeIds)
     }
-    val contextExercisePreview = CONTEXT_EXERCISES_DEBUG_MODE && phrasePool.isNotEmpty()
+    val contextExercisePreview = !isWordDrill && CONTEXT_EXERCISES_DEBUG_MODE && phrasePool.isNotEmpty()
     val phrasePresentationCounts = remember(currentId, type) { db.getPhrasePresentationCounts() }
     var phraseOrderProgressRevision by remember { mutableIntStateOf(0) }
-    val phraseOrderStreaks = remember(phraseOrderProgressRevision) { db.getSentenceOrderStreaks() }
+    val phraseOrderStreaks = remember(phraseOrderProgressRevision) { db.getSentenceOrderLevels() }
+    val fullAssemblyPhraseIds = remember(phraseOrderProgressRevision) { db.getFullAssemblyPhraseIds() }
     var phraseLearningProgressRevision by remember { mutableIntStateOf(0) }
     val phraseLearningStreaks = remember(phraseLearningProgressRevision) { db.getPhraseLearningStreaks() }
-    var phraseTrainingProgressRevision by remember { mutableIntStateOf(0) }
-    val phraseTrainingProgress = remember(phraseTrainingProgressRevision, localTrainingSetId) {
-        localTrainingSetId?.let(db::getPhraseTrainingProgress).orEmpty()
-    }
+    val phrasesById = remember(phrasePool) { phrasePool.associateBy { it.id } }
     val phraseTrainingPhrase = if (isPhraseTraining) phraseQueue.firstOrNull()?.let { entry ->
-        phrasePool.firstOrNull { it.id == entry.phraseId }
+        phrasesById[entry.phraseId]
     } else null
-    fun advancePhraseQueue(queue: List<PhraseQueueEntry>, correct: Boolean): List<PhraseQueueEntry> {
+    // Freeze the random template and choices until the next attempt, including after Check.
+    var retainedQuestion by remember(currentId, type, attemptRevision) { mutableStateOf<TrainingQuestion?>(null) }
+    val question = remember(currentId, type, attemptRevision, cards, activeIds, phrasePool, knownPhraseCards, phrasePresentationCounts, phraseOrderStreaks, phraseTrainingPhrase, isPhraseTraining, sentenceRetryPhraseId, retainedQuestion) {
+        if (retainedQuestion != null) checkNotNull(retainedQuestion)
+        else if (!isPhraseTraining && !isWordDrill && type == ExerciseType.SENTENCE_ORDER &&
+            states[currentCard.id]?.let(db::prepareConsolidation)?.consolidationStep == 2 &&
+            db.consolidationPlan(currentCard.id).phrases.isNotEmpty()) {
+            makeContextQuestion(currentCard,type,db.consolidationPlan(currentCard.id).phrases,
+                knownPhraseCards,phrasePresentationCounts,phraseOrderStreaks)
+        }
+        else if (isPhraseTraining && phraseTrainingPhrase != null) {
+            makeContextQuestion(currentCard, ExerciseType.SENTENCE_ORDER, listOf(phraseTrainingPhrase), knownPhraseCards, phrasePresentationCounts, phraseOrderStreaks,
+                sentenceWordsOverride = phraseWords(phraseTrainingPhrase, knownPhraseCards))
+        } else if (type == ExerciseType.SENTENCE_ORDER && sentenceRetryPhraseId != null &&
+            linkedPhrases(currentCard, phrasePool.filter { it.id == sentenceRetryPhraseId }, ExerciseType.SENTENCE_ORDER).isNotEmpty()) {
+            makeContextQuestion(currentCard, type, phrasePool.filter { it.id == sentenceRetryPhraseId }, knownPhraseCards, phrasePresentationCounts, phraseOrderStreaks)
+        } else if (type == ExerciseType.SENTENCE_TRANSLATION) {
+            val eligible = linkedPhrases(currentCard, russianPhrasePool, type).filter {
+                phraseCanBeRead(it, knownPhraseCards) && translationWords(it.translation).size >= 2 &&
+                    translationAllowed(it, clock.nowMillis())
+            }
+            val candidates = eligible.filter { sentenceRetryPhraseId == null || it.id == sentenceRetryPhraseId }.ifEmpty { eligible }
+            val phrase = candidates.minWithOrNull(compareBy<DictionaryPhrase> { phrasePresentationCounts[it.id] ?: 0 }
+                .thenBy { it.textKey }.thenBy { it.number })
+            if (phrase == null) makeQuestion(currentCard, rotationCards, sameSetCards, cards, ExerciseType.HANZI_TO_TRANSLATION,
+                fallbackAnswerCards = { fallbackAnswerCards.value }, excludedDistractorHanzi = excludedDistractorHanzi)
+            else {
+                val donorSet = localTrainingSetId ?: phrase.setId
+                val task = makeTranslationTask(phrase.translation, db.getSentenceTranslationLevel(phrase.id),
+                    russianPhrasePool.filter { it.setId == donorSet && it.id != phrase.id }.map { it.translation },
+                    { commonTranslationPhrases.value.filter { it.id != phrase.id }.map { it.translation } })
+                TrainingQuestion(currentCard, type, phrase.content, task.words.joinToString(" "), emptyList(),
+                    phrase = phrase, orderingTokens = task.tokens, orderingAnswerSize = task.answerSize, sentenceOrderTask = task)
+            }
+        } else makeQuestion(currentCard, rotationCards, sameSetCards, cards, type, soundEnabled && textToSpeech != null, writingCharacters.keys, phrasePool, knownPhraseCards, phrasePresentationCounts, phraseOrderStreaks,
+            fallbackAnswerCards = { fallbackAnswerCards.value },
+            excludedDistractorHanzi = excludedDistractorHanzi,
+            writingCharacterFor = { characters ->
+                val unfinished = if(states[currentCard.id]?.let(db::prepareConsolidation)?.consolidationStep == 2)
+                    db.consolidationPlan(currentCard.id).writing else emptyList()
+                selectWritingCharacter(characters.filter { it in unfinished }.ifEmpty { characters }, db::getWritingProgress) {
+                writingCharacters.getValue(it).strokes.size
+            } }) { hanzi ->
+            db.getWritingProgress(hanzi).requiredTailStrokes
+        }
+    }
+    val feedbackCard = cards.firstOrNull { it.id == question.card.id } ?: question.card
+    val feedbackPhrase = (if (question.type == ExerciseType.SENTENCE_TRANSLATION) russianPhrasePool else phrasePool)
+        .firstOrNull { it.id == question.phrase?.id } ?: question.phrase
+    val queuePhraseWordIds = remember(initialPhraseQueue, phrasesById, question.phrase?.id, localTrainingMode, attemptRevision) {
+        if (localTrainingMode == LocalTrainingMode.NEW_PHRASES) db.getPhraseWordCardIds(
+            initialPhraseQueue.mapNotNull { phrasesById[it.phraseId] }, knownPhraseCards)
+        else question.phrase?.let { mapOf(it.id to it.linkedCardIds) }.orEmpty()
+    }
+    val linkedWordStates = remember(queuePhraseWordIds, attemptRevision) {
+        db.getScheduledCardsByIds(queuePhraseWordIds.values.flatten().distinct()).associateBy { it.cardId }
+    }
+    fun advancePhraseQueue(queue: List<PhraseQueueEntry>, correct: Boolean,
+        wordStates: Map<Long, ScheduledCard>): List<PhraseQueueEntry> {
         val current = queue.firstOrNull() ?: return emptyList()
         val tail = queue.drop(1)
         return when (localTrainingMode) {
@@ -1746,21 +2623,19 @@ private fun Training(
                 listOf(current) + tail + if (alreadyQueued) emptyList() else listOf(current)
             }
             LocalTrainingMode.NEW_PHRASES -> {
-                val afterAnswer = if (correct) (phraseLearningStreaks[current.phraseId] ?: 0) + 1 else 0
-                if (correct && afterAnswer >= phraseCorrectAnswersRequired) tail
-                else if (correct) tail + current
-                else listOf(current) + tail
+                val fullyAssembled = current.phraseId in fullAssemblyPhraseIds || question.sentenceOrderTask?.isFullAssembly == true
+                val wordsLearned = phraseWordsLearned(queuePhraseWordIds[current.phraseId].orEmpty(),
+                    (linkedWordStates + wordStates).values, clock.nowMillis())
+                val next = advanceNewPhraseQueue(queue, correct, fullyAssembled && wordsLearned) { it.phraseId }
+                if (!correct) next else {
+                    val assembled = if (question.sentenceOrderTask?.isFullAssembly == true)
+                        fullAssemblyPhraseIds + current.phraseId else fullAssemblyPhraseIds
+                    val remaining = remainingNewPhraseIds(next.map { it.phraseId }, assembled, queuePhraseWordIds,
+                        (linkedWordStates + wordStates).values, clock.nowMillis()).toSet()
+                    next.filter { it.phraseId in remaining }
+                }
             }
             LocalTrainingMode.WORDS -> tail
-        }
-    }
-    // Sound is a presentation setting, not part of a task.  Including it here
-    // regenerated random distractors every time the top sound button changed.
-    val question = remember(currentId, type, cards, activeIds, phrasePool, knownPhraseCards, phrasePresentationCounts, phraseOrderStreaks, phraseTrainingPhrase, isPhraseTraining) {
-        if (isPhraseTraining && phraseTrainingPhrase != null) {
-            makeContextQuestion(currentCard, ExerciseType.SENTENCE_ORDER, listOf(phraseTrainingPhrase), knownPhraseCards, phrasePresentationCounts, phraseOrderStreaks)
-        } else makeQuestion(currentCard, rotationCards, sameSetCards, cards, type, soundEnabled && textToSpeech != null, writingCharacters.keys, phrasePool, knownPhraseCards, phrasePresentationCounts, phraseOrderStreaks) { hanzi ->
-            db.getWritingProgress(currentId ?: 0L, hanzi).requiredTailStrokes
         }
     }
     // A phrase may disappear from a local training pool while a question is
@@ -1770,40 +2645,53 @@ private fun Training(
         if (type != question.type) type = question.type
     }
     val schedule = states[currentId]
+    val fixedWordChoices = question.phrase == null && question.options.isNotEmpty() && question.type != ExerciseType.WRITE_HANZI
     var selected by remember(currentId, type, attemptRevision) { mutableStateOf<String?>(null) }
     var writingCorrectCredit by remember(currentId, type, attemptRevision) { mutableIntStateOf(0) }
-    var orderedTokens by remember(currentId, type, attemptRevision) { mutableStateOf(emptyList<String>()) }
+    var sentenceSlots by remember(currentId, type, attemptRevision) { mutableStateOf(ru.kuzmin.hanzi.training.SentenceSlots()) }
+    val orderedTokens = sentenceSlots.chosen
     val isCorrect = selected == question.correctAnswer
     val remainingPhraseExercises = if (!isPhraseTraining) {
         0
     } else {
-        val projectedQueue = if (selected == null) phraseQueue else advancePhraseQueue(phraseQueue, isCorrect)
+        val projectedWordStates = if (isCorrect) {
+            val credited = question.phrase?.let { db.getSentenceOrderCreditedCardIds(it.id,
+                checkNotNull(question.sentenceOrderTask).missingWords) }.orEmpty().toSet()
+            (linkedWordStates + states).mapValues { (id, state) ->
+                if (id in credited) scheduler.answerPhraseMatching(state, true, clock.nowMillis()) else state
+            }
+        } else states
+        val projectedQueue = if (selected == null) phraseQueue else advancePhraseQueue(phraseQueue, isCorrect, projectedWordStates)
         if (localTrainingMode == LocalTrainingMode.NEW_PHRASES) {
-            val answeredPhraseId = phraseQueue.firstOrNull()?.phraseId
-            projectedQueue
-                .distinctBy { it.phraseId }
-                .sumOf { entry ->
-                    val streak = when {
-                        selected != null && entry.phraseId == answeredPhraseId ->
-                            if (isCorrect) (phraseLearningStreaks[entry.phraseId] ?: 0) + 1 else 0
-                        else -> phraseLearningStreaks[entry.phraseId] ?: 0
-                    }
-                    (phraseCorrectAnswersRequired - streak).coerceAtLeast(0)
-                }
+            projectedQueue.distinctBy { it.phraseId }.size
         } else projectedQueue.size
     }
-    val storedPhraseCorrect = question.phrase?.id?.let { phraseLearningStreaks[it] ?: 0 } ?: 0
+    val storedPhraseCorrect = question.phrase?.id?.let {
+        if (type == ExerciseType.SENTENCE_TRANSLATION) db.getSentenceTranslationLevel(it) else phraseLearningStreaks[it] ?: 0
+    } ?: 0
     // Recording happens after the learner proceeds to the next question. Show
     // the pending result immediately after tapping "Check" as well.
     val displayedPhraseCorrect = if (question.type.isContextExercise() && selected != null) {
-        if (isCorrect) storedPhraseCorrect + 1 else 0
+        if (type == ExerciseType.SENTENCE_TRANSLATION) translationLevelAfterAnswer(storedPhraseCorrect,
+            checkNotNull(question.sentenceOrderTask).words.size, isCorrect)
+        else if (isCorrect) storedPhraseCorrect + 1 else 0
     } else storedPhraseCorrect
     val displayedCycleCorrect = when {
         selected == null -> schedule?.cycleCorrect ?: 0
+        type == ExerciseType.WRITE_HANZI && writingCorrectCredit == -1 -> schedule?.let { ru.kuzmin.hanzi.training.writingHintResult(it).cycleCorrect } ?: 0
         isCorrect -> (schedule?.cycleCorrect ?: 0) + 1
+        isPhraseTraining -> schedule?.cycleCorrect ?: 0
+        type == ExerciseType.SENTENCE_TRANSLATION -> schedule?.cycleCorrect ?: 0
         else -> 0
     }
     val scrollState = rememberScrollState()
+    queuePreviewContext?.let { context -> TrainingQueueDialog(
+        context, currentCard.id,
+        repeatCurrent = !isWordDrill && !voluntaryReview && selected != null && !isCorrect &&
+            !(type == ExerciseType.WRITE_HANZI && writingCorrectCredit in setOf(-1, -2)),
+        currentCorrect = displayedCycleCorrect.takeIf { selected != null }, db = db, languageCode = languageCode,
+        config = schedulerConfig, now = clock.nowMillis(), onDismiss = { queuePreviewContext = null },
+    ) }
     if (showTrainingInfo) {
         val storedDetails = db.getCardLearningDetails(currentCard.id)
         val currentSchedule = states[currentCard.id]
@@ -1811,7 +2699,11 @@ private fun Training(
             !isPhraseTraining && selected != null && question.type != ExerciseType.WRITE_HANZI &&
             currentSchedule?.status == CardStatus.LEARNING
         ) {
-            val projected = scheduler.answer(currentSchedule, isCorrect, clock.nowMillis())
+            val projected = if (type == ExerciseType.SENTENCE_TRANSLATION) {
+                if (isCorrect) scheduler.answerPhraseMatching(currentSchedule, true, clock.nowMillis()) else currentSchedule
+            } else if(type == ExerciseType.WRITE_HANZI || !type.isContextExercise()) {
+                db.answerIndividual(scheduler,currentSchedule,isCorrect,clock.nowMillis(),type)
+            } else scheduler.answer(db.prepareConsolidation(currentSchedule), isCorrect, clock.nowMillis())
             storedDetails.copy(
                 schedule = projected,
                 reviewDueInMillis = if (projected.status == CardStatus.REVIEW_WAITING) (projected.nextReviewAt - clock.nowMillis()).coerceAtLeast(0) else 0,
@@ -1824,9 +2716,65 @@ private fun Training(
         stackPosition = activeIds.indexOf(currentCard.id).takeIf { it >= 0 }?.plus(1),
         safeForExercise = true,
         correctAnswersRequired = schedulerConfig.correctAnswersPerCycle,
+        speechWarmupEnabled = speechWarmupEnabled,
         dismiss = { showTrainingInfo = false },
         )
     }
+    fun refreshEditedContent() {
+        cards = db.getCardsByIds(cards.map { it.id }, languageCode)
+        if (isPhraseTraining) {
+            sessionTrainingPhrases = uniquePhrasesByContent(db.getPhraseTrainingPhrases(
+                checkNotNull(localTrainingSetId), languageCode, phraseTrainingUserTextsOnly), preferredSetId = localTrainingSetId)
+            sessionPhraseVocabulary = PhraseVocabulary(db.getKnownPhraseCards(firstHskLevel, emptySet(), languageCode).map { it.hanzi })
+            cards = loadQueueCards(db.getPhraseTrainingCards(localTrainingSetId, languageCode, phraseTrainingUserTextsOnly).map { it.id })
+        }
+        contentRevision++
+        trainingEditError = null
+    }
+    editingTrainingCard?.let { original -> CardDialog(
+        card = original,
+        englishTranslation = db.getCardTranslation(original.id, AppLanguage.ENGLISH.code).orEmpty(),
+        errorText = trainingEditError,
+        dismiss = { editingTrainingCard = null; trainingEditError = null },
+    ) { h, p, t, en, n, partOfSpeech ->
+        try {
+            val edited = original.copy(hanzi = h, pinyin = p, translation = t, note = n, partOfSpeech = partOfSpeech)
+            if (original.isSystem) {
+                val owner = localTrainingSetId?.takeIf { original.id in localSetCardIds }
+                    ?: db.getSets().first { original.id in db.getSetCardIds(it.id) }.id
+                db.updateSystemCard(owner, edited, en)
+            } else {
+                require(db.findCardsByHanzi(h).none { it.id != original.id && cardReadingKey(it.pinyin) == cardReadingKey(p) }) {
+                    "Карточка с таким словом и пиньинем уже существует."
+                }
+                db.updateCard(edited)
+                db.saveCardTranslation(original.id, AppLanguage.ENGLISH.code, en)
+            }
+            refreshEditedContent()
+            editingTrainingCard = null
+        } catch (error: IllegalArgumentException) { trainingEditError = error.message }
+    } }
+    editingTrainingPhrase?.let { original -> PhraseDialog(
+        phrase = original, setId = original.setId,
+        cards = (db.getCards(original.setId) + db.getCardsByIds(original.linkedCardIds)).distinctBy { it.id },
+        dismiss = { editingTrainingPhrase = null; trainingEditError = null },
+        save = { edited, ids ->
+            db.savePhrase(edited, ids, if (question.type == ExerciseType.SENTENCE_TRANSLATION) "ru" else languageCode)
+            refreshEditedContent()
+            editingTrainingPhrase = null
+        },
+    ) }
+    trainingImportSetId?.let { targetSetId -> ImportDialog(
+        dismiss = { trainingImportSetId = null; trainingEditError = null },
+        dictionaryName = db.getSets().firstOrNull { it.id == targetSetId }?.name,
+        errorText = trainingEditError,
+    ) { rows, correctTranslation ->
+        try {
+            db.importCardListRows(targetSetId, rows, correctTranslation)
+            refreshEditedContent()
+            trainingImportSetId = null
+        } catch (error: Exception) { trainingEditError = error.message ?: "Не удалось импортировать список." }
+    } }
     fun manageCurrentCard(action: CardManagementAction) {
         if (isAdvancing) return
         val cardId = currentId ?: return
@@ -1855,31 +2803,32 @@ private fun Training(
                         )
                     }
                     var nextStates = stateBeforeChange + (changed.cardId to changed)
+                    reviewHistoryCache.remove(cardId)
                     db.saveScheduledCards(listOf(changed))
                     val stack = buildAllowedStack(nextStates.values, now)
                     nextStates = nextStates + stack.associateBy { it.cardId }
                     db.saveScheduledCards(stack)
                     val nextActiveIds = stack.map { it.cardId }
+                    val nextCards = loadQueueCards(nextActiveIds)
                     val remaining = roundBeforeChange.drop(1).filter { it in nextActiveIds }
                     val nextRound = if (remaining.isNotEmpty()) remaining else {
                         scheduler.nextRound(nextActiveIds, cardId, Random(System.nanoTime()))
                     }
-                    val nextCard = nextRound.firstOrNull()?.let { id -> cards.firstOrNull { it.id == id } }
+                    val nextCard = nextRound.firstOrNull()?.let { id -> nextCards.firstOrNull { it.id == id } }
                     val deferredAfterChange = deferredBeforeChange - cardId
-                    val availableContext = availableContextExercises(
-                        nextCard,
-                        phrasePool,
-                        db.getKnownPhraseCards(firstHskLevel, nextActiveIds.toSet(), languageCode),
-                    )
+                    val nextVocabulary = wordVocabulary(nextActiveIds,nextStates)
+                    val availableContext = availableContextExercises(nextCard, phrasePool, nextVocabulary)
                     val nextType = if (contextExercisePreview) {
-                        nextContextExerciseType(typeBeforeChange, nextCard, phrasePool, db.getKnownPhraseCards(firstHskLevel, nextActiveIds.toSet(), languageCode))
-                            ?: exerciseTypeFor(nextCard, cards, typeBeforeChange, audioExercisesEnabled, writingCharacters.keys, availableContext)
+                        nextContextExerciseType(typeBeforeChange, nextCard, phrasePool, nextVocabulary)
+                            ?: trainingExerciseType(nextCard, nextCards, typeBeforeChange, audioExercisesEnabled, writingCharacters.keys, availableContext, nextStates)
                     } else {
-                        exerciseTypeFor(nextCard, cards, typeBeforeChange, audioExercisesEnabled, writingCharacters.keys, availableContext)
+                        trainingExerciseType(nextCard, nextCards, typeBeforeChange, audioExercisesEnabled, writingCharacters.keys, availableContext, nextStates)
                     }
                     if (!isLocalTraining) db.saveTrainingSession(TrainingSession(nextType, nextRound, correctStreak))
-                    TrainingAdvance(nextStates, nextActiveIds, nextRound, nextType, correctStreak, deferredAfterChange)
+                    TrainingAdvance(nextStates, nextActiveIds, nextRound, nextType, correctStreak, deferredAfterChange, cards = nextCards)
                 }
+                advance.cards?.let { cards = it }
+                sentenceRetryPhraseId = null // Explicit card management abandons its pending correction.
                 states = advance.states
                 activeIds = advance.activeIds
                 round = advance.round
@@ -1899,56 +2848,51 @@ private fun Training(
             withContext(Dispatchers.IO) { db.recordPhrasePresentation(phraseId) }
         }
     }
-    LaunchedEffect(currentId, type, question.writingPromptSource, soundEnabled, textToSpeech) {
-        if ((type.isAudioExercise() || question.writingPromptSource == WritingPromptSource.AUDIO) && soundEnabled && textToSpeech != null) pronounce(question.card.hanzi)
+    LaunchedEffect(currentId, type, attemptRevision, question.writingPromptSource, soundEnabled, textToSpeech) {
+        if (selected == null && type.hasSpokenPrompt(question.writingPromptSource) && soundEnabled && textToSpeech != null) pronounce(question.card.hanzi)
     }
     LaunchedEffect(currentId, selected, soundEnabled, textToSpeech) {
-        if (selected != null && soundEnabled && textToSpeech != null) {
-            // In sentence assembly, the feedback is the completed sentence.
-            // Pronouncing only the target card here would interrupt the user
-            // just when they need to hear the phrase as a whole.
-            pronounce(
-                if (type == ExerciseType.SENTENCE_ORDER) question.phrase?.content ?: question.card.hanzi
-                else question.card.hanzi,
-            )
+        if (selected != null && !type.isAssemblyExercise() && soundEnabled && textToSpeech != null) {
+            pronounce(question.card.hanzi)
         }
     }
-    BoxWithConstraints(Modifier.fillMaxSize().padding(20.dp)) {
-        val viewportHeight = maxHeight
-        Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
-            // This inner column occupies at least the viewport. SpaceBetween keeps
-            // the answers and the next-card button in a stable bottom position;
-            // it simply grows and becomes scrollable on smaller screens.
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = viewportHeight),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(20.dp).testTag("training.card.${currentCard.id}")) {
+        Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().testTag("training.header"), verticalAlignment = Alignment.CenterVertically) {
             BackButton(onBack)
-            Text(
+            if (!isPhraseTraining && !voluntaryReview) Text(
                 "$displayedCycleCorrect. ",
-                modifier = Modifier.padding(start = 10.dp),
+                modifier = Modifier.padding(start = 10.dp).testTag("training.wordCycleCounter"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
             )
+            if (isWordDrill || voluntaryReview) Text(tr("Осталось: ${round.size}", "Left: ${round.size}"),
+                modifier = Modifier.testTag(if (voluntaryReview) "review.remaining" else "training.wordDrill.remaining"), style = MaterialTheme.typography.bodySmall)
             if (question.type.isContextExercise()) Text(
                 "$displayedPhraseCorrect. ",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
             )
             if (isPhraseTraining) Text(
-                tr("Осталось: $remainingPhraseExercises", "Left: $remainingPhraseExercises"),
+                if (localTrainingMode == LocalTrainingMode.NEW_PHRASES) tr("Новых фраз: $remainingPhraseExercises", "New phrases: $remainingPhraseExercises")
+                else tr("Осталось: $remainingPhraseExercises", "Left: $remainingPhraseExercises"),
                 modifier = Modifier.padding(start = 0.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
             )
             Spacer(Modifier.weight(1f))
+            if (selected != null) ExerciseCommentButton(aiTemplates,
+                answerContext={ ru.kuzmin.hanzi.training.aiAnswerContext(question,selected,orderedTokens,writingCorrectCredit) }) {
+                val phrase = question.phrase?.let { original -> db.getPhrases(original.setId, "ru").firstOrNull { it.id == original.id } ?: original }
+                ru.kuzmin.hanzi.training.aiExerciseExpressions(question.copy(
+                    phrase = phrase), db.getCardsByIds(ru.kuzmin.hanzi.training.aiExerciseWordCards(question).map { it.id }))
+            }
+            Spacer(Modifier.width(8.dp))
             Button(
                 onClick = {
                     soundEnabled = if (soundEnabled) false else textToSpeech != null
                     if (!soundEnabled && selected == null && type.isAudioExercise()) {
-                        type = exerciseTypeFor(currentCard, cards, type, audioExercisesEnabled = false, writableHanzi = writingCharacters.keys)
+                        type = trainingExerciseType(currentCard, cards, type, audioExercisesEnabled = false, writableHanzi = writingCharacters.keys)
                     }
                 },
                 modifier = Modifier.size(34.dp),
@@ -1967,12 +2911,48 @@ private fun Training(
                         showCardManagement = !showCardManagement
                         showTrainingInfo = false
                     },
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(34.dp).testTag("training.manage"),
                     shape = CircleShape,
                     contentPadding = PaddingValues(0.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C9EEB), contentColor = Color.White),
                 ) { Text("⚙", fontSize = 16.sp) }
                 DropdownMenu(expanded = showCardManagement, onDismissRequest = { showCardManagement = false }) {
+                    if (!isPhraseTraining && question.phrase == null && queueContext?.invoke()?.phraseMode != true) {
+                        DropdownMenuItem(
+                            text = { Text(tr("Показать очередь", "Show queue")) },
+                            modifier = Modifier.testTag("training.showQueue"), enabled = !isAdvancing,
+                            onClick = {
+                                showCardManagement = false
+                                val context = queueContext?.invoke() ?: ru.kuzmin.hanzi.training.TrainingQueueContext(
+                                    activeIds, round, localTrainingSetName)
+                                queuePreviewContext = if (isWordDrill) context.copy(
+                                    stackIds = (context.stackIds + round).distinct(),
+                                    roundIds = (round + context.roundIds).distinct()) else context
+                            },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(tr("Редактировать", "Edit")) },
+                        modifier = Modifier.testTag("training.edit"),
+                        enabled = !isAdvancing,
+                        onClick = {
+                            showCardManagement = false
+                            trainingEditError = null
+                            retainedQuestion = question
+                            if (question.phrase != null) editingTrainingPhrase = feedbackPhrase
+                            else editingTrainingCard = db.getCardsByIds(listOf(currentCard.id)).single()
+                        },
+                    )
+                    DropdownMenuItem(text = { Text(tr("Импорт списка", "Import list")) },
+                        modifier = Modifier.testTag("training.importList"), enabled = !isAdvancing,
+                        onClick = {
+                            retainedQuestion = question
+                            showCardManagement = false
+                            trainingEditError = null
+                            trainingImportSetId = localTrainingSetId ?: learningUserSetId ?: question.phrase?.setId
+                                ?: db.getSets().first { currentCard.id in db.getSetCardIds(it.id) }.id
+                        })
+                    if (!isPhraseTraining && !voluntaryReview) {
                     DropdownMenuItem(
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -2000,10 +2980,11 @@ private fun Training(
                         },
                         onClick = { manageCurrentCard(CardManagementAction.REVIEW_IN_THIRTY_TWO_DAYS) },
                     )
+                    }
                 }
             }
             Spacer(Modifier.width(8.dp))
-            Button(
+            if (!isPhraseTraining) Button(
                 onClick = { showTrainingInfo = true; showCardManagement = false },
                 modifier = Modifier.size(34.dp),
                 shape = CircleShape,
@@ -2011,6 +2992,21 @@ private fun Training(
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C9EEB), contentColor = Color.White),
             ) { Text("i", fontWeight = FontWeight.Bold) }
         }
+        val consolidationStep = remember(currentId,states,attemptRevision) { states[currentCard.id]?.let(db::prepareConsolidation)?.consolidationStep ?: 0 }
+        if(!isPhraseTraining && consolidationStep in 1..2) {
+            Text(tr("Закрепление · $consolidationStep/2", "Consolidation · $consolidationStep/2"),
+                style=MaterialTheme.typography.labelSmall,modifier=Modifier.testTag("training.consolidation"))
+        }
+        if (fixedWordChoices) BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val contentHeight = maxHeight
+            Column(Modifier.fillMaxSize().verticalScroll(scrollState).testTag("training.content")) {
+                FixedWordChoiceBody(question, selected, feedbackCard, wordFont, handwrittenWord,
+                    soundEnabled && textToSpeech != null,
+                    onAnswer = { answer -> if (selected == null) { retainedQuestion = question; selected = answer } },
+                    pronounce = ::pronounce, modifier = Modifier.fillMaxWidth().height(contentHeight))
+            }
+        } else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState).testTag("training.content"),
+            horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(16.dp))
         Text(
             if (type == ExerciseType.WRITE_HANZI) {
@@ -2042,31 +3038,47 @@ private fun Training(
                 }
             }
         } else {
-            if (type != ExerciseType.SENTENCE_ORDER && question.phrase?.content?.contains(question.correctAnswer) == false) {
+            if (!type.isAssemblyExercise() && question.phrase?.content?.contains(question.correctAnswer) == false) {
                 Text(question.phrase.content, fontSize = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             Text(
-                displayHanzi(if (type == ExerciseType.SENTENCE_ORDER) question.phrase?.translation ?: question.question else question.question),
+                displayHanzi(question.question),
                 fontSize = if (question.phrase != null) 22.sp else if (type.hanziIsQuestion()) 76.sp else 34.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("training.question").semantics { handwrittenHanziStyle = handwrittenWord },
+                fontFamily = wordFont,
             )
+            if (type.isSpokenPinyinPrompt() && soundEnabled && textToSpeech != null) {
+                OutlinedButton(onClick = { pronounce(question.card.hanzi) }, modifier = Modifier.testTag("training.prompt.replay")) {
+                    Text(tr("🔊 Прослушать ещё раз", "🔊 Listen again"))
+                }
+            }
+            if (type == ExerciseType.SENTENCE_TRANSLATION) OutlinedButton(
+                onClick = { pronounce(question.phrase?.content.orEmpty()) }, enabled = soundEnabled && textToSpeech != null,
+            ) { Text(tr("🔊 Прослушать фразу", "🔊 Listen to sentence")) }
         }
         if (selected != null) {
             Spacer(Modifier.height(14.dp))
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    if (!isPhraseTraining) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(displayHanzi(question.card.hanzi), fontSize = 28.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                        OutlinedButton(onClick = { pronounce(question.card.hanzi) }, enabled = soundEnabled) { Text("🔊 Повторить") }
+                        if (wordFontAllowed) HanziFontComparison(feedbackCard.hanzi, Modifier.weight(1f))
+                        else Text(displayHanzi(feedbackCard.hanzi), fontSize = 28.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        val replayDescription = tr("Озвучить слово", "Play word")
+                        OutlinedButton(onClick = { pronounce(feedbackCard.hanzi) }, enabled = soundEnabled,
+                            modifier = Modifier.size(48.dp).testTag("training.word.replay").semantics { contentDescription = replayDescription },
+                            contentPadding = PaddingValues(0.dp)) { Text("🔊") }
                     }
-                    Text(question.card.pinyin, fontWeight = FontWeight.Medium)
-                    Text(question.card.translation)
-                    if (question.card.note.isNotBlank()) {
-                        Text(question.card.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(feedbackCard.pinyin, fontWeight = FontWeight.Medium)
+                    Text(feedbackCard.translation)
+                    if (feedbackCard.note.isNotBlank()) {
+                        Text(feedbackCard.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    question.phrase?.let { phrase ->
-                        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    }
+                    feedbackPhrase?.let { phrase ->
+                        if (!isPhraseTraining) HorizontalDivider(Modifier.padding(vertical = 6.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("Фраза", "Phrase"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                             OutlinedButton(onClick = { pronounce(phrase.content) }, enabled = soundEnabled && textToSpeech != null) {
@@ -2075,7 +3087,9 @@ private fun Training(
                         }
                         Text(phrase.content)
                         if (phrase.pinyin.isNotBlank()) Text(phrase.pinyin, style = MaterialTheme.typography.bodySmall)
-                        if (phrase.translation.isNotBlank()) Text(phrase.translation, style = MaterialTheme.typography.bodySmall)
+                        if (phrase.translation.isNotBlank()) {
+                            Text(phrase.translation, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
@@ -2087,8 +3101,6 @@ private fun Training(
             )
         }
         if (selected != null && type == ExerciseType.WRITE_HANZI) Spacer(Modifier.height(18.dp))
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
         if (type == ExerciseType.WRITE_HANZI) {
             question.writingHanzi?.let(writingCharacters::get)?.let { writingCharacter -> key(currentId, type) {
                 WritingAnswerField(
@@ -2096,60 +3108,15 @@ private fun Training(
                     requiredTailStrokes = question.writingRequiredTailStrokes,
                     modifier = Modifier.fillMaxWidth(),
                     onCompleted = { credit ->
+                        retainedQuestion = question
                         writingCorrectCredit = credit
                         selected = if (credit > 0) question.correctAnswer else "__writing_failed__"
                     },
                 )
             } }
-        } else if (type == ExerciseType.SENTENCE_ORDER) {
-            val distractorCount = (question.orderingTokens.size - question.orderingAnswerSize).coerceAtLeast(0)
-            val orderingInstruction = if (distractorCount == 0) {
-                tr("Нажимайте фрагменты по порядку", "Tap the fragments in order")
-            } else {
-                tr(
-                    "Нажимайте фрагменты по порядку ($distractorCount ${if (distractorCount == 1) "лишний" else "лишних"} ${pluralNoun(distractorCount, "фрагмент", "фрагмента", "фрагментов", "extra fragment", "extra fragments")})",
-                    "Tap the fragments in order ($distractorCount extra)",
-                )
-            }
-            BasicText(
-                text = when {
-                    orderedTokens.isEmpty() -> AnnotatedString(orderingInstruction)
-                    selected != null -> sentenceOrderAnswerText(orderedTokens)
-                    else -> AnnotatedString(orderedTokens.joinToString(separator = "") { it.substringAfter('|') })
-                },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                style = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center),
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                question.orderingTokens.forEach { token ->
-                    // Keep chosen fragments in their original position so the
-                    // learner can see what has already been used.  They become
-                    // inactive until Clear restores the complete token set.
-                    OutlinedButton(
-                        onClick = { orderedTokens = orderedTokens + token },
-                        enabled = token !in orderedTokens && selected == null,
-                    ) {
-                        Text(token.substringAfter('|'), fontSize = 20.sp)
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { orderedTokens = emptyList() },
-                    enabled = orderedTokens.isNotEmpty() && selected == null,
-                    modifier = Modifier.weight(1f),
-                ) { Text(tr("Очистить", "Clear")) }
-                Button(
-                    onClick = {
-                        selected = if (orderedTokens.joinToString(separator = "") { it.substringAfter('|') } == question.correctAnswer) {
-                            question.correctAnswer
-                        } else {
-                            "__sentence_order_failed__"
-                        }
-                    },
-                    enabled = orderedTokens.size == question.orderingAnswerSize && selected == null,
-                    modifier = Modifier.weight(1f),
-                ) { Text(tr("Проверить", "Check")) }
+        } else if (type.isAssemblyExercise() && question.sentenceOrderTask != null) {
+            SentenceAssemblyContent(question,sentenceSlots,selected,{ sentenceSlots=it }) {
+                if(soundEnabled) pronounce(it)
             }
         } else question.options.forEachIndexed { index, answer ->
             val color = when {
@@ -2159,17 +3126,28 @@ private fun Training(
                 else -> MaterialTheme.colorScheme.surfaceVariant
             }
             ElevatedButton(
-                onClick = { if (selected == null) selected = answer },
+                onClick = { if (selected == null) { retainedQuestion = question; selected = answer } },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                     .testTag(if (answer == question.correctAnswer) "training.answer.correct" else "training.answer.$index"),
                 colors = ButtonDefaults.elevatedButtonColors(containerColor = color),
             ) {
-                Text(displayHanzi(answer), fontSize = if (answer.any { it in '\u3400'..'\u9fff' }) 28.sp else 18.sp, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(displayHanzi(answer), fontSize = if (answer.any { it in '\u3400'..'\u9fff' }) 28.sp else 18.sp, fontFamily = wordFont)
+                    if (selected != null) question.optionCards[answer]?.let { option ->
+                        Text(ru.kuzmin.hanzi.training.wordChoiceDetails(question.type, option),
+                            style = TextStyle(fontSize = 14.sp, lineHeight = 18.sp),
+                            modifier = Modifier.testTag("training.option.details.$index"))
+                    }
+                }
                 if (selected != null && answer == question.correctAnswer) Text("✓", color = Color(0xFF18733B), fontWeight = FontWeight.Bold)
                 else if (answer == selected) Text("✕", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
             }
         }
-        Box(Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.Center) {
+        }
+        if (fixedWordChoices || selected != null || isAdvancing || advanceError != null) Box(
+            Modifier.fillMaxWidth().then(if (fixedWordChoices) Modifier.height(32.dp) else Modifier.heightIn(min = 32.dp)).testTag("training.result"),
+            contentAlignment = Alignment.Center,
+        ) {
             if (isAdvancing) Text(
                 "Подготавливаем следующую карточку…",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2180,7 +3158,7 @@ private fun Training(
                 style = MaterialTheme.typography.bodySmall,
             ) else if (selected != null) Text(
                 when {
-                    type == ExerciseType.WRITE_HANZI && writingCorrectCredit == -1 -> tr("По образцу — без зачёта", "Traced — not scored")
+                    type == ExerciseType.WRITE_HANZI && writingCorrectCredit == -1 -> tr("По образцу — −1 к серии", "Traced — streak reduced by 1")
                     isCorrect -> tr("Верно", "Correct")
                     else -> tr("Не верно", "Incorrect")
                 },
@@ -2188,7 +3166,22 @@ private fun Training(
                 fontWeight = FontWeight.Medium,
             )
         }
-        Button(
+        if (type.isAssemblyExercise() && question.sentenceOrderTask != null && selected == null) {
+            Row(Modifier.fillMaxWidth().testTag("training.footer"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { sentenceSlots = sentenceSlots.undo() },
+                    enabled = orderedTokens.isNotEmpty(), modifier = Modifier.weight(1f).testTag("training.order.undo")) {
+                    Text(tr("Убрать последнее", "Undo last"))
+                }
+                Button(onClick = {
+                    val task = checkNotNull(question.sentenceOrderTask)
+                    val correct = if (type == ExerciseType.SENTENCE_TRANSLATION) translationAnswerIsCorrect(task, orderedTokens) else task.isCorrect(orderedTokens)
+                    retainedQuestion = question
+                    selected = if (correct) question.correctAnswer else "__sentence_order_failed__"
+                }, enabled = orderedTokens.size == question.orderingAnswerSize,
+                    modifier = Modifier.weight(1f).testTag("training.order.check")) { Text(tr("Проверить", "Check")) }
+            }
+        }
+        if (selected != null) Button(
             onClick = {
                 if (isAdvancing) return@Button
                 val ok = selected == question.correctAnswer
@@ -2202,6 +3195,8 @@ private fun Training(
                 val roundBeforeAnswer = round
                 val streakBeforeAnswer = correctStreak
                 val typeBeforeAnswer = type
+                val nextSentenceRetryPhraseId = if (typeBeforeAnswer.isAssemblyExercise() && !ok) question.phrase?.id else null
+                val correctionAttempt = question.phrase?.id != null && sentenceRetryPhraseId == question.phrase.id
                 val deferredBeforeAnswer = deferredFailedExercises
                 val audioExercisesEnabled = soundEnabled && textToSpeech != null
                 val answeredCard = question.card
@@ -2209,21 +3204,61 @@ private fun Training(
                 advanceError = null
                 scope.launch {
                     try {
-                        val advance = withContext(Dispatchers.IO) {
+                        val advance = withContext(Dispatchers.IO) { db.withAnswerTransaction {
+                            val confused = if (ok) null else question.optionCards[selected]?.takeIf { it.id != answeredCard.id }
+                                ?.let { db.recordConfusedChoice(it.id, schedulerConfig, now) }
+                            confused?.let { reviewHistoryCache.remove(it.cardId) }
+                            val statesWithConfusion = if (confused == null) stateBeforeAnswer else stateBeforeAnswer + (confused.cardId to confused)
+                            if (voluntaryReview) {
+                                val reviewed = db.recordVoluntaryReviewAnswer(answeredCard.id, ok, typeBeforeAnswer, scheduler)
+                                reviewHistoryCache.remove(answeredCard.id)
+                                val remaining = roundBeforeAnswer.drop(1)
+                                val available = db.getScheduledCardsByIds(remaining)
+                                    .filter { it.isAvailableForVoluntaryReview(now) }.mapTo(hashSetOf()) { it.cardId }
+                                val next = remaining.filter { it in available }
+                                val nextCard = next.firstOrNull()?.let { id -> cards.find { it.id == id } }
+                                return@withAnswerTransaction TrainingAdvance(statesWithConfusion + (reviewed.cardId to reviewed), next, next,
+                                    trainingExerciseType(nextCard, cards, typeBeforeAnswer, audioExercisesEnabled),
+                                    if (ok) streakBeforeAnswer + 1 else 0, emptyMap())
+                            }
+                            var skippedPhraseWordIds = emptyList<Long>()
+                            var requiredPhraseWordIds = emptyList<Long>()
+                            fun preparePhraseMatching(): List<HanziCard> {
+                                val translationError = typeBeforeAnswer == ExerciseType.SENTENCE_TRANSLATION && !ok
+                                if (question.phrase == null || (!translationError &&
+                                    (!matchWordsAfterPhrase || typeBeforeAnswer != ExerciseType.SENTENCE_ORDER || !shouldMatchAfterSentence(ok, correctionAttempt)))) return emptyList()
+                                val task = checkNotNull(question.sentenceOrderTask)
+                                val matchingWords = if (translationError) phraseWords(question.phrase, knownPhraseCards).orEmpty()
+                                    else task.words + question.orderingTokens.map { it.substringAfter('|') }
+                                val words = db.getPhraseMatchingCards(question.phrase, matchingWords, firstHskLevel, activeIdsBeforeAnswer.toSet(), languageCode)
+                                val required = phraseMatchingRequiredCards(words, db.getReliableLearnedWordIds(words.map { it.id }))
+                                requiredPhraseWordIds = required.map { it.id }
+                                skippedPhraseWordIds = (words.map { it.id } - required.map { it.id }.toSet())
+                                if (required.isEmpty()) return emptyList()
+                                return balancedPhraseMatchingCards(required, unusedPhraseMatchingFillers(
+                                    loadPhraseMatchingFillers(words.map { it.id }, activeIdsBeforeAnswer, planning = true), words))
+                            }
+                            val creditedPhraseCardIds = question.phrase?.let { phrase ->
+                                if (typeBeforeAnswer == ExerciseType.SENTENCE_ORDER) {
+                                    db.getSentenceOrderCreditedCardIds(phrase.id, checkNotNull(question.sentenceOrderTask).missingWords)
+                                } else phrase.linkedCardIds.distinct()
+                            }.orEmpty()
                             val phraseModeAnswer = isPhraseTraining && question.phrase != null
                             val sharedContextPhraseCredit = !phraseModeAnswer && ok &&
                                 typeBeforeAnswer.isContextExercise() && question.phrase != null
                             if (phraseModeAnswer) {
                                 val phrase = checkNotNull(question.phrase)
                                 val phraseId = phrase.id
+                                val attemptKey = "phrase-" + java.util.UUID.randomUUID().toString()
+                                db.recordPhraseTrainingAttempt(checkNotNull(localTrainingSetId), ok, attemptKey)
                                 db.recordPhraseAnswer(phraseId, ok)
-                                db.recordSentenceOrderAnswer(phraseId, ok)
-                                // A successful phrase exercise is evidence for every word in
-                                // the phrase, exactly as it is in the ordinary card sessions.
+                                db.recordSentenceOrderAnswer(phraseId, ok, checkNotNull(question.sentenceOrderTask).isFullAssembly,
+                                    question.sentenceOrderTask.words.size, question.sentenceOrderTask.difficultyLevel)
+                                // Only hidden words are evidence in a template exercise.
                                 // An error in a dedicated phrase session resets only the phrase
                                 // streak: it must not penalise any word card.
                                 val updatedStates = if (ok) {
-                                    val linkedCardIds = phrase.linkedCardIds.distinct()
+                                    val linkedCardIds = creditedPhraseCardIds
                                     val storedStates = db.getScheduledCardsByIds(linkedCardIds).associateBy { it.cardId }
                                     val updatedCards = linkedCardIds.mapNotNull { cardId ->
                                         val previous = stateBeforeAnswer[cardId] ?: storedStates[cardId]
@@ -2231,143 +3266,113 @@ private fun Training(
                                         when {
                                             previous.status == CardStatus.MASTERED -> previous
                                             previous.status == CardStatus.REVIEW_WAITING && previous.nextReviewAt > now -> previous
-                                            else -> scheduler.answer(scheduler.beginCycle(previous), true, now)
+                                            else -> scheduler.answer(scheduler.beginCycle(db.prepareConsolidation(previous)), true, now)
                                         }
                                     }
                                     db.saveScheduledCards(updatedCards)
                                     linkedCardIds.forEach { cardId ->
-                                        db.recordAnswer(cardId, true, correctCredit, typeBeforeAnswer.name)
+                                        db.recordAnswer(cardId, true, correctCredit, typeBeforeAnswer.name, attemptKey)
                                     }
                                     stateBeforeAnswer + updatedCards.associateBy { it.cardId }
                                 } else stateBeforeAnswer
-                                val nextQueue = advancePhraseQueue(phraseQueue, ok)
-                                return@withContext TrainingAdvance(
-                                    states = updatedStates,
+                                val refilledStates = refillAfterAnswer(stateBeforeAnswer, updatedStates)
+                                val nextQueue = advancePhraseQueue(phraseQueue, ok, refilledStates)
+                                val postPhraseCards = preparePhraseMatching()
+                                return@withAnswerTransaction TrainingAdvance(
+                                    states = refilledStates,
                                     activeIds = activeIdsBeforeAnswer,
                                     round = nextQueue.map { it.cardId },
                                     exerciseType = ExerciseType.SENTENCE_ORDER,
                                     correctStreak = streakBeforeAnswer,
                                     deferredFailedExercises = deferredBeforeAnswer,
                                     phraseQueue = nextQueue,
+                                    phraseMatchingCards = postPhraseCards,
+                                    phraseMatchingSkippedIds = skippedPhraseWordIds,
+                                    phraseMatchingRequiredIds = requiredPhraseWordIds,
                                 )
                             }
-                            var phraseUpdatedCards = emptyList<ru.kuzmin.hanzi.training.ScheduledCard>()
-                            var phraseCreditedCardIds = emptyList<Long>()
+                            // Persist task-specific progress before testing completion gates.
+                            if(typeBeforeAnswer == ExerciseType.WRITE_HANZI) question.writingHanzi?.let { written ->
+                                writingCharacters[written]?.let { db.recordWritingResult(written,it.strokes.size,ok && !neutralWriting && !skippedWriting) }
+                            }
+                            if(typeBeforeAnswer == ExerciseType.SENTENCE_ORDER) question.phrase?.let { phrase ->
+                                val task = checkNotNull(question.sentenceOrderTask)
+                                db.recordSentenceOrderAnswer(phrase.id,ok,task.isFullAssembly,task.words.size,task.difficultyLevel)
+                            }
                             var sharedContextUpdatedCards = emptyList<ru.kuzmin.hanzi.training.ScheduledCard>()
                             var sharedContextCreditedCardIds = emptyList<Long>()
                             val updated = when {
-                                neutralWriting -> stateBeforeAnswer.getValue(answeredCard.id)
-                                phraseModeAnswer -> {
-                                    val phrase = checkNotNull(question.phrase)
-                                    // Solving a sentence is evidence for every word occurring in it.
-                                    // Its phrase-specific success is needed only for the words in the
-                                    // selected dictionary; every linked word receives the ordinary
-                                    // scheduler and statistics credit.
-                                    phraseCreditedCardIds = if (ok) phrase.linkedCardIds.distinct() else listOf(answeredCard.id)
-                                    // The streak belongs to the phrase, not to its representative
-                                    // card. An error must therefore reset it for every linked card
-                                    // in this dictionary as well.
-                                    val phraseProgressCardIds = phrase.linkedCardIds
-                                        .filter { it in phraseTrainingCardIds }
-                                        .distinct()
-                                    phraseProgressCardIds.forEach { cardId ->
-                                        db.recordPhraseTrainingAnswer(cardId, phrase.id, typeBeforeAnswer, ok)
-                                    }
-                                    val storedStates = db.getScheduledCardsByIds(phraseCreditedCardIds).associateBy { it.cardId }
-                                    phraseUpdatedCards = phraseCreditedCardIds.mapNotNull { cardId ->
-                                        val previous = stateBeforeAnswer[cardId] ?: storedStates[cardId]
-                                            ?: return@mapNotNull null
-                                        when {
-                                            previous.status == CardStatus.MASTERED -> previous
-                                            previous.status == CardStatus.REVIEW_WAITING && previous.nextReviewAt > now -> previous
-                                            ok -> scheduler.answer(scheduler.beginCycle(previous), true, now)
-                                            cardId == answeredCard.id -> scheduler.answer(scheduler.beginCycle(previous), false, now)
-                                            else -> previous
-                                        }
-                                    }
-                                    phraseUpdatedCards.firstOrNull { it.cardId == answeredCard.id }
-                                        ?: stateBeforeAnswer.getValue(answeredCard.id)
-                                }
+                                typeBeforeAnswer == ExerciseType.SENTENCE_TRANSLATION && !ok -> stateBeforeAnswer.getValue(answeredCard.id).copy(reviewFirstPending = false)
+                                neutralWriting -> ru.kuzmin.hanzi.training.writingHintResult(stateBeforeAnswer.getValue(answeredCard.id))
                                 sharedContextPhraseCredit -> {
-                                    sharedContextCreditedCardIds = checkNotNull(question.phrase).linkedCardIds.distinct()
+                                    sharedContextCreditedCardIds = creditedPhraseCardIds
                                     val storedStates = db.getScheduledCardsByIds(sharedContextCreditedCardIds).associateBy { it.cardId }
-                                    sharedContextUpdatedCards = sharedContextCreditedCardIds.mapNotNull { cardId ->
+                                    // Credit other words first so completion sees their new learned states.
+                                    sharedContextUpdatedCards = sharedContextCreditedCardIds.sortedBy { it == answeredCard.id }.mapNotNull { cardId ->
                                         val previous = stateBeforeAnswer[cardId] ?: storedStates[cardId]
                                             ?: return@mapNotNull null
-                                        if (previous.status == CardStatus.MASTERED) previous
-                                        else scheduler.answer(scheduler.beginCycle(previous), true, now)
+                                        val prepared = db.prepareConsolidation(previous)
+                                        val credited = if (typeBeforeAnswer == ExerciseType.SENTENCE_TRANSLATION) scheduler.answerPhraseMatching(prepared, true, now)
+                                        else if (previous.status == CardStatus.MASTERED) previous
+                                        else if(cardId == answeredCard.id) db.answerIndividual(scheduler,scheduler.beginCycle(prepared),true,now,typeBeforeAnswer)
+                                        else scheduler.answer(scheduler.beginCycle(prepared), true, now)
+                                        val result = if (cardId == answeredCard.id) credited.copy(reviewFirstPending = false) else credited
+                                        db.saveScheduledCards(listOf(result))
+                                        result
                                     }
                                     sharedContextUpdatedCards.firstOrNull { it.cardId == answeredCard.id }
                                         ?: stateBeforeAnswer.getValue(answeredCard.id)
                                 }
-                                else -> scheduler.answer(stateBeforeAnswer.getValue(answeredCard.id), ok, now, correctCredit)
+                                else -> db.answerIndividual(scheduler,stateBeforeAnswer.getValue(answeredCard.id), ok, now, typeBeforeAnswer,correctCredit).copy(reviewFirstPending = false)
                             }
-                            var nextStates = if (phraseModeAnswer) {
-                                stateBeforeAnswer + phraseUpdatedCards.associateBy { it.cardId }
-                            } else if (sharedContextPhraseCredit) {
-                                stateBeforeAnswer + sharedContextUpdatedCards.associateBy { it.cardId }
-                            } else stateBeforeAnswer + (updated.cardId to updated)
+                            var nextStates = if (sharedContextPhraseCredit) {
+                                statesWithConfusion + sharedContextUpdatedCards.associateBy { it.cardId }
+                            } else statesWithConfusion + (updated.cardId to updated)
+                            db.saveScheduledCards(
+                                when {
+                                    sharedContextPhraseCredit -> emptyList()
+                                    else -> listOf(updated)
+                                },
+                            )
                             if (!neutralWriting) {
-                                db.saveScheduledCards(
-                                    when {
-                                        phraseModeAnswer -> phraseUpdatedCards
-                                        sharedContextPhraseCredit -> sharedContextUpdatedCards
-                                        else -> listOf(updated)
-                                    },
-                                )
-                                if (phraseModeAnswer) {
-                                    phraseCreditedCardIds.forEach { cardId ->
-                                        db.recordAnswer(cardId, ok, correctCredit, typeBeforeAnswer.name)
-                                    }
-                                } else if (sharedContextPhraseCredit) {
+                                if (sharedContextPhraseCredit) {
+                                    val attemptKey = "context-" + java.util.UUID.randomUUID().toString()
                                     sharedContextCreditedCardIds.forEach { cardId ->
-                                        db.recordAnswer(cardId, true, correctCredit, typeBeforeAnswer.name)
+                                        db.recordAnswer(cardId, true, correctCredit, typeBeforeAnswer.name, attemptKey)
                                     }
                                 } else db.recordAnswer(answeredCard.id, ok, correctCredit, typeBeforeAnswer.name)
+                                (sharedContextCreditedCardIds + answeredCard.id).forEach { reviewHistoryCache.remove(it) }
                                 if (typeBeforeAnswer.isContextExercise()) question.phrase?.id?.let { phraseId ->
-                                    db.recordPhraseAnswer(phraseId, ok)
-                                    if (typeBeforeAnswer == ExerciseType.SENTENCE_ORDER) db.recordSentenceOrderAnswer(phraseId, ok)
-                                }
-                                if (typeBeforeAnswer == ExerciseType.WRITE_HANZI) {
-                                    val written = question.writingHanzi
-                                    val strokeCount = written?.let { writingCharacters[it]?.strokes?.size } ?: 0
-                                    if (written != null && strokeCount > 0) {
-                                        db.recordWritingResult(answeredCard.id, written, strokeCount, ok)
-                                    }
+                                    if (typeBeforeAnswer == ExerciseType.SENTENCE_TRANSLATION) {
+                                        val successAt = db.recordSentenceTranslationAnswer(phraseId, ok, checkNotNull(question.sentenceOrderTask).words.size)
+                                        if (ok) {
+                                            val key = phraseContentKey(checkNotNull(question.phrase).content)
+                                            translationSuccessTimes[key] = maxOf(translationSuccessTimes[key] ?: 0L, successAt)
+                                        }
+                                    } else db.recordPhraseAnswer(phraseId, ok)
                                 }
                             }
+                            // Tracing loses one cycle credit without recording an error,
+                            // and makes the next writing task easier by one missing stroke.
 
-                            // A correct phrase answer can change both its completion state and
-                            // which phrase is least practised for the remaining cards. Rebuild
-                            // the phrase-based stack after every non-retry answer.
-                            val rebuildPhraseStack = phraseModeAnswer && !requiresImmediateRetry
+                            nextStates = refillAfterAnswer(stateBeforeAnswer, nextStates)
+                            val postPhraseCards = preparePhraseMatching()
+                            // Dedicated phrase sessions returned above with their own queue.
                             val sharedActiveCardFinished = sharedContextPhraseCredit &&
                                 sharedContextUpdatedCards.any { it.cardId in activeIdsBeforeAnswer && it.status != CardStatus.LEARNING }
-                            var phraseRoundAfterAnswer: List<Long>? = null
-                            val nextActiveIds = if (updated.status != CardStatus.LEARNING || rebuildPhraseStack || sharedActiveCardFinished) {
+                            val nextActiveIds = if (updated.status != CardStatus.LEARNING || sharedActiveCardFinished) {
                                 val stack = buildAllowedStack(nextStates.values, now)
                                 nextStates = nextStates + stack.associateBy { it.cardId }
                                 db.saveScheduledCards(stack)
-                                if (phraseModeAnswer && !requiresImmediateRetry) {
-                                    phraseRoundAfterAnswer = buildPhraseRound(stack, question.phrase?.id)
-                                }
                                 stack.map { it.cardId }
                             } else {
                                 activeIdsBeforeAnswer
                             }
 
                             val remaining = roundBeforeAnswer.drop(1).filter { it in nextActiveIds }
-                            val baseNextRound = if (requiresImmediateRetry) {
+                            val nextCards = loadQueueCards(nextActiveIds)
+                            val baseNextRound = if (isWordDrill) remainingWordDrillIds(roundBeforeAnswer.drop(1), nextActiveIds) else if (requiresImmediateRetry) {
                                 listOf(answeredCard.id) + remaining
-                            } else if (phraseModeAnswer) {
-                                val refreshedPhraseRound = phraseRoundAfterAnswer ?: buildPhraseRound(
-                                    nextActiveIds.mapNotNull { nextStates[it] }, question.phrase?.id,
-                                )
-                                // Keep the current phrase queue intact.  The phrase just
-                                // answered is absent from [remaining], so its representative
-                                // is appended only after every still-waiting phrase.
-                                val retainedIds = remaining.toSet()
-                                remaining + refreshedPhraseRound.filter { it !in retainedIds }
                             } else if (remaining.isNotEmpty()) {
                                 remaining
                             } else {
@@ -2376,34 +3381,51 @@ private fun Training(
                             // A wrong answer deliberately repeats the same phrase immediately.
                             val nextRound = baseNextRound
                             val nextStreak = if (neutralWriting) streakBeforeAnswer else if (ok) streakBeforeAnswer + correctCredit else 0
-                            val nextCard = nextRound.firstOrNull()?.let { id -> cards.firstOrNull { it.id == id } }
+                            val nextCard = nextRound.firstOrNull()?.let { id -> nextCards.firstOrNull { it.id == id } }
                             val deferredAfterAnswer = deferredBeforeAnswer.toMutableMap()
+                            if (ok && typeBeforeAnswer.isAssemblyExercise()) deferredAfterAnswer.remove(answeredCard.id)
                             if (requiresImmediateRetry) deferredAfterAnswer[answeredCard.id] = typeBeforeAnswer
                             val deferredType = if (requiresImmediateRetry) null else nextCard?.let { deferredAfterAnswer.remove(it.id) }
-                            val availableContext = availableContextExercises(
-                                nextCard,
-                                phrasePool,
-                                db.getKnownPhraseCards(firstHskLevel, nextActiveIds.toSet(), languageCode),
-                            )
-                            val nextType = if (isPhraseTraining) ExerciseType.SENTENCE_ORDER else if (contextExercisePreview) {
-                                nextContextExerciseType(typeBeforeAnswer, nextCard, phrasePool, db.getKnownPhraseCards(firstHskLevel, nextActiveIds.toSet(), languageCode))
-                                    ?: exerciseTypeFor(nextCard, cards, typeBeforeAnswer, audioExercisesEnabled, writingCharacters.keys, availableContext)
+                            val nextVocabulary = wordVocabulary(nextActiveIds,nextStates)
+                            val availableContext = availableContextExercises(nextCard, phrasePool, nextVocabulary)
+                            val nextType = if (isPhraseTraining) ExerciseType.SENTENCE_ORDER else if (requiresImmediateRetry && typeBeforeAnswer.isAssemblyExercise()) typeBeforeAnswer else if (contextExercisePreview) {
+                                nextContextExerciseType(typeBeforeAnswer, nextCard, phrasePool, nextVocabulary)
+                                    ?: trainingExerciseType(nextCard, nextCards, typeBeforeAnswer, audioExercisesEnabled, writingCharacters.keys, availableContext, nextStates)
                             } else {
-                                deferredType ?: exerciseTypeFor(nextCard, cards, typeBeforeAnswer, audioExercisesEnabled, writingCharacters.keys, availableContext)
+                                deferredType ?: trainingExerciseType(nextCard, nextCards, typeBeforeAnswer, audioExercisesEnabled, writingCharacters.keys, availableContext, nextStates)
                             }
-                            if (!isLocalTraining) db.saveTrainingSession(TrainingSession(nextType, nextRound, nextStreak))
-                            TrainingAdvance(nextStates, nextActiveIds, nextRound, nextType, nextStreak, deferredAfterAnswer)
+                            if (!isLocalTraining) db.saveTrainingSession(TrainingSession(
+                                if (postPhraseCards.isEmpty()) nextType else if (requiresImmediateRetry) typeBeforeAnswer else ExerciseType.WORD_MATCH, nextRound, nextStreak,
+                                phraseMatchingQueue = postPhraseCards.takeIf { it.isNotEmpty() }?.let { planned -> PhraseMatchingQueue(planned.map { card -> card.id }, shownIds = skippedPhraseWordIds, requiredIds = requiredPhraseWordIds.filter { id -> planned.any { it.id == id } }) },
+                                sentenceRetryPhraseId = nextSentenceRetryPhraseId,
+                            ))
+                            TrainingAdvance(nextStates, nextActiveIds, nextRound, nextType, nextStreak, deferredAfterAnswer,
+                                cards = nextCards, phraseMatchingCards = postPhraseCards, phraseMatchingSkippedIds = skippedPhraseWordIds,
+                                phraseMatchingRequiredIds = requiredPhraseWordIds)
+                        } }
+                        advance.cards?.let { cards = it }
+                        sentenceRetryPhraseId = nextSentenceRetryPhraseId
+                        if (advance.phraseMatchingCards.isNotEmpty()) {
+                            phraseMatchingCards = advance.phraseMatchingCards
+                            phraseMatchingQueue = PhraseMatchingQueue(phraseMatchingCards.map { it.id }, shownIds = advance.phraseMatchingSkippedIds,
+                                requiredIds = advance.phraseMatchingRequiredIds.filter { id -> phraseMatchingCards.any { it.id == id } })
+                            matchingBoard = null
                         }
-                        states = advance.states
+                        if (ok && !neutralWriting) checkLocalWordsCompleted(stateBeforeAnswer, advance.states)
+                        states = advance.states + db.getScheduledCardsByIds(advance.phraseMatchingCards.map { it.id }).associateBy { it.cardId }
                         activeIds = advance.activeIds
                         round = advance.round
                         type = advance.exerciseType
                         correctStreak = advance.correctStreak
                         deferredFailedExercises = advance.deferredFailedExercises
-                        advance.phraseQueue?.let { phraseQueue = it }
+                        if (isWordDrill) onWordDrillProgress(advance.round)
+                        advance.phraseQueue?.let { next ->
+                            val entries = if (contentRevision > 0) availablePhraseEntries(sessionTrainingPhrases, sessionPhraseVocabulary, cards).associateBy { it.phraseId } else null
+                            phraseQueue = if (entries == null) next else next.mapNotNull { entries[it.phraseId] }
+                        }
+                        refreshPhraseAvailability(stateBeforeAnswer, states)
                         if (typeBeforeAnswer == ExerciseType.SENTENCE_ORDER) phraseOrderProgressRevision++
                         if (typeBeforeAnswer.isContextExercise()) phraseLearningProgressRevision++
-                        if (isPhraseTraining) phraseTrainingProgressRevision++
                         attemptRevision++
                     } catch (error: Exception) {
                         Log.e("HanziTraining", "Could not advance training queue", error)
@@ -2413,11 +3435,10 @@ private fun Training(
                     }
                 }
             },
-            enabled = selected != null && !isAdvancing && !(soundEnabled && audioPlaybackPending),
-            modifier = Modifier.fillMaxWidth().testTag("training.next"),
-        ) { Text("Следующая карточка") }
-                }
-            }
+            enabled = !isAdvancing && (type.isAssemblyExercise() || !(soundEnabled && audioPlaybackPending)),
+            modifier = Modifier.fillMaxWidth().then(if (fixedWordChoices) Modifier.height(48.dp) else Modifier).testTag("training.next"),
+        ) { Text(if (isPhraseTraining) tr("Далее", "Next") else "Следующая карточка") }
+        else if (fixedWordChoices) Spacer(Modifier.height(48.dp))
         }
     }
 }
@@ -2436,7 +3457,7 @@ private fun formatReviewIntervalEnglish(intervalMillis: Long): String = when {
     else -> "${intervalMillis / (24 * 60 * 60 * 1000)} d"
 }
 
-private fun makeQuestion(
+internal fun makeQuestion(
     card: HanziCard,
     rotationCards: List<HanziCard>,
     sameSetCards: List<HanziCard>,
@@ -2445,9 +3466,13 @@ private fun makeQuestion(
     writingAudioEnabled: Boolean = false,
     writableHanzi: Set<String> = emptySet(),
     phrasePool: List<DictionaryPhrase> = emptyList(),
-    knownPhraseCards: List<HanziCard> = emptyList(),
+    knownPhraseCards: PhraseVocabulary = PhraseVocabulary(),
     phrasePresentationCounts: Map<Long, Int> = emptyMap(),
     phraseOrderStreaks: Map<Long, Int> = emptyMap(),
+    fallbackAnswerCards: () -> List<HanziCard> = { emptyList() },
+    excludedDistractorHanzi: Set<String> = emptySet(),
+    writingCharacterFor: (List<String>) -> String = { it.first() },
+    preserveCandidateOrder: Boolean = false,
     writingRequiredTailFor: (String) -> Int = { 1 },
 ): TrainingQuestion {
     if (type.isContextExercise()) {
@@ -2461,7 +3486,8 @@ private fun makeQuestion(
             card, rotationCards, sameSetCards, allTrainingCards,
             ExerciseType.HANZI_TO_TRANSLATION, writingAudioEnabled,
             writableHanzi, phrasePool, knownPhraseCards,
-            phrasePresentationCounts, phraseOrderStreaks, writingRequiredTailFor,
+            phrasePresentationCounts, phraseOrderStreaks, fallbackAnswerCards, excludedDistractorHanzi, writingCharacterFor,
+            preserveCandidateOrder, writingRequiredTailFor,
         )
     }
     if (type == ExerciseType.HANZI_TO_TONES) {
@@ -2469,7 +3495,7 @@ private fun makeQuestion(
     }
     if (type == ExerciseType.WRITE_HANZI) {
         val characters: List<String> = card.hanzi.map(Char::toString).filter(writableHanzi::contains)
-        val writingHanzi = characters.random()
+        val writingHanzi = writingCharacterFor(characters)
         val writingIndex = card.hanzi.indexOf(writingHanzi)
         val source = buildList {
             add(WritingPromptSource.PINYIN)
@@ -2478,7 +3504,7 @@ private fun makeQuestion(
         }.random()
         val question = when (source) {
             WritingPromptSource.PINYIN -> card.pinyin
-            WritingPromptSource.TRANSLATION -> card.translation
+            WritingPromptSource.TRANSLATION -> ru.kuzmin.hanzi.training.translationSense(card.translation)
             WritingPromptSource.AUDIO -> ""
         }
         return TrainingQuestion(
@@ -2489,107 +3515,52 @@ private fun makeQuestion(
             writingRequiredTailStrokes = writingRequiredTailFor(writingHanzi),
         )
     }
+    val senseById = mutableMapOf<Long, String>()
+    fun sense(current: HanziCard) = senseById.getOrPut(current.id) { ru.kuzmin.hanzi.training.translationSense(current.translation) }
     val answer: (HanziCard) -> String = when (type) {
-        ExerciseType.HANZI_TO_TRANSLATION -> { current -> current.translation }
+        ExerciseType.HANZI_TO_TRANSLATION -> { current -> sense(current) }
         ExerciseType.HANZI_TO_PINYIN -> { current -> current.pinyin }
         ExerciseType.HANZI_TO_TONES -> { current -> current.pinyin }
         ExerciseType.TRANSLATION_TO_HANZI -> { current -> current.hanzi }
         ExerciseType.PINYIN_TO_HANZI -> { current -> current.hanzi }
-        ExerciseType.PINYIN_TO_TRANSLATION -> { current -> current.translation }
+        ExerciseType.PINYIN_TO_TRANSLATION -> { current -> sense(current) }
         ExerciseType.TRANSLATION_TO_PINYIN -> { current -> current.pinyin }
         ExerciseType.AUDIO_TO_HANZI -> { current -> current.hanzi }
-        ExerciseType.AUDIO_TO_TRANSLATION -> { current -> current.translation }
+        ExerciseType.AUDIO_TO_TRANSLATION -> { current -> sense(current) }
         ExerciseType.WRITE_HANZI -> { current -> current.hanzi }
-        ExerciseType.SENTENCE_GAP, ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_MATCH,
+        ExerciseType.WORD_MATCH -> { current -> current.translation }
+        ExerciseType.WORD_PINYIN_MATCH -> { current -> current.pinyin }
+        ExerciseType.SENTENCE_GAP, ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_TRANSLATION, ExerciseType.SENTENCE_MATCH,
         ExerciseType.MINI_TEXT, ExerciseType.COLLOCATION, ExerciseType.CONFUSABLE_WORDS,
         ExerciseType.SENTENCE_ERROR -> { current -> current.translation }
     }
     val correct = answer(card)
-    val targetHanziCount = hanziCharacterCount(card.hanzi)
-    val targetPinyinSyllableCount = pinyinSyllableCount(card.pinyin)
-    val selectedDistractors = mutableListOf<String>()
-    val answerUsesHanzi = type in setOf(
-        ExerciseType.TRANSLATION_TO_HANZI,
-        ExerciseType.PINYIN_TO_HANZI,
-        ExerciseType.AUDIO_TO_HANZI,
-    )
-    val answerUsesPinyin = type in setOf(
-        ExerciseType.HANZI_TO_PINYIN,
-        ExerciseType.TRANSLATION_TO_PINYIN,
-    )
-    fun takeFrom(source: List<HanziCard>, count: Int, accept: (HanziCard) -> Boolean) {
-        source.asSequence()
-            .filter { it.id != card.id }
-            .filter(accept)
-            .map(answer)
-            .filter { it != correct && it !in selectedDistractors }
-            .distinct()
-            .toList()
-            .shuffled()
-            .take(count)
-            .forEach(selectedDistractors::add)
-    }
-    val sameLength: (HanziCard) -> Boolean = { candidate ->
-        when {
-            answerUsesHanzi ->
-                hanziCharacterCount(candidate.hanzi) == targetHanziCount &&
-                    (type !in setOf(ExerciseType.PINYIN_TO_HANZI, ExerciseType.AUDIO_TO_HANZI) ||
-                        pinyinSyllableCount(candidate.pinyin) == targetPinyinSyllableCount)
-            // Pinyin in the corpus is sometimes written without spaces, so
-            // its whitespace count is not a reliable syllable count. The
-            // number of Hanzi is stable and also prevents a one-character
-            // prompt from receiving multi-syllable word distractors.
-            answerUsesPinyin -> hanziCharacterCount(candidate.hanzi) == targetHanziCount
-            else -> true
-        }
-    }
-    val shorter: (HanziCard) -> Boolean = { candidate ->
-        when {
-            answerUsesHanzi ->
-                hanziCharacterCount(candidate.hanzi) < targetHanziCount &&
-                    (type !in setOf(ExerciseType.PINYIN_TO_HANZI, ExerciseType.AUDIO_TO_HANZI) ||
-                        pinyinSyllableCount(candidate.pinyin) <= targetPinyinSyllableCount)
-            answerUsesPinyin -> hanziCharacterCount(candidate.hanzi) < targetHanziCount
-            else -> false
-        }
-    }
-    // Prefer two current-rotation and two same-dictionary distractors. For
-    // pinyin and hanzi answers, equal length avoids giving away the answer.
-    takeFrom(rotationCards, 2, sameLength)
-    takeFrom(sameSetCards, 2, sameLength)
-    takeFrom(allTrainingCards, 4 - selectedDistractors.size, sameLength)
-    // If that exact shape is rare, shorter options are less revealing than
-    // longer ones and remain close enough to the correct answer.
-    if (answerUsesHanzi || answerUsesPinyin) {
-        takeFrom(rotationCards, 4 - selectedDistractors.size, shorter)
-        takeFrom(sameSetCards, 4 - selectedDistractors.size, shorter)
-        takeFrom(allTrainingCards, 4 - selectedDistractors.size, shorter)
-    }
-    // A very small custom dictionary can still lack four distinct variants.
-    // For pinyin/Hanzi answers, fewer options are preferable to giving away
-    // the answer through a different word length.
-    if (!answerUsesHanzi && !answerUsesPinyin) {
-        takeFrom(allTrainingCards, 4 - selectedDistractors.size) { true }
-    }
-    val options = (selectedDistractors + correct).shuffled()
+    val distractors = ru.kuzmin.hanzi.training.selectWordAnswerCards(card, type, answer,
+        rotationCards, sameSetCards, allTrainingCards, fallbackAnswerCards, excludedDistractorHanzi,
+        preserveCandidateOrder = preserveCandidateOrder)
+    val optionCards = (listOf(card) + distractors).associateBy(answer)
+    val options = completeWordAnswerOptions(correct, distractors.map(answer)) { emptySequence() }
     val question = when (type) {
         ExerciseType.HANZI_TO_TRANSLATION, ExerciseType.HANZI_TO_PINYIN, ExerciseType.HANZI_TO_TONES -> card.hanzi
-        ExerciseType.TRANSLATION_TO_HANZI, ExerciseType.TRANSLATION_TO_PINYIN -> card.translation
+        ExerciseType.TRANSLATION_TO_HANZI, ExerciseType.TRANSLATION_TO_PINYIN -> sense(card)
         ExerciseType.PINYIN_TO_HANZI, ExerciseType.PINYIN_TO_TRANSLATION -> card.pinyin
         ExerciseType.AUDIO_TO_HANZI, ExerciseType.AUDIO_TO_TRANSLATION -> ""
         ExerciseType.WRITE_HANZI -> ""
-        ExerciseType.SENTENCE_GAP, ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_MATCH,
+        ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH -> ""
+        ExerciseType.SENTENCE_GAP, ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_TRANSLATION, ExerciseType.SENTENCE_MATCH,
         ExerciseType.MINI_TEXT, ExerciseType.COLLOCATION, ExerciseType.CONFUSABLE_WORDS,
         ExerciseType.SENTENCE_ERROR -> ""
     }
-    return TrainingQuestion(card, type, question, correct, options)
+    return TrainingQuestion(card, type, question, correct, options, optionCards = options.associateWith { optionCards.getValue(it) })
 }
 
 private fun ExerciseType.isContextExercise() = this in contextExerciseTypes
+private fun ExerciseType.isAssemblyExercise() = this == ExerciseType.SENTENCE_ORDER || this == ExerciseType.SENTENCE_TRANSLATION
 
 private val contextExerciseTypes = listOf(
     ExerciseType.SENTENCE_GAP,
     ExerciseType.SENTENCE_ORDER,
+    ExerciseType.SENTENCE_TRANSLATION,
     ExerciseType.SENTENCE_MATCH,
     ExerciseType.MINI_TEXT,
     ExerciseType.COLLOCATION,
@@ -2601,7 +3572,7 @@ private fun nextContextExerciseType(
     previous: ExerciseType?,
     card: HanziCard?,
     phrasePool: List<DictionaryPhrase>,
-    knownPhraseCards: List<HanziCard>,
+    knownPhraseCards: PhraseVocabulary,
 ): ExerciseType? {
     if (card == null) return null
     val firstIndex = previous?.let(contextExerciseTypes::indexOf)?.takeIf { it >= 0 }?.plus(1) ?: 0
@@ -2616,35 +3587,38 @@ private fun linkedPhrases(
     exerciseType: ExerciseType? = null,
 ): List<DictionaryPhrase> = phrasePool.filter { phrase ->
     card.id in phrase.linkedCardIds && phrase.content.contains(card.hanzi.trim().replace(Regex("\\d+$"), "")) &&
-        (exerciseType == null || exerciseType == ExerciseType.SENTENCE_ORDER || (exerciseType in phrase.exerciseTypes &&
+        (exerciseType == null || exerciseType.isAssemblyExercise() || (exerciseType in phrase.exerciseTypes &&
             (exerciseType in phrase.cardExerciseData[phraseExerciseCardKey(card)].orEmpty() || exerciseType in phrase.exerciseData)))
 }
 
 /** Matches the normalized JSON key used by the bundled phrase loader. */
 private fun phraseExerciseCardKey(card: HanziCard): String =
-    card.hanzi.trim().replace(Regex("\\d+$"), "") + "\u0000" + card.pinyin.trim().lowercase().replace(Regex("\\s+"), "")
+    ru.kuzmin.hanzi.training.phraseAssemblyCardKey(card)
 
 private fun contextExerciseAvailable(
     card: HanziCard,
     type: ExerciseType,
     phrasePool: List<DictionaryPhrase>,
-    knownPhraseCards: List<HanziCard>,
+    knownPhraseCards: PhraseVocabulary,
 ): Boolean {
     val linked = linkedPhrases(card, phrasePool, type)
     if (linked.none { phrase ->
             phraseCanBeRead(phrase, knownPhraseCards) &&
-                (type != ExerciseType.SENTENCE_ORDER || phraseWords(phrase, knownPhraseCards).orEmpty().size >= 2)
+                (type != ExerciseType.SENTENCE_TRANSLATION || translationWords(phrase.translation).size >= 2) &&
+                (type != ExerciseType.SENTENCE_ORDER || phraseOrderWords(phrase, knownPhraseCards, card).orEmpty().size >= 2)
         }) return false
     return when (type) {
-        ExerciseType.CONFUSABLE_WORDS -> linked.any { type in it.exerciseData } || card.hanzi in confusableOptions
+        ExerciseType.CONFUSABLE_WORDS -> linked.any {
+            type in it.exerciseData || type in it.cardExerciseData[phraseExerciseCardKey(card)].orEmpty()
+        } || card.hanzi in confusableOptions
         else -> type.isContextExercise()
     }
 }
 
-private fun availableContextExercises(
+private fun availableContextExerciseTypes(
     card: HanziCard?,
     phrasePool: List<DictionaryPhrase>,
-    knownPhraseCards: List<HanziCard>,
+    knownPhraseCards: PhraseVocabulary,
 ): List<ExerciseType> = card?.let { current ->
     contextExerciseTypes.filter { contextExerciseAvailable(current, it, phrasePool, knownPhraseCards) }
 } ?: emptyList()
@@ -2652,26 +3626,17 @@ private fun availableContextExercises(
 /** Splits the Chinese part of a phrase exclusively into words already known to the learner. */
 private fun phraseWords(
     phrase: DictionaryPhrase,
-    knownPhraseCards: List<HanziCard>,
+    knownPhraseCards: PhraseVocabulary,
 ): List<String>? {
-    val text = phrase.content.filter { it in '\u3400'..'\u9fff' }
-    if (text.isEmpty()) return null
-    val knownWords = knownPhraseCards
-        .map { it.hanzi.trim().replace(Regex("\\d+$"), "") }
-        .filter(String::isNotBlank)
-        .distinct()
-        .sortedByDescending(String::length)
-    val words = mutableListOf<String>()
-    var index = 0
-    while (index < text.length) {
-        val word = knownWords.firstOrNull { text.startsWith(it, index) } ?: return null
-        words += word
-        index += word.length
-    }
-    return words
+    return phraseAssemblyWords(phrase, knownPhraseCards)
 }
 
-private fun phraseCanBeRead(phrase: DictionaryPhrase, knownPhraseCards: List<HanziCard>): Boolean =
+/** Prefer imported word boundaries; force the current card into a whole token if necessary. */
+private fun phraseOrderWords(phrase: DictionaryPhrase, vocabulary: PhraseVocabulary, card: HanziCard): List<String>? {
+    return ru.kuzmin.hanzi.training.phraseAssemblyWordsForCard(phrase,vocabulary,card)
+}
+
+private fun phraseCanBeRead(phrase: DictionaryPhrase, knownPhraseCards: PhraseVocabulary): Boolean =
     phraseWords(phrase, knownPhraseCards) != null
 
 private val confusableOptions = mapOf(
@@ -2688,40 +3653,39 @@ private fun makeContextQuestion(
     card: HanziCard,
     type: ExerciseType,
     phrasePool: List<DictionaryPhrase>,
-    knownPhraseCards: List<HanziCard>,
+    knownPhraseCards: PhraseVocabulary,
     phrasePresentationCounts: Map<Long, Int> = emptyMap(),
     phraseOrderStreaks: Map<Long, Int> = emptyMap(),
+    sentenceWordsOverride: List<String>? = null,
 ): TrainingQuestion {
     val related = linkedPhrases(card, phrasePool, type)
         .filter { phrase ->
             phraseCanBeRead(phrase, knownPhraseCards) &&
-                (type != ExerciseType.SENTENCE_ORDER || phraseWords(phrase, knownPhraseCards).orEmpty().size >= 2)
+                (type != ExerciseType.SENTENCE_ORDER || phraseOrderWords(phrase, knownPhraseCards, card).orEmpty().size >= 2)
         }
     check(related.isNotEmpty()) { "Context exercise requires a phrase linked to the current card" }
     val phrase = related.minWith(compareBy<DictionaryPhrase> { phrasePresentationCounts[it.id] ?: 0 }
         .thenBy { it.textKey }.thenBy { it.number })
-    fun sentenceTokens(words: List<String>): List<String> {
-        val distractorCount = if (phrase.translation.isBlank()) 0 else {
-            (phraseOrderStreaks[phrase.id] ?: 0).let { (it - 2).coerceIn(0, 5) }
-        }
-        val distractors = knownPhraseCards.map { it.hanzi.trim() }
-            .filter { it.isNotBlank() && it !in words }.distinct().shuffled().take(distractorCount)
-            .mapIndexed { index, word -> "x$index|$word" }
-        return (words.mapIndexed { index, word -> "$index|$word" } + distractors).shuffled()
+    if (type == ExerciseType.SENTENCE_ORDER) {
+        val words = sentenceWordsOverride ?: checkNotNull(phraseOrderWords(phrase, knownPhraseCards, card))
+        val target = card.hanzi.trim().replace(Regex("\\d+$"), "").takeIf { it in words } ?: words.first()
+        val task = makeSentenceOrderTask(
+            words, target, phraseOrderStreaks[phrase.id] ?: 0,
+            knownPhraseCards.distractorWords.map { it.trim().replace(Regex("\\d+$"), "") }, phrase.content,
+        )
+        return TrainingQuestion(card, type, phrase.translation, words.joinToString(""), emptyList(),
+            phrase = phrase, orderingTokens = task.tokens, orderingAnswerSize = task.answerSize, sentenceOrderTask = task)
     }
     (phrase.cardExerciseData[phraseExerciseCardKey(card)]?.get(type) ?: phrase.exerciseData[type])?.let { prepared ->
         val preparedOptions = (prepared.options + prepared.correct).filter(String::isNotBlank).distinct().shuffled()
         return TrainingQuestion(
             card = card,
             type = type,
-            // A sentence-order prompt must not contain the completed Chinese sentence:
-            // it would reveal the answer before the learner starts the exercise.
-            question = if (type == ExerciseType.SENTENCE_ORDER) phrase.translation else prepared.question,
+            question = prepared.question,
             correctAnswer = prepared.correct,
             options = preparedOptions,
             phrase = phrase,
-            orderingTokens = if (type == ExerciseType.SENTENCE_ORDER) sentenceTokens(prepared.orderingTokens.map { it.substringAfter('|') }) else prepared.orderingTokens,
-            orderingAnswerSize = if (type == ExerciseType.SENTENCE_ORDER) prepared.orderingTokens.size else 0,
+            orderingTokens = prepared.orderingTokens,
         )
     }
     val allWords = phrasePool.flatMap { it.linkedHanzi }.filter(String::isNotBlank).distinct()
@@ -2742,10 +3706,7 @@ private fun makeContextQuestion(
             val word = card.hanzi
             TrainingQuestion(card, type, gap(phrase.content, word), word, options(word, allWords), phrase = phrase)
         }
-        ExerciseType.SENTENCE_ORDER -> {
-            val words = checkNotNull(phraseWords(phrase, knownPhraseCards))
-            TrainingQuestion(card, type, phrase.translation, words.joinToString(""), emptyList(), phrase = phrase, orderingTokens = sentenceTokens(words), orderingAnswerSize = words.size)
-        }
+        ExerciseType.SENTENCE_ORDER -> error("Sentence assembly is constructed above")
         ExerciseType.SENTENCE_MATCH -> {
             val (start, end) = splitSentence(phrase.content)
             val endings = phrasePool.filter { it.id != phrase.id }.map { splitSentence(it.content).second }
@@ -2788,9 +3749,6 @@ private fun displayHanzi(value: String): String = value.replace(Regex("(?<=\\p{I
 private fun hanziCharacterCount(hanzi: String): Int =
     hanzi.count { it in '\u3400'..'\u9FFF' }
 
-private fun pinyinSyllableCount(pinyin: String): Int =
-    pinyin.trim().split(Regex("\\s+")).count { it.isNotBlank() }
-
 private fun ExerciseType.hanziIsQuestion() = this == ExerciseType.HANZI_TO_TRANSLATION ||
     this == ExerciseType.HANZI_TO_PINYIN || this == ExerciseType.HANZI_TO_TONES
 
@@ -2803,14 +3761,16 @@ private fun exerciseTypeFor(
     audioExercisesEnabled: Boolean = false,
     writableHanzi: Set<String> = emptySet(),
     contextExercises: List<ExerciseType> = emptyList(),
+    firstReviewHistory: List<ExerciseAnswerStats>? = null,
 ): ExerciseType {
     if (card == null) return ExerciseType.HANZI_TO_TRANSLATION
     val available = ExerciseType.entries.filter { type ->
-        (!type.isContextExercise() || type in contextExercises) &&
+        !type.isWordMatching() && (!type.isContextExercise() || type in contextExercises) &&
             (!type.isAudioExercise() || audioExercisesEnabled) &&
             (type != ExerciseType.WRITE_HANZI || card.hanzi.any { it.toString() in writableHanzi }) &&
             isUnambiguousExercise(card, cards, type)
     }
+    firstReviewHistory?.let { history -> worstReviewExercise(history, available)?.let { return it } }
     val alternatives = available.filter { it != previous }
     val candidates = alternatives.ifEmpty { available }.ifEmpty { listOf(ExerciseType.HANZI_TO_TRANSLATION) }
     val contextualCandidates = candidates.filter(ExerciseType::isContextExercise)
@@ -2830,8 +3790,8 @@ private fun isUnambiguousExercise(card: HanziCard, cards: List<HanziCard>, type:
     ExerciseType.TRANSLATION_TO_PINYIN ->
         cards.filter { it.translation.normalized() == card.translation.normalized() }.map { it.pinyin.normalized() }.distinct().size == 1
     ExerciseType.HANZI_TO_TRANSLATION, ExerciseType.HANZI_TO_PINYIN,
-    ExerciseType.AUDIO_TO_HANZI, ExerciseType.AUDIO_TO_TRANSLATION, ExerciseType.WRITE_HANZI,
-    ExerciseType.SENTENCE_GAP, ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_MATCH,
+    ExerciseType.AUDIO_TO_HANZI, ExerciseType.AUDIO_TO_TRANSLATION, ExerciseType.WRITE_HANZI, ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH,
+    ExerciseType.SENTENCE_GAP, ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_TRANSLATION, ExerciseType.SENTENCE_MATCH,
     ExerciseType.MINI_TEXT, ExerciseType.COLLOCATION, ExerciseType.CONFUSABLE_WORDS,
     ExerciseType.SENTENCE_ERROR -> true
     ExerciseType.HANZI_TO_TONES -> canBuildToneExercise(card.pinyin)
@@ -2885,6 +3845,7 @@ private fun LanguagePickerDialog(selected: AppLanguage, dismiss: () -> Unit, sel
 private fun CardDialog(
     card: HanziCard?,
     englishTranslation: String,
+    errorText: String? = null,
     dismiss: () -> Unit,
     save: (String, String, String, String, String, String) -> Unit,
 ) {
@@ -2899,6 +3860,11 @@ private fun CardDialog(
         title = { Text(if (card == null) "Новая карточка" else "Изменить карточку") },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (card?.isSystem == true) Text(tr(
+                    "Исправление действует во всех словарях. Прогресс и таймеры сохраняются. Связанные фразы автоматически не изменяются.",
+                    "The correction applies in every dictionary. Progress and timers are preserved. Related phrases are not changed automatically.",
+                ), style = MaterialTheme.typography.bodySmall)
+                if (errorText != null) Text(errorText, color = MaterialTheme.colorScheme.error)
                 OutlinedTextField(h, { h = it }, label = { Text("Иероглиф или слово") }, modifier = Modifier.testTag("dialog.card.hanzi"))
                 OutlinedTextField(p, { p = it }, label = { Text("Пиньинь") }, modifier = Modifier.testTag("dialog.card.pinyin"))
                 OutlinedTextField(russianTranslation, { russianTranslation = it }, label = { Text("Перевод на русский") }, modifier = Modifier.testTag("dialog.card.translation"))
@@ -2973,9 +3939,9 @@ private fun PhraseDialog(
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(textKey, { textKey = it }, label = { Text(tr("Текст: название или код", "Text: name or code")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(number, { number = it.filter(Char::isDigit) }, label = { Text(tr("Номер фразы в тексте", "Phrase number in the text")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(content, { content = it }, label = { Text(tr("Фраза или текст", "Phrase or text")) }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(content, { content = it }, label = { Text(tr("Фраза или текст", "Phrase or text")) }, minLines = 3, modifier = Modifier.fillMaxWidth().testTag("dialog.phrase.content"))
                 OutlinedTextField(pinyin, { pinyin = it }, label = { Text("Пиньинь") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(translation, { translation = it }, label = { Text("Перевод") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(translation, { translation = it }, label = { Text("Перевод") }, minLines = 2, modifier = Modifier.fillMaxWidth().testTag("dialog.phrase.translation"))
                 OutlinedTextField(
                     words,
                     { words = it },
@@ -3034,6 +4000,7 @@ private fun PhraseDialog(
                     }
                 },
                 enabled = textKey.isNotBlank() && phraseNumber != null && content.isNotBlank(),
+                modifier = Modifier.testTag("dialog.phrase.save"),
             ) { Text("Сохранить") }
         },
         dismissButton = { TextButton(onClick = dismiss) { Text("Отмена") } },
@@ -3051,30 +4018,62 @@ private fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ImportDialog(dismiss: () -> Unit, import: (List<Triple<String, String, String>>) -> Unit) {
+private fun ImportDialog(dismiss: () -> Unit, dictionaryName: String? = null, errorText: String? = null,
+    import: (List<CardListRow>, Boolean) -> Unit) {
     var text by remember { mutableStateOf("") }
+    var correctTranslation by remember { mutableStateOf(false) }
     var promptCopied by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val wordListPrompt = tr(WORD_LIST_AI_PROMPT_RU, WORD_LIST_AI_PROMPT_EN)
-    val rows = text.lineSequence().mapNotNull { line ->
-        val p = line.split(',', ';', '\t').map(String::trim)
-        if (p.size >= 3 && p.take(3).all(String::isNotBlank)) Triple(p[0], p[1], p[2]) else null
-    }.toList()
+    val parsed = remember(text) { runCatching { CardListCsv.decode(text) } }
+    val rows = parsed.getOrDefault(emptyList())
+    var fileError by remember { mutableStateOf<String?>(null) }
+    var reading by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            reading = true
+            try {
+                text = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("Не удалось открыть файл.")
+                }
+                fileError = null
+            } catch (error: Exception) { fileError = "Не удалось прочитать файл." }
+            finally { reading = false }
+        }
+    }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text("Импорт списка") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                dictionaryName?.let { Text(tr("Словарь: $it", "Dictionary: $it")) }
+                errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Text(tr("Одна строка: иероглиф, пиньинь, перевод", "One line: characters, pinyin, translation"))
+                OutlinedButton(onClick = { fileLauncher.launch(arrayOf("*/*")) }, enabled = !reading,
+                    modifier = Modifier.testTag("dialog.importList.file")) { Text(tr("Выбрать CSV-файл", "Choose CSV file")) }
                 OutlinedButton(onClick = {
                     clipboard.setText(AnnotatedString(wordListPrompt))
                     promptCopied = true
                 }, modifier = Modifier.fillMaxWidth()) { Text(tr(if (promptCopied) "Промпт скопирован" else "Скопировать промпт для ИИ", if (promptCopied) "Prompt copied" else "Copy prompt for AI")) }
-                OutlinedTextField(text, { text = it }, label = { Text(tr("朋友, péngyou, друг", "朋友, péngyou, friend")) }, modifier = Modifier.fillMaxWidth().height(150.dp))
+                OutlinedTextField(text, { text = it; fileError = null }, label = { Text(tr("朋友, péngyou, друг", "朋友, péngyou, friend")) }, modifier = Modifier.fillMaxWidth().height(150.dp).testTag("dialog.importList.text"))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = correctTranslation, onCheckedChange = { correctTranslation = it },
+                        modifier = Modifier.testTag("dialog.importList.correctTranslation"))
+                    Text(tr("Исправлять перевод", "Update translation"))
+                }
+                if (correctTranslation) Text(
+                    tr("Перевод и тоны пиньиня системной карточки изменятся во всех словарях, где она используется.",
+                        "Built-in card translations and pinyin tones will change in every dictionary using them."),
+                    style = MaterialTheme.typography.bodySmall)
+                (fileError ?: parsed.exceptionOrNull()?.message)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Text(tr("Будет добавлено: ${rows.size}", "Will be added: ${rows.size}"), style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { Button(onClick = { import(rows) }, enabled = rows.isNotEmpty()) { Text("Импортировать") } },
+        confirmButton = { Button(onClick = { import(rows, correctTranslation) }, enabled = rows.isNotEmpty() && !reading && fileError == null,
+            modifier = Modifier.testTag("dialog.importList.save")) { Text("Импортировать") } },
         dismissButton = { TextButton(onClick = dismiss, modifier = Modifier.testTag("dialog.importList.cancel")) { Text("Отмена") } },
     )
 }

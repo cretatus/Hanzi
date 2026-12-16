@@ -9,7 +9,7 @@ import org.junit.Test
 class CardSchedulerTest {
     private val hour = 60 * 60 * 1000L
     private val now = 1_000_000L
-    private val config = SchedulerConfig(workingStackSize = 4, studyShare = 0.5, correctAnswersPerCycle = 3, queueLevels = 3, initialIntervalMillis = hour, minIntervalMillis = hour, masteredIntervalMillis = 8 * hour)
+    private val config = SchedulerConfig(workingStackSize = 4, studyShare = 0.5, correctAnswersPerCycle = 3, queueLevels = 3, initialIntervalMillis = hour, minIntervalMillis = hour, masteredIntervalMillis = 8 * hour, reviewStartingCorrectAnswers = 0)
     private val scheduler = CardScheduler(config)
 
     @Test fun `new cards fill an empty working stack without duplicates`() {

@@ -116,8 +116,11 @@ enum class ExerciseType(val title: String, val prompt: String) {
     AUDIO_TO_HANZI("Аудио → иероглиф", "Прослушайте слово и выберите иероглифы."),
     AUDIO_TO_TRANSLATION("Аудио → перевод", "Прослушайте слово и выберите перевод."),
     WRITE_HANZI("Написать иероглиф", "Напишите иероглиф пальцем."),
+    WORD_MATCH("Сопоставление слов", "Сопоставьте слова и переводы."),
+    WORD_PINYIN_MATCH("Сопоставление с пиньинем", "Сопоставьте иероглифы и пиньинь."),
     SENTENCE_GAP("Слово в пропуске", "Выберите слово, которое подходит в пропуск."),
     SENTENCE_ORDER("Сборка предложения", "Расположите фрагменты в правильном порядке."),
+    SENTENCE_TRANSLATION("Перевод фразы", "Соберите перевод в исходном порядке."),
     SENTENCE_MATCH("Соотнесение частей", "Выберите подходящее окончание фразы."),
     MINI_TEXT("Мини-текст", "Прочитайте текст и выберите верное утверждение."),
     COLLOCATION("Словосочетание", "Выберите подходящее слово в выражении."),
@@ -143,6 +146,10 @@ data class TrainingQuestion(
     val orderingTokens: List<String> = emptyList(),
     /** Number of correct fragments in a sentence-order answer (excluding distractors). */
     val orderingAnswerSize: Int = 0,
+    /** Template, missing positions and distractors for progressive sentence assembly. */
+    val sentenceOrderTask: ru.kuzmin.hanzi.training.SentenceOrderTask? = null,
+    /** Exact source of each ordinary choice, including fallback distractors. */
+    val optionCards: Map<String, HanziCard> = emptyMap(),
 )
 
 data class TrainingSummary(
@@ -184,6 +191,13 @@ data class DashboardStats(
     val month: LearningMetrics,
     val monthDayCount: Int,
     val today: LearningMetrics,
+    val todayCorrect: Int = 0,
+    val monthActiveDays: Int = 0,
+    val currentlyLearned: Int = 0,
+    val currentlyLearning: Int = 0,
+    val dueForReview: Int = 0,
+    val todayTimersStarted: Int = 0,
+    val todayTimersExpired: Int = 0,
 )
 
 data class PeriodLearningStats(
@@ -239,6 +253,13 @@ data class TrainingSettings(
     val wordCorrectAnswersRequired: Int = 5,
     /** Consecutive correct phrase answers required for the phrase to be learned. */
     val phraseCorrectAnswersRequired: Int = 3,
+    /** Starting credit when a previously learned word begins a new review cycle. */
+    val reviewStartingCorrectAnswers: Int = minOf(3, wordCorrectAnswersRequired.coerceIn(1, 10) - 1),
+    val matchWordsAfterPhrase: Boolean = true,
+    val speechWarmupEnabled: Boolean = true,
+    val wordExercisesAfterMatching: Boolean = true,
+    val hanziFontMode: ru.kuzmin.hanzi.training.HanziFontMode = ru.kuzmin.hanzi.training.HanziFontMode.MIXED,
+    val aiPromptTemplates: ru.kuzmin.hanzi.training.AiPromptTemplates = ru.kuzmin.hanzi.training.AiPromptTemplates(),
 ) {
     val firstLearningHskLevel: Int get() = knownHskLevel + 1
 }
@@ -247,7 +268,10 @@ data class TrainingSession(
     val exerciseType: ExerciseType,
     val roundCardIds: List<Long>,
     val correctStreak: Int,
+    val matchingBoard: ru.kuzmin.hanzi.training.WordMatchingBoard? = null,
+    val phraseMatchingQueue: ru.kuzmin.hanzi.training.PhraseMatchingQueue? = null,
+    val sentenceRetryPhraseId: Long? = null,
 )
 
 /** Persistent difficulty for completing one character inside a word card. */
-data class WritingProgress(val requiredTailStrokes: Int = 1)
+data class WritingProgress(val requiredTailStrokes: Int = 1, val lastPracticedAt: Long = 0, val fullDrawingCorrect: Boolean = false)

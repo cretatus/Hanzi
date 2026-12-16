@@ -1,0 +1,138 @@
+package ru.kuzmin.hanzi
+
+import android.content.ContextWrapper
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.time.Instant
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import ru.kuzmin.hanzi.data.*
+import ru.kuzmin.hanzi.training.*
+
+class ConsolidationInstrumentedTest {
+    private fun fixture(block: (HanziDatabase,MutableTrainingClock,ContextWrapper)->Unit) {
+        val target=InstrumentationRegistry.getInstrumentation().targetContext
+        val directory=File(target.cacheDir,"consolidation-${System.nanoTime()}").apply { mkdirs() }
+        val context=object:ContextWrapper(target) { override fun getDatabasePath(name:String)=File(directory,name) }
+        val clock=MutableTrainingClock(Instant.parse("2026-12-16T09:00:00Z").toEpochMilli())
+        val db=HanziDatabase(context,clock)
+        try { block(db,clock,context) } finally { db.close();directory.deleteRecursively() }
+    }
+
+    @Test fun expiredTimersSurviveRelearningAndEarlyRewindsAreNotExpirations() = fixture { db,clock,_ ->
+        val set=db.createSet("Timers fixture","")
+        val a=db.addCard(set,"甲甲","jia","первое","")
+        val b=db.addCard(set,"乙乙","yi","второе","")
+        val scheduler=CardScheduler(SchedulerConfig(initialIntervalMillis=1000,minIntervalMillis=1000))
+        val active=ScheduledCard(a,CardStatus.LEARNING,cycleCorrect=4,totalPresentations=4)
+        db.saveScheduledCards(listOf(active))
+        db.saveScheduledCards(listOf(scheduler.answer(active,true,clock.nowMillis())))
+        assertEquals(1,db.getDashboardStats().todayTimersStarted)
+        assertEquals(0,db.getDashboardStats().todayTimersExpired)
+        clock.advanceBy(1500)
+        assertEquals(1,db.getDashboardStats().todayTimersExpired)
+        var state=scheduler.beginCycle(db.getScheduledCardsByIds(listOf(a)).single())
+        db.saveScheduledCards(listOf(state))
+        repeat(2) { state=scheduler.answer(state,true,clock.nowMillis());db.saveScheduledCards(listOf(state)) }
+        assertEquals(CardStatus.REVIEW_WAITING,state.status)
+        assertEquals(1,db.getDashboardStats().todayTimersStarted)
+        assertEquals(1,db.getDashboardStats().todayTimersExpired)
+        var waiting=ScheduledCard(b,CardStatus.REVIEW_WAITING,nextReviewAt=clock.nowMillis()+1000,reviewIntervalMillis=1000)
+        db.saveScheduledCards(listOf(waiting))
+        clock.advanceBy(500)
+        waiting=waiting.copy(nextReviewAt=clock.nowMillis()+10_000)
+        db.saveScheduledCards(listOf(waiting))
+        clock.advanceBy(700)
+        assertEquals(1,db.getDashboardStats().todayTimersExpired)
+        val stats=db.getDashboardStats()
+        val snapshot=db.exportProgressSnapshot()
+        assertEquals(23,JSONObject(snapshot).getInt("version"))
+        assertTrue(snapshot.length<200_000)
+        db.importProgressSnapshot(snapshot)
+        assertEquals(stats,db.getDashboardStats())
+        // A small legacy full-state fixture also seeds its currently armed timers.
+        db.importProgressSnapshot(JSONObject(snapshot).put("version",1).toString())
+        assertEquals(0,db.getDashboardStats().todayTimersExpired)
+        clock.advanceBy(3000)
+        assertEquals(1,db.getDashboardStats().todayTimersExpired)
+        val owner=db.getSets().single { it.name=="Timers fixture" }.id
+        db.deleteCard(owner,db.getCards(owner).single { it.hanzi=="甲甲" }.id)
+        assertEquals(0,db.getDashboardStats().todayTimersExpired)
+    }
+
+    @Test fun fullWritingNeedsAnActualUnassistedAttemptAndOnlyAvailableOwnPhrasesHoldPractice() = fixture { db,clock,_ ->
+        val set=db.createSet("Practice fixture","")
+        val other=db.createSet("Other phrases","")
+        val a=db.addCard(set,"木木","mumu","дерево","")
+        val b=db.addCard(set,"龘龘","dada","дракон","")
+        db.configureConsolidation(set,1,true)
+        db.saveScheduledCards(listOf(ScheduledCard(a,CardStatus.LEARNING,cleanCycles=3,consolidationStep=2,totalPresentations=1),ScheduledCard(b)))
+        val strokes=loadWritingCharacters(InstrumentationRegistry.getInstrumentation().targetContext).single { it.hanzi=="木" }.strokes.size
+        repeat(strokes-1) { db.recordWritingResult("木",strokes,true) }
+        assertEquals(strokes,db.getWritingProgress("木").requiredTailStrokes)
+        assertFalse(db.getWritingProgress("木").fullDrawingCorrect)
+        assertFalse(db.prepareConsolidation(db.getScheduledCardsByIds(listOf(a)).single()).writingComplete)
+        db.recordWritingResult("木",strokes,true)
+        assertTrue(db.getWritingProgress("木").fullDrawingCorrect)
+        assertTrue(db.prepareConsolidation(db.getScheduledCardsByIds(listOf(a)).single()).writingComplete)
+        val cached=db.consolidationPlan(a)
+        db.saveScheduledCards(listOf(db.getScheduledCardsByIds(listOf(a)).single().copy(cycleCorrect=1,totalPresentations=2)))
+        assertSame(cached,db.consolidationPlan(a)) // Ordinary credits must not rebuild the plan or vocabulary.
+        fun phrase(owner:Long,text:String,ids:List<Long>)=db.savePhrase(DictionaryPhrase(setId=owner,textKey="test",number=1,
+            content=text,pinyin="",translation="",construction="",exerciseTypes=setOf(ExerciseType.SENTENCE_ORDER)),ids)
+        val own=phrase(set,"木木龘龘。",listOf(a,b))
+        phrase(other,"木木木木。",listOf(a))
+        assertTrue(db.consolidationPlan(a).phrases.isEmpty()) // The second word is still new.
+        db.saveScheduledCards(listOf(ScheduledCard(b,CardStatus.LEARNING,totalPresentations=1)))
+        assertEquals(listOf(own),db.consolidationPlan(a).phrases.map { it.id })
+        db.recordSentenceOrderAnswer(own,true,true,2,0)
+        assertTrue(db.consolidationPlan(a).pending) // Other words must also be learned.
+        db.saveScheduledCards(listOf(ScheduledCard(b,CardStatus.REVIEW_WAITING,nextReviewAt=clock.nowMillis()+1000,totalPresentations=1)))
+        assertFalse(db.consolidationPlan(a).pending)
+        clock.advanceBy(1000)
+        assertTrue(db.consolidationPlan(a).pending) // Expiry invalidates the plan without an answer.
+        db.recordWritingResult("木",strokes,false)
+        assertFalse(db.getWritingProgress("木").fullDrawingCorrect)
+    }
+
+    @Test fun migrationAndOldBackupsPreserveProgressAndRecoverTheCleanCycleStreak() = fixture { db,clock,context ->
+        val set=db.createSet("Migration fixture","")
+        val id=db.addCard(set,"木木","mumu","дерево","")
+        db.saveScheduledCards(listOf(ScheduledCard(id,CardStatus.LEARNING,totalPresentations=10,
+            successfulReviewCycles=3,cleanCycles=3,consolidationStep=2,learningOrigin=LearningOrigin.REVIEW,reviewIntervalMillis=4000)))
+        val strokes=loadWritingCharacters(context).single { it.hanzi=="木" }.strokes.size
+        repeat(strokes) { db.recordWritingResult("木",strokes,true) }
+        val snapshot=JSONObject(db.exportProgressSnapshot())
+        db.importProgressSnapshot(snapshot.toString())
+        val restored=db.getCards(db.getSets().single { it.name=="Migration fixture" }.id).single().id
+        assertEquals(2,db.getScheduledCardsByIds(listOf(restored)).single().consolidationStep)
+        assertTrue(db.getWritingProgress("木").fullDrawingCorrect)
+        val old=JSONObject(snapshot.toString()).put("version",22)
+        val tables=old.getJSONObject("tables")
+        tables.remove("card_timer_history")
+        for(i in 0 until tables.getJSONArray("card_scheduler").length()) {
+            tables.getJSONArray("card_scheduler").getJSONObject(i).remove("clean_cycles")
+            tables.getJSONArray("card_scheduler").getJSONObject(i).remove("consolidation_step")
+        }
+        for(i in 0 until tables.getJSONArray("writing_progress").length()) tables.getJSONArray("writing_progress").getJSONObject(i).remove("full_drawing_correct")
+        db.importProgressSnapshot(old.toString())
+        val after=db.getScheduledCards(db.getSets().single { it.name=="Migration fixture" }.id).single()
+        assertEquals(3,after.cleanCycles);assertEquals(1,after.consolidationStep)
+        assertEquals(10,after.totalPresentations)
+        assertEquals(strokes,db.getWritingProgress("木").requiredTailStrokes)
+        assertFalse(db.getWritingProgress("木").fullDrawingCorrect)
+        db.writableDatabase.execSQL("ALTER TABLE card_scheduler DROP COLUMN clean_cycles")
+        db.writableDatabase.execSQL("ALTER TABLE card_scheduler DROP COLUMN consolidation_step")
+        db.writableDatabase.execSQL("ALTER TABLE writing_progress DROP COLUMN full_drawing_correct")
+        db.writableDatabase.execSQL("DROP TABLE card_timer_history")
+        db.writableDatabase.version=51
+        db.close()
+        val upgraded=HanziDatabase(context,clock)
+        try {
+            assertEquals(52,upgraded.readableDatabase.version)
+            val saved=upgraded.getScheduledCards(upgraded.getSets().single { it.name=="Migration fixture" }.id).single()
+            assertEquals(after,saved)
+        } finally { upgraded.close() }
+    }
+}

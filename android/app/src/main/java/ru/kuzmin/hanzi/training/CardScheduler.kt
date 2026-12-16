@@ -26,6 +26,13 @@ data class ScheduledCard(
     val totalErrors: Int = 0,
     val enqueuedAt: Long = 0,
     val learningOrigin: LearningOrigin = LearningOrigin.NONE,
+    val reviewFirstPending: Boolean = false,
+    val cleanCycles: Int = 0,
+    /** 0: ordinary cycle, 1: weakest exercise, 2: unfinished practice. */
+    val consolidationStep: Int = 0,
+    /** Transient requirements resolved from shared writing and available phrases. */
+    val practicePending: Boolean = false,
+    val writingComplete: Boolean = true,
 )
 
 data class SchedulerConfig(
@@ -38,11 +45,14 @@ data class SchedulerConfig(
     val errorDivider: Double = 2.0,
     val minIntervalMillis: Long = 60 * 60 * 1000L,
     val masteredIntervalMillis: Long = 90L * 24 * 60 * 60 * 1000,
+    /** Initial cycle credit for a review, never added to actual answer statistics. */
+    val reviewStartingCorrectAnswers: Int = minOf(3, correctAnswersPerCycle - 1),
 ) {
     init {
         require(workingStackSize > 0)
         require(studyShare in 0.0..1.0)
         require(correctAnswersPerCycle > 0)
+        require(reviewStartingCorrectAnswers in 0 until correctAnswersPerCycle)
         require(queueLevels > 0)
         require(initialIntervalMillis > 0 && minIntervalMillis > 0)
         require(intervalMultiplier >= 1.0 && errorDivider >= 1.0)
@@ -61,12 +71,16 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
             cycleCorrect = 0,
             cycleErrors = 0,
             learningOrigin = LearningOrigin.NEW,
+            reviewFirstPending = false,
+            consolidationStep = 0,
         )
         CardStatus.REVIEW_WAITING -> card.copy(
             status = CardStatus.LEARNING,
-            cycleCorrect = 0,
+            cycleCorrect = config.reviewStartingCorrectAnswers,
             cycleErrors = 0,
             learningOrigin = LearningOrigin.REVIEW,
+            reviewFirstPending = true,
+            consolidationStep = if (card.cleanCycles >= 3 && card.practicePending) 1 else 0,
         )
         CardStatus.LEARNING, CardStatus.MASTERED -> card
     }
@@ -89,9 +103,23 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
                 cycleCorrect = 0,
                 cycleErrors = card.cycleErrors + 1,
                 globalCorrectStreak = 0,
+                cleanCycles = 0,
+                consolidationStep = 0,
             )
         }
-        return if (answered.cycleCorrect < config.correctAnswersPerCycle) answered else finishCycle(answered, now)
+        return if (answered.cycleCorrect < config.correctAnswersPerCycle || answered.consolidationStep > 0) answered else finishCycle(answered, now)
+    }
+
+    /** Only the actual individual task can discharge a compulsory consolidation stage. */
+    fun answerConsolidation(card: ScheduledCard, correct: Boolean, now: Long, practiceTask: Boolean,
+        correctCredit: Int = 1): ScheduledCard {
+        val nextStep = when {
+            !correct -> 0
+            card.consolidationStep == 1 -> 2
+            card.consolidationStep == 2 && practiceTask -> 0
+            else -> card.consolidationStep
+        }
+        return answer(card.copy(consolidationStep = nextStep), correct, now, correctCredit)
     }
 
     /**
@@ -111,6 +139,9 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
         successfulReviewCycles = 0,
         enqueuedAt = now,
         learningOrigin = LearningOrigin.NONE,
+        reviewFirstPending = false,
+        cleanCycles = 0,
+        consolidationStep = 0,
     )
 
     /** Schedules a manually mastered card for a future review at [intervalMillis]. */
@@ -128,6 +159,9 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
             nextReviewAt = now + intervalMillis,
             enqueuedAt = now,
             learningOrigin = LearningOrigin.NONE,
+            reviewFirstPending = false,
+            cleanCycles = 0,
+            consolidationStep = 0,
         )
     }
 
@@ -186,6 +220,37 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
         return result
     }
 
+    /**
+     * Dictionary words own their places, regardless of the shared active stack.
+     * Only genuinely vacant places may use shared due reviews or active cards;
+     * shared NEW cards never enter a dictionary-specific session.
+     */
+    fun buildLocalWorkingStack(
+        cards: Collection<ScheduledCard>,
+        localCardIds: Set<Long>,
+        now: Long,
+        currentActiveIds: Set<Long> = emptySet(),
+        newCardPriority: Map<Long, Int> = emptyMap(),
+    ): List<ScheduledCard> {
+        val candidates = cards.distinctBy { it.cardId }
+        val localStack = buildWorkingStack(candidates.filter { it.cardId in localCardIds }, now, newCardPriority)
+        var remaining = config.workingStackSize - localStack.size
+        if (remaining == 0) return localStack
+
+        val shared = candidates.filter { it.cardId !in localCardIds }
+        val due = CardScheduler(config.copy(workingStackSize = remaining, studyShare = 0.0))
+            .buildWorkingStack(shared.filter { it.status == CardStatus.REVIEW_WAITING }, now)
+        remaining -= due.size
+        val active = shared.asSequence()
+            .filter { it.status == CardStatus.LEARNING }
+            .sortedWith(compareBy<ScheduledCard> { it.cardId !in currentActiveIds }.thenBy { it.cardId })
+            .take(remaining)
+            .toList()
+        // Do not reschedule this union: sorting all LEARNING cards together
+        // would allow low shared IDs to evict the dictionary's unfinished words.
+        return localStack + due + active
+    }
+
     /** One shuffled round: every active card is shown no more than once. */
     fun nextRound(activeCardIds: List<Long>, previousCardId: Long?, random: Random): List<Long> {
         val round = activeCardIds.distinct().shuffled(random).toMutableList()
@@ -198,18 +263,20 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
     private fun finishCycle(card: ScheduledCard, now: Long): ScheduledCard {
         val firstCycle = card.reviewIntervalMillis == 0L && card.successfulReviewCycles == 0
         val errorFree = card.cycleErrors == 0
+        val holding = errorFree && card.cleanCycles >= 3 && card.practicePending
         val level = if (errorFree) {
-            if (firstCycle) 1 else minOf(card.repeatLevel + 1, config.queueLevels)
+            if (firstCycle) 1 else if (holding) card.repeatLevel else minOf(card.repeatLevel + 1, config.queueLevels)
         } else 1
         val interval = when {
             firstCycle -> config.initialIntervalMillis
+            holding -> card.reviewIntervalMillis
             errorFree -> (card.reviewIntervalMillis * config.intervalMultiplier).toLong()
             else -> max(
                 config.minIntervalMillis,
                 (card.reviewIntervalMillis / config.errorDivider.pow(card.cycleErrors.toDouble())).toLong(),
             )
         }
-        val mastered = !firstCycle && errorFree && level == config.queueLevels &&
+        val mastered = !firstCycle && errorFree && card.writingComplete && !card.practicePending && level == config.queueLevels &&
             card.reviewIntervalMillis >= config.masteredIntervalMillis
         return card.copy(
             status = if (mastered) CardStatus.MASTERED else CardStatus.REVIEW_WAITING,
@@ -221,6 +288,8 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
             successfulReviewCycles = card.successfulReviewCycles + if (errorFree) 1 else 0,
             enqueuedAt = now,
             learningOrigin = LearningOrigin.NONE,
+            cleanCycles = if (errorFree) card.cleanCycles + 1 else 0,
+            consolidationStep = 0,
         )
     }
 
@@ -238,9 +307,13 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
             }
     }
 
+    /** Read-only order for browsing, with the same weights and FIFO as stack selection. */
+    internal fun reviewQueueOrder(reviews: List<ScheduledCard>): List<ScheduledCard> =
+        selectReviewsWithin(reviews, reviews.size)
+
     private fun selectReviewsWithin(reviews: List<ScheduledCard>, limit: Int): List<ScheduledCard> {
         val buckets = (1..config.queueLevels).associateWith { level ->
-            reviews.filter { it.repeatLevel == level }.sortedWith(compareBy<ScheduledCard> { it.enqueuedAt }.thenBy { it.cardId }).toMutableList()
+            ArrayDeque(reviews.filter { it.repeatLevel == level }.sortedWith(compareBy<ScheduledCard> { it.enqueuedAt }.thenBy { it.cardId }))
         }.toMutableMap()
         val scores = IntArray(config.queueLevels + 1)
         val result = mutableListOf<ScheduledCard>()
@@ -251,7 +324,7 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
             available.forEach { scores[it] += config.queueLevels - it + 1 }
             val level = available.maxBy { scores[it] }
             scores[level] -= totalWeight
-            result += buckets.getValue(level).removeAt(0)
+            result += buckets.getValue(level).removeFirst()
         }
         return result
     }
