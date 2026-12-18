@@ -193,4 +193,13 @@ class CardSchedulerTest {
         assertEquals(CardStatus.MASTERED, card.status)
         assertEquals(0, card.nextReviewAt)
     }
+
+    @Test fun `incomplete mastery prevents the infinite timer`() {
+        val due = ScheduledCard(1, CardStatus.REVIEW_WAITING, 3, reviewIntervalMillis = 8 * hour,
+            nextReviewAt = now, successfulReviewCycles = 3, masteryComplete = false)
+        var card = scheduler.beginCycle(due)
+        repeat(3) { card = scheduler.answer(card, true, now) }
+        assertEquals(CardStatus.REVIEW_WAITING, card.status)
+        assertTrue(card.nextReviewAt > now)
+    }
 }

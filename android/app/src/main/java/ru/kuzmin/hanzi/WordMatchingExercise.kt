@@ -52,6 +52,7 @@ internal fun WordMatchingExercise(
     aiTemplates: ru.kuzmin.hanzi.training.AiPromptTemplates = ru.kuzmin.hanzi.training.AiPromptTemplates(),
     aiExpressions: (List<HanziCard>) -> String = { ru.kuzmin.hanzi.training.aiWordExpressions(it) },
     correctAnswersRequired: Int = 5,
+    database: ru.kuzmin.hanzi.data.HanziDatabase? = null,
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -108,6 +109,7 @@ internal fun WordMatchingExercise(
         var message by remember(board.wordOrder) { mutableStateOf("") }
         var feedbackRevision by remember { mutableIntStateOf(0) }
         var readingPair by remember(board.wordOrder) { mutableStateOf<Pair<Boolean, Long>?>(null) }
+        var masteryCardId by remember(board.wordOrder, anchorId) { mutableStateOf(anchorId) }
         var savingPair by remember(board.wordOrder) { mutableStateOf<Pair<Long, Long>?>(null) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(feedbackRevision) { if (wrong != null) { delay(650); wrong = null } }
@@ -154,6 +156,9 @@ internal fun WordMatchingExercise(
                     }) }) { aiExpressions(pool) }
                 TextButton(onClick = onSoundToggle, modifier = Modifier.testTag("matching.sound")) { Text(if (soundEnabled) "🔊" else "🔇") }
             }
+            masteryCardId?.let { cardId ->
+                database?.let { CardMasteryCounter(it, cardId, savingPair) }
+            }
             Column(Modifier.weight(1f).fillMaxWidth().testTag("matching.content")) {
             Spacer(Modifier.height(8.dp))
             Text(instruction, style = TextStyle(fontSize = 18.sp), modifier = Modifier.height(instructionHeight))
@@ -173,6 +178,7 @@ internal fun WordMatchingExercise(
                         }
                         Button(onClick = {
                             readingPair = word to id
+                            if (word) masteryCardId = id
                             if (soundEnabled && (word && !pinyinMode || !word && pinyinMode)) pronounce(byId.getValue(id).hanzi)
                             if (!matched) select(id, word)
                         },
@@ -226,9 +232,9 @@ internal fun WordMatchingExercise(
                                     MatchingScrollableText(rightText(byId.getValue(id)),readingPair==(word to id))
                                 }
                                 Box(Modifier.weight(1f).fillMaxWidth().testTag("matching.meaning.$id")) {
-                                    MatchingScrollableText(meanings[id].orEmpty(),readingPair==(word to id),fontSize=13f)
+                                    MatchingScrollableText(byId.getValue(id).translation,readingPair==(word to id),fontSize=13f)
                                 }
-                            } else MatchingScrollableText(rightText(byId.getValue(id)), selected || readingPair == (word to id))
+                            } else MatchingScrollableText(if (matched && !pinyinMode) byId.getValue(id).translation else rightText(byId.getValue(id)), selected || readingPair == (word to id))
                         }
                         }
                     }

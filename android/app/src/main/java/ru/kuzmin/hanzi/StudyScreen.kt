@@ -128,7 +128,7 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
                 requiredIds=state.board.wordOrder, pinyinMode=c.boardPinyin(), hanziFontMode=settings.hanziFontMode,
                 correctCounts=matchingCycleCorrectCounts(boardStates,settings.wordCorrectAnswersRequired,System.currentTimeMillis(),settings.reviewStartingCorrectAnswers),
                 learnedIds=learnedMatchingWordIds(boardStates,System.currentTimeMillis()),aiTemplates=settings.aiPromptTemplates,
-                correctAnswersRequired=settings.wordCorrectAnswersRequired)
+                correctAnswersRequired=settings.wordCorrectAnswersRequired, database=db)
         }
         return
     }
@@ -139,6 +139,7 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
                 answerContext={ aiAnswerContext(checkNotNull(question),selected,slots.chosen,credit) }) { aiExerciseExpressions(checkNotNull(question)) }
             TextButton(onClick={ sound=!sound }) { Text(if(sound) "🔊" else "🔇") }
         }
+        question?.let { CardMasteryCounter(db, it.card.id, state?.revision, it, selected, credit, answerSaved) }
         Text(title,style=MaterialTheme.typography.titleMedium)
         if(state!=null) Text(if(state.program.repairs.isEmpty()) "Проверено: ${state.program.rootIndex}/${state.program.roots.size}" else
             "Проработка: ${state.program.repairs.size} карт. · " + state.program.repairs.first().let {

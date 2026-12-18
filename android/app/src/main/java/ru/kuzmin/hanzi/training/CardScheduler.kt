@@ -33,6 +33,8 @@ data class ScheduledCard(
     /** Transient requirements resolved from shared writing and available phrases. */
     val practicePending: Boolean = false,
     val writingComplete: Boolean = true,
+    /** Derived from the current mastery requirements; older mastered cards remain unchanged. */
+    val masteryComplete: Boolean = true,
 )
 
 data class SchedulerConfig(
@@ -276,7 +278,7 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
                 (card.reviewIntervalMillis / config.errorDivider.pow(card.cycleErrors.toDouble())).toLong(),
             )
         }
-        val mastered = !firstCycle && errorFree && card.writingComplete && !card.practicePending && level == config.queueLevels &&
+        val mastered = !firstCycle && errorFree && card.writingComplete && card.masteryComplete && !card.practicePending && level == config.queueLevels &&
             card.reviewIntervalMillis >= config.masteredIntervalMillis
         return card.copy(
             status = if (mastered) CardStatus.MASTERED else CardStatus.REVIEW_WAITING,

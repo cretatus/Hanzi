@@ -198,6 +198,14 @@ data class DashboardStats(
     val dueForReview: Int = 0,
     val todayTimersStarted: Int = 0,
     val todayTimersExpired: Int = 0,
+    val monthTimersStarted: Int = 0,
+    val monthTimersExpired: Int = 0,
+    val monthNewLearned: Int = 0,
+    val monthPhrasesCompleted: Int = 0,
+    val availablePhrases: Int = 0,
+    val hskLevel: Int = 1,
+    val hskLearned: Int = 0,
+    val hskTotal: Int = 0,
 )
 
 data class PeriodLearningStats(
@@ -274,4 +282,5 @@ data class TrainingSession(
 )
 
 /** Persistent difficulty for completing one character inside a word card. */
-data class WritingProgress(val requiredTailStrokes: Int = 1, val lastPracticedAt: Long = 0, val fullDrawingCorrect: Boolean = false)
+data class WritingProgress(val requiredTailStrokes: Int = 1, val lastPracticedAt: Long = 0,
+    val fullDrawingCorrect: Boolean = false, val masteryStrokes: Int = -1)

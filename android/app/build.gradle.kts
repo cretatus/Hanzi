@@ -18,6 +18,15 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Shared development key keeps debug installations update-compatible across computers.
+    // It is intentionally not a release signing key.
+    signingConfigs.getByName("debug") {
+        storeFile = rootProject.file("app/debug.keystore")
+        storePassword = "android"
+        keyAlias = "androiddebugkey"
+        keyPassword = "android"
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

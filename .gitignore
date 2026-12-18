@@ -13,3 +13,6 @@
 /outputs/
 /tmp/
 /tools/__pycache__/
+
+# Personal progress backups must stay local.
+/hanzi-progress*.json

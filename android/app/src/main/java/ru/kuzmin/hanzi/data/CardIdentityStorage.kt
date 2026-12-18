@@ -169,6 +169,18 @@ private fun mergeCardRows(db: SQLiteDatabase, keep: Long, old: Long) {
 }
 
 private fun remapMergedTrainingSession(db: SQLiteDatabase, replacements: Map<Long, Long>) {
+    db.rawQuery("SELECT value FROM application_settings WHERE key=?", arrayOf(DEFERRED_DRILL_KEY)).use { cursor ->
+        if (cursor.moveToFirst()) {
+            val queue = parseDeferredDrillQueue(cursor.getString(0))
+            fun mapped(id: Long) = replacements[id] ?: id
+            fun mappedItems(items: List<ru.kuzmin.hanzi.training.DeferredDrillItem>) =
+                items.map { it.copy(cardId = mapped(it.cardId)) }
+            val updated = queue.copy(pending = mappedItems(queue.pending).distinct(), active = mappedItems(queue.active),
+                seriesIds = queue.seriesIds?.map(::mapped))
+            db.update("application_settings", ContentValues().apply { put("value", deferredDrillJson(updated)) },
+                "key=?", arrayOf(DEFERRED_DRILL_KEY))
+        }
+    }
     db.rawQuery("SELECT round_card_ids,matching_state FROM training_session WHERE id=1", null).use { cursor ->
         if (!cursor.moveToFirst()) return
         fun ids(array: JSONArray): JSONArray = JSONArray((0 until array.length()).map { replacements[array.getLong(it)] ?: array.getLong(it) }.distinct())

@@ -67,6 +67,7 @@ internal class ConsolidationCache {
     @Volatile var expiresAt = Long.MAX_VALUE
     val plans = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, ConsolidationPlan>>()
     val writingPlans = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, ConsolidationPlan>>()
+    val masteries = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, CardMastery>>()
     @Volatile var characters: Map<String, ru.kuzmin.hanzi.WritingCharacter>? = null
 }
 
@@ -127,12 +128,13 @@ internal fun HanziDatabase.prepareConsolidation(card: ScheduledCard): ScheduledC
     val step = if(plan.pending && card.cleanCycles >= 3 && card.status == CardStatus.LEARNING &&
         card.reviewFirstPending && card.consolidationStep == 0) 1 else card.consolidationStep
     return card.copy(writingComplete = plan.writing.isEmpty(), practicePending = plan.pending,
+        masteryComplete = card.status == CardStatus.MASTERED || cachedCardMastery(card.cardId).complete,
         consolidationStep = if (!plan.pending) 0 else step)
 }
 
 internal fun HanziDatabase.answerIndividual(scheduler: CardScheduler, card: ScheduledCard, correct: Boolean,
     now: Long, type: ExerciseType, credit: Int = 1): ScheduledCard {
-    val prepared = prepareConsolidation(card)
+    val prepared = prepareConsolidation(card).copy(masteryComplete = cardMastery(card.cardId, type to correct).complete)
     return scheduler.answerConsolidation(prepared,correct,now,
         type == ExerciseType.WRITE_HANZI || type == ExerciseType.SENTENCE_ORDER,credit).copy(reviewFirstPending = false)
 }

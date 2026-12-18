@@ -12,6 +12,59 @@ import ru.kuzmin.hanzi.data.*
 import ru.kuzmin.hanzi.training.*
 
 class DashboardStatisticsInstrumentedTest {
+    @Test fun dashboardUsesTransitionsAndRetainsFullAssemblyTimeAfterBackup() {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(target.cacheDir, "dashboard-period-${System.nanoTime()}").apply { mkdirs() }
+        val context = object : ContextWrapper(target) { override fun getDatabasePath(name: String) = File(directory, name) }
+        val clock = MutableTrainingClock(Instant.parse("2026-12-05T12:00:00Z").toEpochMilli())
+        val db = HanziDatabase(context, clock)
+        try {
+            val now = clock.nowMillis()
+            val set = db.createSet("Dashboard transitions", "")
+            val cards = (0..3).map { db.addCard(set, (0x9F80 + it).toChar().toString().repeat(2), "pinyin$it", "word$it", "") }
+            val sql = db.writableDatabase
+            cards.forEachIndexed { index, id ->
+                val status = when (index) { 0, 1 -> "REVIEW_WAITING"; 2 -> "LEARNING"; else -> "REVIEW_WAITING" }
+                val due = if (index == 3) now - 1000 else now + 86_400_000
+                sql.execSQL("UPDATE card_scheduler SET status=?, next_review_at=? WHERE card_id=?", arrayOf(status, due, id))
+            }
+            sql.execSQL("INSERT INTO learning_events(card_id,event_type,happened_at) VALUES(?, 'LEARNED_WORD', ?)", arrayOf(cards[0], now - 1000))
+            sql.execSQL("INSERT INTO card_timer_history(card_id,due_at,started_at,was_learned) VALUES(?,?,?,1)", arrayOf(cards[0], now + 86_400_000, now - 1000))
+            sql.execSQL("INSERT INTO card_timer_history(card_id,due_at,started_at,was_learned) VALUES(?,?,?,1)", arrayOf(cards[1], now + 86_400_000, now - 2000))
+            sql.execSQL("INSERT INTO card_timer_history(card_id,due_at,started_at,was_learned) VALUES(?,?,?,0)", arrayOf(cards[3], now - 1000, now - 100_000))
+            // A timer cancelled before expiry must never contribute to the expired count.
+            sql.execSQL("INSERT INTO card_timer_history(card_id,due_at,started_at,was_learned,cancelled_at) VALUES(?,?,?,0,?)", arrayOf(cards[2], now - 1000, now - 100_000, now - 2000))
+            val phrase = db.savePhrase(DictionaryPhrase(setId=set, textKey="dashboard", number=1, content="你好世界", pinyin="", translation="hello", construction=""), cards)
+            db.recordSentenceOrderAnswer(phrase, correct=true, fullAssembly=true)
+            db.recordSentenceOrderAnswer(phrase, correct=false, fullAssembly=true)
+            for (level in 1..3) sql.execSQL("""INSERT OR IGNORE INTO learning_events(card_id,event_type,happened_at)
+                SELECT e.card_id,'LEARNED_WORD',? FROM card_set_entries e JOIN card_sets s ON s.id=e.set_id
+                JOIN cards c ON c.id=e.card_id AND c.is_system=1 WHERE s.name=? LIMIT ?""",
+                arrayOf(now - 31L * 24 * 60 * 60 * 1000, "HSK-$level", if (level == 3) 224 else 10000))
+            val stats = db.getDashboardStats()
+            assertEquals(2, stats.todayTimersStarted)
+            assertEquals(1, stats.todayTimersExpired)
+            assertEquals(2, stats.monthTimersStarted)
+            assertEquals(1, stats.monthTimersExpired)
+            assertEquals(1, stats.monthNewLearned)
+            assertEquals(1, stats.monthPhrasesCompleted)
+            assertTrue(stats.availablePhrases >= 1)
+            assertEquals(3, stats.hskLevel)
+            assertEquals(224, stats.hskLearned)
+            val snapshot = db.exportProgressSnapshot()
+            db.importProgressSnapshot(snapshot)
+            val restored = db.getDashboardStats()
+            assertEquals(stats.monthPhrasesCompleted, restored.monthPhrasesCompleted)
+            assertEquals(stats.monthTimersStarted, restored.monthTimersStarted)
+            assertEquals(stats.hskLearned, restored.hskLearned)
+            val oldSnapshot = JSONObject(snapshot).put("version", 24)
+            val oldOrders = oldSnapshot.getJSONObject("tables").getJSONArray("phrase_order_progress")
+            for (i in 0 until oldOrders.length()) oldOrders.getJSONObject(i).remove("full_assembly_last_success_at")
+            db.importProgressSnapshot(oldSnapshot.toString())
+            assertEquals(0, db.getDashboardStats().monthPhrasesCompleted)
+        } finally { db.close(); directory.deleteRecursively() }
+    }
+
     @Test fun localPeriodsCountResponsesOnceAndPreserveMigrationAndBackup() {
         val previousZone = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Moscow"))
@@ -35,7 +88,7 @@ class DashboardStatisticsInstrumentedTest {
             db.writableDatabase.version = 50
             db.close()
             db = HanziDatabase(context, clock)
-            assertEquals(52, db.readableDatabase.version)
+        assertEquals(54, db.readableDatabase.version)
             assertEquals(beforeUpgrade, db.getScheduledCardsByIds(ids))
             assertEquals(1, db.getDashboardStats().today.exercises)
             clock.advanceBy(60_000)
@@ -68,7 +121,7 @@ class DashboardStatisticsInstrumentedTest {
             assertEquals(2, db.getDetailedLearningStats().today.correct)
             val snapshot = db.exportProgressSnapshot()
             assertTrue(snapshot.length < 200_000)
-            assertEquals(23, JSONObject(snapshot).getInt("version"))
+        assertEquals(25, JSONObject(snapshot).getInt("version"))
             val states = db.getScheduledCardsByIds(ids).map { it.copy(cardId = 0) }
             db.importProgressSnapshot(snapshot)
             assertEquals(stats, db.getDashboardStats())

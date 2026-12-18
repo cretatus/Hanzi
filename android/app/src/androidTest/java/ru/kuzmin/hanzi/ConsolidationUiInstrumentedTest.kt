@@ -36,6 +36,8 @@ class ConsolidationUiInstrumentedTest {
             }
             open()
             rule.onNodeWithTag("training.consolidation").assertTextEquals("Закрепление · 1/2")
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.mastery").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("training.mastery").assertTextContains("/", substring=true)
             rule.onNodeWithText("дерево").performClick()
             rule.onNodeWithTag("training.next").performClick()
             rule.waitUntil(20_000) { db.getScheduledCardsByIds(listOf(id)).single().consolidationStep==2 }

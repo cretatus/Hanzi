@@ -246,6 +246,7 @@ internal fun WritingAnswerField(
     requiredTailStrokes: Int,
     modifier: Modifier = Modifier,
     onCompleted: (Int) -> Unit,
+    onHint: () -> Unit = {},
 ) {
     var guidedMode by remember(character.hanzi) { mutableStateOf(false) }
     var completed by remember(character.hanzi) { mutableStateOf(false) }
@@ -291,6 +292,7 @@ internal fun WritingAnswerField(
         }
     }
     fun showHint() {
+        onHint()
         guidedMode = true
         clear()
         feedback = "Hint"

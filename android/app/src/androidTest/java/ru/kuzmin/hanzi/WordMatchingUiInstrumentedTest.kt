@@ -90,6 +90,7 @@ class WordMatchingUiInstrumentedTest {
             rule.onNodeWithTag("matching.translation.$id").performClick()
         }
         rule.onNodeWithTag("matching.meaning.1",useUnmergedTree=true).assertIsDisplayed()
+        rule.onNodeWithText("перевод0; значение0", useUnmergedTree=true).assertExists()
         rule.onNodeWithTag("matching.word.1").performClick()
         rule.onNodeWithTag("matching.translation.1").performClick()
         assertEquals(8, answers.size)
@@ -171,6 +172,7 @@ class WordMatchingUiInstrumentedTest {
         for (id in (1L..8L).filterNot { it in setOf(6L, 3L) }) {
             rule.onNodeWithTag("matching.word.$id").performClick()
             rule.onNodeWithTag("matching.translation.$id").performClick()
+            if (id == 1L) rule.onNodeWithTag("matching.translation.1").assertTextContains("кот; кошка")
         }
         assertEquals(9, answers.size)
         rule.onNodeWithTag("matching.next").assertIsEnabled().performClick()

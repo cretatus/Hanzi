@@ -63,9 +63,10 @@ fun parsePhraseImport(text: String, setId: Long, catalog: List<HanziCard>): Phra
                 val rowReadings = mutableMapOf<Long, String>()
                 require(words.length() >= 2) { "нужно не менее двух слов."
                 }
-                val cards = (0 until words.length()).map { wordIndex ->
+                val cards = (0 until words.length()).mapNotNull { wordIndex ->
                     val word = words.getJSONObject(wordIndex)
                     val hanzi = word.getString("hanzi").trim()
+                    if (hanzi.none { it in '\u3400'..'\u9fff' }) return@mapNotNull null
                     val pinyin = compactCardPinyin(word.optString("pinyin"))
                     val candidates = (byHanzi[hanzi].orEmpty() + pendingWords.values.filter { it.hanzi == hanzi } +
                         rowNewWords.values.filter { it.hanzi == hanzi }).filter {
@@ -78,7 +79,7 @@ fun parsePhraseImport(text: String, setId: Long, catalog: List<HanziCard>): Phra
                         }
                         val draft = HanziCard(nextTemporaryId--, hanzi, pinyin, wordTranslation)
                         rowNewWords[phraseImportIdentity(draft)] = draft
-                        return@map draft
+                        return@mapNotNull draft
                     }
                     require(candidates.map(::phraseImportIdentity).distinct().size == 1) {
                         "у слова «$hanzi» несколько чтений; укажите пиньинь."
@@ -166,7 +167,7 @@ fun parsePhraseImport(text: String, setId: Long, catalog: List<HanziCard>): Phra
                         row.optJSONArray("grammarTags")?.let { tags -> List(tags.length()) { tags.optString(it) } }.orEmpty()),
                     exerciseTypes = shared.keys + perCard.values.flatMap { it.keys },
                     exerciseData = shared, cardExerciseData = perCard,
-                    linkedCardIds = cards.map { it.id }.distinct(), linkedHanzi = tokens.distinct(),
+                    linkedCardIds = cards.map { it.id }.distinct(), linkedHanzi = cards.map { it.hanzi }.distinct(),
                 )
                 pendingWords.putAll(rowNewWords)
                 wordReadings.putAll(rowReadings)

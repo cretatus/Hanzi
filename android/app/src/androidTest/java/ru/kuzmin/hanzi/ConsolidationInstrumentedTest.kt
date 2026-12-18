@@ -20,6 +20,58 @@ class ConsolidationInstrumentedTest {
         try { block(db,clock,context) } finally { db.close();directory.deleteRecursively() }
     }
 
+    @Test fun masteryCountsDistinctExerciseTypesAllPhrasesAndStrokesAcrossBackup() = fixture { db,_,context ->
+        val set = db.createSet("Mastery fixture", "")
+        val other = db.createSet("Other mastery phrases", "")
+        val card = db.addCard(set, "木木", "mùmù", "дерево", "")
+        fun phrase(owner: Long, number: Int) = db.savePhrase(DictionaryPhrase(setId=owner, textKey="mastery", number=number,
+            content="木木很好。", pinyin="", translation="Очень хорошо", construction="",
+            exerciseTypes=setOf(ExerciseType.SENTENCE_ORDER)), listOf(card))
+        val first = phrase(set, 1)
+        phrase(other, 2)
+        val initial = db.cardMastery(card)
+        db.recordAnswer(card, true, exerciseType=ExerciseType.HANZI_TO_TONES.name)
+        assertEquals(initial.earned + 1, db.cardMastery(card).earned)
+        repeat(2) { db.recordAnswer(card, false, exerciseType=ExerciseType.HANZI_TO_TONES.name) }
+        assertEquals(initial.earned, db.cardMastery(card).earned)
+        db.recordSentenceOrderAnswer(first, true, fullAssembly=false)
+        assertEquals(initial.earned, db.cardMastery(card).earned)
+        db.recordSentenceOrderAnswer(first, true, fullAssembly=true)
+        assertEquals(initial.earned + 1, db.cardMastery(card).earned)
+        val strokes=loadWritingCharacters(context).single { it.hanzi=="木" }.strokes.size
+        repeat(strokes) { db.recordWritingResult("木", strokes, true) }
+        db.recordWritingResult("木", strokes, false)
+        assertEquals(strokes - 1, db.getWritingProgress("木").masteryStrokes)
+        val snapshot = db.exportProgressSnapshot()
+        val before = db.cardMastery(card)
+        db.importProgressSnapshot(snapshot)
+        val restored = db.getCards(db.getSets().single { it.name == "Mastery fixture" }.id).single().id
+        assertEquals(before, db.cardMastery(restored))
+        assertEquals(strokes - 1, db.getWritingProgress("木").masteryStrokes)
+    }
+
+    @Test fun masteryCacheDoesNotRetainRolledBackAnswers() = fixture { db,_,_ ->
+        val set = db.createSet("Mastery rollback fixture", "")
+        val card = db.addCard(set, "木木", "mùmù", "дерево", "")
+        val before = db.cachedCardMastery(card)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            db.recordAnswer(card, true, exerciseType = ExerciseType.HANZI_TO_TONES.name)
+            assertEquals(before.earned + 1, db.cachedCardMastery(card).earned)
+        } finally { sql.endTransaction() }
+        assertEquals(before, db.cachedCardMastery(card))
+    }
+
+    @Test fun restoreReplacesAllAiPromptTemplatesWithoutKeyConflicts() = fixture { db,_,_ ->
+        val saved = AiPromptTemplates(explain="explain", check="check", error="error", memory="memory")
+        db.saveAiPromptTemplates(saved)
+        val snapshot = db.exportProgressSnapshot()
+        db.saveAiPromptTemplates(AiPromptTemplates(explain="changed", check="changed", error="changed", memory="changed"))
+        db.importProgressSnapshot(snapshot)
+        assertEquals(saved, db.getAiPromptTemplates())
+    }
+
     @Test fun expiredTimersSurviveRelearningAndEarlyRewindsAreNotExpirations() = fixture { db,clock,_ ->
         val set=db.createSet("Timers fixture","")
         val a=db.addCard(set,"甲甲","jia","первое","")
@@ -47,7 +99,7 @@ class ConsolidationInstrumentedTest {
         assertEquals(1,db.getDashboardStats().todayTimersExpired)
         val stats=db.getDashboardStats()
         val snapshot=db.exportProgressSnapshot()
-        assertEquals(23,JSONObject(snapshot).getInt("version"))
+        assertEquals(25,JSONObject(snapshot).getInt("version"))
         assertTrue(snapshot.length<200_000)
         db.importProgressSnapshot(snapshot)
         assertEquals(stats,db.getDashboardStats())
@@ -115,7 +167,10 @@ class ConsolidationInstrumentedTest {
             tables.getJSONArray("card_scheduler").getJSONObject(i).remove("clean_cycles")
             tables.getJSONArray("card_scheduler").getJSONObject(i).remove("consolidation_step")
         }
-        for(i in 0 until tables.getJSONArray("writing_progress").length()) tables.getJSONArray("writing_progress").getJSONObject(i).remove("full_drawing_correct")
+        for(i in 0 until tables.getJSONArray("writing_progress").length()) {
+            tables.getJSONArray("writing_progress").getJSONObject(i).remove("full_drawing_correct")
+            tables.getJSONArray("writing_progress").getJSONObject(i).remove("mastery_strokes")
+        }
         db.importProgressSnapshot(old.toString())
         val after=db.getScheduledCards(db.getSets().single { it.name=="Migration fixture" }.id).single()
         assertEquals(3,after.cleanCycles);assertEquals(1,after.consolidationStep)
@@ -130,7 +185,7 @@ class ConsolidationInstrumentedTest {
         db.close()
         val upgraded=HanziDatabase(context,clock)
         try {
-            assertEquals(52,upgraded.readableDatabase.version)
+            assertEquals(54,upgraded.readableDatabase.version)
             val saved=upgraded.getScheduledCards(upgraded.getSets().single { it.name=="Migration fixture" }.id).single()
             assertEquals(after,saved)
         } finally { upgraded.close() }

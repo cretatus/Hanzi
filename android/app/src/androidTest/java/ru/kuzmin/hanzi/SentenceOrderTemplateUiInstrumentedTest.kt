@@ -51,6 +51,8 @@ class SentenceOrderTemplateUiInstrumentedTest {
                 rule.waitUntil(30_000) { rule.onAllNodesWithTag("training.order.check").fetchSemanticsNodes().isNotEmpty() }
             }
             start("learn.newPhrases")
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.mastery").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("training.mastery").assertTextContains("/", substring=true)
             rule.onNodeWithTag("training.wordCycleCounter").assertDoesNotExist()
             rule.onNodeWithTag("training.next").assertDoesNotExist()
             val headerBounds = rule.onNodeWithTag("training.header").fetchSemanticsNode().boundsInRoot
@@ -72,6 +74,8 @@ class SentenceOrderTemplateUiInstrumentedTest {
             android.os.ParcelFileDescriptor.AutoCloseInputStream(copy).use { it.readBytes() }
             val firstHidden = tokenTags().map { it.substringAfterLast('.').toInt() }.toSet()
             assertEquals(3, firstHidden.size)
+            val fixedIndex = textWords.indices.first { it !in firstHidden }
+            rule.onNodeWithTag("training.order.fixed.$fixedIndex").assertHasClickAction().performClick()
             fun submit(correct: Boolean = true) {
                 val tags = tokenTags().filter { !it.substringAfterLast('.').startsWith("x") }
                     .sortedBy { it.substringAfterLast('.').toInt() }
@@ -79,6 +83,7 @@ class SentenceOrderTemplateUiInstrumentedTest {
                 rule.onNodeWithTag("training.order.check").performClick()
             }
             submit()
+            rule.onNodeWithTag("training.order.fixed.$fixedIndex").assertHasClickAction()
             rule.onNodeWithText("Новых фраз: 1").assertExists()
             rule.onNodeWithTag("training.next").assertIsEnabled().performClick()
             rule.waitUntil(20_000) { tokenTags().size == 4 }
@@ -89,16 +94,17 @@ class SentenceOrderTemplateUiInstrumentedTest {
             submit()
             rule.onNodeWithText("Новых фраз: 1").assertExists()
             rule.onNodeWithTag("training.next").performClick()
-            rule.waitUntil(20_000) { tokenTags().size == 5 }
-            // An error reduces five gaps to four, without inflating the phrase count.
+            // The second consecutive success advances directly from four gaps to six.
+            rule.waitUntil(20_000) { tokenTags().size == 6 }
+            // An error reduces six gaps to five, without inflating the phrase count.
             submit(false)
             rule.onNodeWithText("Новых фраз: 1").assertExists()
             val wordCounts = cards.map { correctAnswers(it.id) }
             rule.onNodeWithTag("training.next").performClick()
-            rule.waitUntil(20_000) { tokenTags().size == 4 }
+            rule.waitUntil(20_000) { tokenTags().size == 5 }
             assertEquals(wordCounts, cards.map { correctAnswers(it.id) })
             assertEquals(0, database.getSentenceOrderStreaks()[phraseId])
-            for (size in 4..6) {
+            for (size in 5..6) {
                 assertEquals(size, tokenTags().size)
                 submit()
                 rule.onNodeWithText("Новых фраз: ${if (size == 6) 0 else 1}").assertExists()
@@ -123,8 +129,8 @@ class SentenceOrderTemplateUiInstrumentedTest {
                     it.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith("matching.word.")
                 }).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag].substringAfterLast('.').toLong() }
                 ids.forEach { id ->
-                    rule.onNodeWithTag("matching.word.$id").performScrollTo().performClick()
-                    rule.onNodeWithTag("matching.translation.$id").performScrollTo().performClick()
+                    rule.onNodeWithTag("matching.word.$id").performClick()
+                    rule.onNodeWithTag("matching.translation.$id").performClick()
                 }
                 rule.onNodeWithTag("matching.next").performClick()
                 rule.waitForIdle()

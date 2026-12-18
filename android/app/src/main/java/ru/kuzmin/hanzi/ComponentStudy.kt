@@ -97,7 +97,8 @@ internal fun ComponentStudy(db: HanziDatabase,set: CardSet,onBack: () -> Unit) {
                 Text("${index+1}/${trainingCharacters.size} · " + when(kind) { "component" -> "Заполните пропуск в структуре"; "assemble" -> "Соберите компоненты по структуре"; else -> "Выберите основной ключ" })
                 if(kind=="component" && choice!=null) Text(entry.decomposition.replaceFirst(choice.first,"[_]"),fontSize=30.sp)
                 if(kind=="assemble" && task!=null) {
-                    if(selected==null) SentenceSlotEditor(task,slots) { slots=it }
+                    if(selected==null) SentenceSlotEditor(task,slots,onChange={ slots=it },
+                        pronounce={},speakFixedWords=false)
                     else Text(entry.decomposition,fontSize=30.sp)
                     FlowRow {
                         task.tokens.forEach { token ->

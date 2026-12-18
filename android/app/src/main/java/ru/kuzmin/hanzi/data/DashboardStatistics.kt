@@ -22,13 +22,15 @@ internal fun HanziDatabase.calculateDashboardStats(now: Long): DashboardStats {
     }
     val introduced = milestones("NEW_WORD")
     val learned = milestones("LEARNED_WORD")
-    val timersStarted = sql.rawQuery("""SELECT COUNT(DISTINCT card_id) FROM (
-        SELECT card_id FROM card_timer_history WHERE was_learned=1 AND started_at BETWEEN $today AND $now
-        UNION SELECT card_id FROM learning_events WHERE event_type='LEARNED_WORD' AND happened_at BETWEEN $today AND $now
-        UNION SELECT card_id FROM successful_review_events WHERE happened_at BETWEEN $today AND $now)""",null).use { it.moveToFirst();it.getInt(0) }
-    val timersExpired = sql.rawQuery("""SELECT COUNT(DISTINCT card_id) FROM card_timer_history
-        WHERE due_at>0 AND due_at BETWEEN $today AND $now AND (cancelled_at=0 OR cancelled_at>=due_at)""",null)
-        .use { it.moveToFirst();it.getInt(0) }
+    fun startedSince(start: Long) = sql.rawQuery("""SELECT COUNT(DISTINCT card_id) FROM (
+        SELECT card_id FROM card_timer_history WHERE was_learned=1 AND started_at BETWEEN $start AND $now
+        UNION SELECT card_id FROM learning_events WHERE event_type='LEARNED_WORD' AND happened_at BETWEEN $start AND $now
+        UNION SELECT card_id FROM successful_review_events WHERE happened_at BETWEEN $start AND $now)""", null)
+        .use { it.moveToFirst(); it.getInt(0) }
+    fun expiredSince(start: Long) = sql.rawQuery("""SELECT COUNT(DISTINCT card_id) FROM card_timer_history
+        WHERE due_at>0 AND due_at BETWEEN $start AND $now AND (cancelled_at=0 OR cancelled_at>=due_at)""", null).use { it.moveToFirst(); it.getInt(0) }
+    val timersStarted = startedSince(today)
+    val timersExpired = expiredSince(today)
     val activeDays = sql.rawQuery("SELECT answered_at FROM training_attempts WHERE answered_at >= CAST(? AS INTEGER) AND answered_at <= $now",
         arrayOf(month.toString())).use { cursor -> buildSet { while (cursor.moveToNext()) add(days.date(cursor.getLong(0))) }.size }
     val states = sql.rawQuery("""SELECT
@@ -39,9 +41,35 @@ internal fun HanziDatabase.calculateDashboardStats(now: Long): DashboardStats {
     fun totalWords(condition: String, event: String): Int = sql.rawQuery("""SELECT COUNT(*) FROM (
         SELECT card_id FROM card_scheduler WHERE $condition
         UNION SELECT card_id FROM learning_events WHERE event_type=?)""", arrayOf(event)).use { it.moveToFirst(); it.getInt(0) }
+    val newLearned = sql.rawQuery("""SELECT COUNT(DISTINCT e.card_id) FROM learning_events e
+        JOIN card_scheduler s ON s.card_id=e.card_id
+        WHERE e.event_type='LEARNED_WORD' AND e.happened_at BETWEEN $month AND $now
+        AND (s.status='MASTERED' OR s.status='REVIEW_WAITING' AND s.next_review_at>$now)""", null)
+        .use { it.moveToFirst(); it.getInt(0) }
+    val levels = sql.rawQuery("""SELECT s.name, COUNT(DISTINCT e.card_id),
+        COUNT(DISTINCT CASE WHEN l.card_id IS NOT NULL OR COALESCE(sc.successful_review_cycles,0)>0 THEN e.card_id END)
+        FROM card_sets s JOIN card_set_entries e ON e.set_id=s.id JOIN cards c ON c.id=e.card_id AND c.is_system=1
+        LEFT JOIN learning_events l ON l.card_id=e.card_id AND l.event_type='LEARNED_WORD'
+        LEFT JOIN card_scheduler sc ON sc.card_id=e.card_id
+        WHERE s.is_read_only=1 AND s.name IN ('HSK-1','HSK-2','HSK-3','HSK-4','HSK-5','HSK-6')
+        GROUP BY s.name ORDER BY s.name""", null).use { c -> buildMap {
+            while (c.moveToNext()) put(c.getString(0).substringAfter('-').toInt(), c.getInt(1) to c.getInt(2))
+        } }
+    val hskLevel = (1..6).firstOrNull { level -> levels[level]?.let { it.first > 0 && it.second == it.first } != true } ?: 6
+    val (hskTotal, hskLearned) = levels[hskLevel] ?: (0 to 0)
+    val available = sql.rawQuery("SELECT content FROM dictionary_phrases", null).use { c -> buildSet {
+        while (c.moveToNext()) add(phraseContentKey(c.getString(0)))
+    } }
+    val completed = sql.rawQuery("""SELECT p.content FROM phrase_order_progress o
+        JOIN dictionary_phrases p ON p.id=o.phrase_id
+        WHERE o.full_assembly_last_success_at BETWEEN $month AND $now""", null).use { c -> buildSet {
+            while (c.moveToNext()) add(phraseContentKey(c.getString(0)))
+        } }.intersect(available).size
     return DashboardStats(
         LearningMetrics(answers[0], totalWords("status!='NEW' OR total_presentations>0", "NEW_WORD"),
             totalWords("successful_review_cycles>0", "LEARNED_WORD")),
         LearningMetrics(answers[1], introduced[1], learned[1]), 30,
-        LearningMetrics(answers[2], introduced[2], learned[2]), answers[3], activeDays, states[0], states[1], states[2],timersStarted,timersExpired)
+        LearningMetrics(answers[2], introduced[2], learned[2]), answers[3], activeDays, states[0], states[1], states[2],
+        timersStarted, timersExpired, startedSince(month), expiredSince(month), newLearned, completed, available.size,
+        hskLevel, hskLearned, hskTotal)
 }
