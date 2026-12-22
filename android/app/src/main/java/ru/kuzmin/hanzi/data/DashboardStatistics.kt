@@ -46,17 +46,23 @@ internal fun HanziDatabase.calculateDashboardStats(now: Long): DashboardStats {
         WHERE e.event_type='LEARNED_WORD' AND e.happened_at BETWEEN $month AND $now
         AND (s.status='MASTERED' OR s.status='REVIEW_WAITING' AND s.next_review_at>$now)""", null)
         .use { it.moveToFirst(); it.getInt(0) }
+    data class HskProgress(val level: Int,val total: Int,val current: Int,val ever: Int)
     val levels = sql.rawQuery("""SELECT s.name, COUNT(DISTINCT e.card_id),
-        COUNT(DISTINCT CASE WHEN l.card_id IS NOT NULL OR COALESCE(sc.successful_review_cycles,0)>0 THEN e.card_id END)
-        FROM card_sets s JOIN card_set_entries e ON e.set_id=s.id JOIN cards c ON c.id=e.card_id AND c.is_system=1
-        LEFT JOIN learning_events l ON l.card_id=e.card_id AND l.event_type='LEARNED_WORD'
+        COUNT(DISTINCT CASE WHEN sc.status='MASTERED' OR sc.status='REVIEW_WAITING' AND sc.next_review_at>$now THEN e.card_id END),
+        COUNT(DISTINCT CASE WHEN l.card_id IS NOT NULL OR COALESCE(sc.successful_review_cycles,0)>0
+            OR sc.status IN ('MASTERED','REVIEW_WAITING') THEN e.card_id END)
+        FROM card_sets s JOIN card_set_entries e ON e.set_id=s.id
+        JOIN study_order o ON o.set_id=s.id AND o.enabled=1
+        LEFT JOIN learning_events l ON l.card_id=e.card_id AND l.event_type='LEARNED_WORD' AND l.happened_at<=$now
         LEFT JOIN card_scheduler sc ON sc.card_id=e.card_id
         WHERE s.is_read_only=1 AND s.name IN ('HSK-1','HSK-2','HSK-3','HSK-4','HSK-5','HSK-6')
-        GROUP BY s.name ORDER BY s.name""", null).use { c -> buildMap {
-            while (c.moveToNext()) put(c.getString(0).substringAfter('-').toInt(), c.getInt(1) to c.getInt(2))
+        GROUP BY s.name ORDER BY s.name""", null).use { c -> buildList {
+            while (c.moveToNext()) add(HskProgress(c.getString(0).substringAfter('-').toInt(),c.getInt(1),c.getInt(2),c.getInt(3)))
         } }
-    val hskLevel = (1..6).firstOrNull { level -> levels[level]?.let { it.first > 0 && it.second == it.first } != true } ?: 6
-    val (hskTotal, hskLearned) = levels[hskLevel] ?: (0 to 0)
+    val unfinished=levels.firstOrNull { !(it.current*5L>it.total*4L && it.ever==it.total) }
+    val hskLevel=unfinished?.level ?: if(levels.isEmpty()) -1 else 0
+    val hskTotal=unfinished?.total ?: 0
+    val hskLearned=unfinished?.current ?: 0
     val available = sql.rawQuery("SELECT content FROM dictionary_phrases", null).use { c -> buildSet {
         while (c.moveToNext()) add(phraseContentKey(c.getString(0)))
     } }

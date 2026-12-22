@@ -21,7 +21,7 @@ class LearningSimulationTest {
                     queueLevels = 4,
                     initialIntervalMillis = 24 * hour,
                     minIntervalMillis = 24 * hour,
-                    masteredIntervalMillis = 30L * 24 * hour,
+                    maxReviewIntervalMillis = 30L * 24 * hour,
                 ),
             ),
             clock = clock,

@@ -51,8 +51,8 @@ class SentenceOrderTemplateUiInstrumentedTest {
                 rule.waitUntil(30_000) { rule.onAllNodesWithTag("training.order.check").fetchSemanticsNodes().isNotEmpty() }
             }
             start("learn.newPhrases")
-            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.mastery").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithTag("training.mastery").assertTextContains("/", substring=true)
+            rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("exercise.status") and hasText("/",substring=true)).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("exercise.status").assertTextContains("/", substring=true)
             rule.onNodeWithTag("training.wordCycleCounter").assertDoesNotExist()
             rule.onNodeWithTag("training.next").assertDoesNotExist()
             val headerBounds = rule.onNodeWithTag("training.header").fetchSemanticsNode().boundsInRoot
@@ -65,7 +65,7 @@ class SentenceOrderTemplateUiInstrumentedTest {
             assertEquals(headerBounds, rule.onNodeWithTag("training.header").fetchSemanticsNode().boundsInRoot)
             assertEquals(footerBounds, rule.onNodeWithTag("training.footer").fetchSemanticsNode().boundsInRoot)
             assertTrue(rule.onRoot(useUnmergedTree = true).printToString(),
-                rule.onAllNodesWithText("Новых фраз: 1").fetchSemanticsNodes().size == 1)
+                rule.onAllNodes(hasTestTag("exercise.series") and hasText("0/1")).fetchSemanticsNodes().size == 1)
             val screenshot = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "sentence-order-template.png")
             screenshot.outputStream().use { rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
             // Gradle removes the isolated test app after the run; retain its QA image outside it.
@@ -84,7 +84,7 @@ class SentenceOrderTemplateUiInstrumentedTest {
             }
             submit()
             rule.onNodeWithTag("training.order.fixed.$fixedIndex").assertHasClickAction()
-            rule.onNodeWithText("Новых фраз: 1").assertExists()
+            rule.awaitExerciseSeries("0/1")
             rule.onNodeWithTag("training.next").assertIsEnabled().performClick()
             rule.waitUntil(20_000) { tokenTags().size == 4 }
             cards.forEachIndexed { index, card ->
@@ -92,13 +92,13 @@ class SentenceOrderTemplateUiInstrumentedTest {
                     correctAnswers(card.id))
             }
             submit()
-            rule.onNodeWithText("Новых фраз: 1").assertExists()
+            rule.awaitExerciseSeries("0/1")
             rule.onNodeWithTag("training.next").performClick()
             // The second consecutive success advances directly from four gaps to six.
             rule.waitUntil(20_000) { tokenTags().size == 6 }
             // An error reduces six gaps to five, without inflating the phrase count.
             submit(false)
-            rule.onNodeWithText("Новых фраз: 1").assertExists()
+            rule.awaitExerciseSeries("0/1")
             val wordCounts = cards.map { correctAnswers(it.id) }
             rule.onNodeWithTag("training.next").performClick()
             rule.waitUntil(20_000) { tokenTags().size == 5 }
@@ -107,7 +107,7 @@ class SentenceOrderTemplateUiInstrumentedTest {
             for (size in 5..6) {
                 assertEquals(size, tokenTags().size)
                 submit()
-                rule.onNodeWithText("Новых фраз: ${if (size == 6) 0 else 1}").assertExists()
+                rule.awaitExerciseSeries("${if (size == 6) 1 else 0}/1")
                 rule.onNodeWithTag("training.next").performClick()
                 if (size < 6) rule.waitUntil(20_000) { tokenTags().size == size + 1 }
             }

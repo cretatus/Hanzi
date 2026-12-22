@@ -102,6 +102,7 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { c.commit(label==q.correctAnswer,chosen,writingCredit) }
+                snapshot=c.session
                 answerSaved=true
             } catch(e: Exception) { error="Ответ не сохранён: ${e.message}" }
             savingAnswer=false
@@ -115,9 +116,24 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
         mode.startsWith("grammar:") -> GRAMMAR_PATTERNS.firstOrNull { it.id==mode.substringAfter(':') }?.title ?: "Грамматика"
         else -> "Выбранные виды упражнений"
     }
+    fun studySeries(session: StudySession): ProgressPanel {
+        val program=session.program
+        if(program.repairs.isNotEmpty()) {
+            val remaining=program.repairs.sumOf { (it.order.size-it.step).coerceAtLeast(0) }
+            val total=program.repairs.sumOf { it.order.size }
+            val detail="Карточек в локальной проработке: ${program.repairs.size}\n"+
+                "Основные задания идут вперемешку. Связанные фразы и последующие сопоставления выполняются между ними. Ошибки изменяют план.\n"+
+                "Верхняя очередь: ${program.rootIndex} / ${program.roots.size} карточек завершено."
+            return if(program.repairs.any { it.order.isEmpty() }) ProgressPanel("${program.repairs.size}к.","Пересчёт проработки",detail)
+                else remainingSeriesPanel(remaining,total,"Локальная проработка",detail)
+        }
+        return ProgressPanel("${program.rootIndex}/${program.roots.size}",title,
+            "Карточек завершено: ${program.rootIndex}\nВсего в проходе: ${program.roots.size}\n"+
+                "Осталось: ${(program.roots.size-program.rootIndex).coerceAtLeast(0)}\n"+
+                "Текущая карточка может включать несколько видов упражнений. Дополнительная проработка ошибок завершается до перехода к следующей карточке.")
+    }
     if(state?.board!=null && c!=null) {
         Column(Modifier.fillMaxSize()) {
-            Text("$title · карточка ${state.program.rootIndex+1}/${state.program.roots.size}", modifier=Modifier.padding(horizontal=16.dp))
             WordMatchingExercise(boardCards,state.program.currentId,state.board,voice.available,{ sound=!sound },voice.speak,onBack,{},
                 onPair={ a,b,after ->
                     withContext(Dispatchers.IO) { c.pair(a,b,after,c.boardPinyin()) }
@@ -128,29 +144,33 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
                 requiredIds=state.board.wordOrder, pinyinMode=c.boardPinyin(), hanziFontMode=settings.hanziFontMode,
                 correctCounts=matchingCycleCorrectCounts(boardStates,settings.wordCorrectAnswersRequired,System.currentTimeMillis(),settings.reviewStartingCorrectAnswers),
                 learnedIds=learnedMatchingWordIds(boardStates,System.currentTimeMillis()),aiTemplates=settings.aiPromptTemplates,
-                correctAnswersRequired=settings.wordCorrectAnswersRequired, database=db)
+                correctAnswersRequired=settings.wordCorrectAnswersRequired, database=db,heading=title,
+                headerPanels={ board,_ -> ExercisePanels(ProgressPanel("${board.matched.size}/${board.wordOrder.size}","Сопоставление",
+                    "Найдено пар: ${board.matched.size}\nВсего пар: ${board.wordOrder.size}\n"+
+                        "Верный ответ изменяет прогресс соответствующей карточки. Ошибка относится только к двум выбранным карточкам."),studySeries(snapshot ?: state)) })
         }
         return
     }
     Column(Modifier.fillMaxSize().padding(16.dp).testTag("study.screen")) {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            OutlinedButton(onClick=onBack) { Text("‹ Назад") }
+        val qForHeader=question
+        val status=if(qForHeader==null) EmptyStatusPanel else if(mode.startsWith("grammar:") && qForHeader.phrase!=null)
+            rememberPhraseStatusPanel(db,qForHeader,listOf(state?.revision,answerSaved))
+        else rememberCardProgressPanel(db,qForHeader,listOf(state?.revision,answerSaved),
+            SchedulerConfig(correctAnswersPerCycle=settings.wordCorrectAnswersRequired,
+                reviewStartingCorrectAnswers=settings.reviewStartingCorrectAnswers,
+                initialIntervalMillis=settings.minReviewIntervalMillis,minIntervalMillis=settings.minReviewIntervalMillis),System.currentTimeMillis())
+        ExerciseHeader(onBack,ExercisePanels(status,state?.let(::studySeries) ?: LoadingProgressPanel)) {
             if(selected!=null && question!=null) ExerciseCommentButton(settings.aiPromptTemplates,
                 answerContext={ aiAnswerContext(checkNotNull(question),selected,slots.chosen,credit) }) { aiExerciseExpressions(checkNotNull(question)) }
-            TextButton(onClick={ sound=!sound }) { Text(if(sound) "🔊" else "🔇") }
+            TextButton(onClick={ sound=!sound },modifier=Modifier.size(34.dp),contentPadding=PaddingValues(0.dp)) { Text(if(sound) "🔊" else "🔇") }
         }
-        question?.let { CardMasteryCounter(db, it.card.id, state?.revision, it, selected, credit, answerSaved) }
         Text(title,style=MaterialTheme.typography.titleMedium)
-        if(state!=null) Text(if(state.program.repairs.isEmpty()) "Проверено: ${state.program.rootIndex}/${state.program.roots.size}" else
-            "Проработка: ${state.program.repairs.size} карт. · " + state.program.repairs.first().let {
-                if(it.step>=it.order.size) "закрепление" else "этап ${it.step+1}/${it.order.size}"
-            },style=MaterialTheme.typography.bodySmall)
         if(error!=null) {
             Text(error!!,color=MaterialTheme.colorScheme.error)
             if(selected==null) OutlinedButton(onClick={ perform { } }) { Text("Повторить подготовку") }
         }
         if(busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Spacer(Modifier.weight(1f)); return@Column }
-        if(state?.program?.complete==true) {
+        if(state?.program?.complete==true && selected==null) {
             Spacer(Modifier.weight(1f))
             Text(if(state.revision==0L) "Нет доступных заданий выбранного вида. Сначала начните изучение слов в словаре." else "Тренировка завершена")
             Button(onClick=onBack,modifier=Modifier.fillMaxWidth()) { Text("К словарю") }

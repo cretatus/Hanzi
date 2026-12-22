@@ -63,22 +63,17 @@ class PhraseMatchingInstrumentedTest {
             assertTrue(pending())
             status(dog, CardStatus.LEARNING)
             assertTrue(pending())
-            assertTrue(db.getReliableLearnedWordIds(listOf(cat)).isEmpty()) // A counter of 99 is not ten real answers.
-            repeat(9) { db.recordAnswer(cat, true, exerciseType = ExerciseType.HANZI_TO_TRANSLATION.name) }
-            assertTrue(db.getReliableLearnedWordIds(listOf(cat)).isEmpty())
+            assertEquals(setOf(cat), db.getLearnedWordIdsForPhraseMatching(listOf(cat))) // No history is required.
             db.recordAnswer(cat, true, exerciseType = ExerciseType.SENTENCE_ORDER.name)
-            assertEquals(setOf(cat), db.getReliableLearnedWordIds(listOf(cat)))
+            assertEquals(setOf(cat), db.getLearnedWordIdsForPhraseMatching(listOf(cat)))
             db.recordAnswer(cat, false, exerciseType = ExerciseType.WORD_PINYIN_MATCH.name)
-            repeat(9) { db.recordAnswer(cat, true, exerciseType = ExerciseType.WORD_MATCH.name) }
-            assertTrue(db.getReliableLearnedWordIds(listOf(cat)).isEmpty())
-            db.recordAnswer(cat, true, exerciseType = ExerciseType.SENTENCE_ORDER.name)
-            assertEquals(setOf(cat), db.getReliableLearnedWordIds(listOf(cat)))
+            assertEquals(setOf(cat), db.getLearnedWordIdsForPhraseMatching(listOf(cat))) // Only the scheduler status matters.
             status(cat, CardStatus.LEARNING)
-            assertTrue(db.getReliableLearnedWordIds(listOf(cat)).isEmpty())
+            assertTrue(db.getLearnedWordIdsForPhraseMatching(listOf(cat)).isEmpty())
             status(cat, CardStatus.REVIEW_WAITING, now - 1)
-            assertTrue(db.getReliableLearnedWordIds(listOf(cat)).isEmpty())
+            assertTrue(db.getLearnedWordIdsForPhraseMatching(listOf(cat)).isEmpty())
             status(cat, CardStatus.REVIEW_WAITING, now + 100000)
-            assertEquals(setOf(cat), db.getReliableLearnedWordIds(listOf(cat)))
+            assertEquals(setOf(cat), db.getLearnedWordIdsForPhraseMatching(listOf(cat)))
             assertTrue(phrase in db.getFullAssemblyPhraseIds()) // Losing word mastery does not erase assembly progress.
         } finally { sql.endTransaction(); db.close() }
     }

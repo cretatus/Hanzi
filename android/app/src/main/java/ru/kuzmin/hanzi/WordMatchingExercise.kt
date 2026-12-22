@@ -53,6 +53,8 @@ internal fun WordMatchingExercise(
     aiExpressions: (List<HanziCard>) -> String = { ru.kuzmin.hanzi.training.aiWordExpressions(it) },
     correctAnswersRequired: Int = 5,
     database: ru.kuzmin.hanzi.data.HanziDatabase? = null,
+    headerPanels: (@Composable (WordMatchingBoard,Int) -> ExercisePanels)? = null,
+    heading: String? = null,
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -109,7 +111,6 @@ internal fun WordMatchingExercise(
         var message by remember(board.wordOrder) { mutableStateOf("") }
         var feedbackRevision by remember { mutableIntStateOf(0) }
         var readingPair by remember(board.wordOrder) { mutableStateOf<Pair<Boolean, Long>?>(null) }
-        var masteryCardId by remember(board.wordOrder, anchorId) { mutableStateOf(anchorId) }
         var savingPair by remember(board.wordOrder) { mutableStateOf<Pair<Long, Long>?>(null) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(feedbackRevision) { if (wrong != null) { delay(650); wrong = null } }
@@ -145,8 +146,9 @@ internal fun WordMatchingExercise(
             }
         }
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                OutlinedButton(onClick = onBack, modifier = Modifier.testTag("matching.back")) { Text(tr("‹ Назад", "Back")) }
+            val panels=headerPanels?.invoke(working,attempts.size) ?: ExercisePanels(EmptyStatusPanel,
+                database?.let { rememberDailyProgressPanel(it,attempts.size,System.currentTimeMillis()) } ?: LoadingProgressPanel)
+            ExerciseHeader(onBack,panels,backTag="matching.back") {
                 if (working.complete && savingPair == null) ExerciseCommentButton(aiTemplates,
                     answerContext={ ru.kuzmin.hanzi.training.AiAnswerContext(answer=buildString {
                         appendLine(if(pinyinMode) "Задание: сопоставить иероглифы с пиньинем" else "Задание: сопоставить слова с переводами")
@@ -154,12 +156,10 @@ internal fun WordMatchingExercise(
                         attempts.forEach { (a,b) -> appendLine("${byId[a]?.hanzi} → ${if(pinyinMode) byId[b]?.pinyin else meanings[b]}: ${if(a==b) "верно" else "ошибка"}") }
                         appendLine("Все пары в итоге найдены. Объясни именно отмеченные ошибки; при их отсутствии не выдумывай их.")
                     }) }) { aiExpressions(pool) }
-                TextButton(onClick = onSoundToggle, modifier = Modifier.testTag("matching.sound")) { Text(if (soundEnabled) "🔊" else "🔇") }
-            }
-            masteryCardId?.let { cardId ->
-                database?.let { CardMasteryCounter(it, cardId, savingPair) }
+                TextButton(onClick = onSoundToggle, modifier = Modifier.size(34.dp).testTag("matching.sound"),contentPadding=PaddingValues(0.dp)) { Text(if (soundEnabled) "🔊" else "🔇") }
             }
             Column(Modifier.weight(1f).fillMaxWidth().testTag("matching.content")) {
+            heading?.let { Text(it,style=MaterialTheme.typography.titleSmall) }
             Spacer(Modifier.height(8.dp))
             Text(instruction, style = TextStyle(fontSize = 18.sp), modifier = Modifier.height(instructionHeight))
             Spacer(Modifier.height(8.dp))
@@ -178,7 +178,6 @@ internal fun WordMatchingExercise(
                         }
                         Button(onClick = {
                             readingPair = word to id
-                            if (word) masteryCardId = id
                             if (soundEnabled && (word && !pinyinMode || !word && pinyinMode)) pronounce(byId.getValue(id).hanzi)
                             if (!matched) select(id, word)
                         },

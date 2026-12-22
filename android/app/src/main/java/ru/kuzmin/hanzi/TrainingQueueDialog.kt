@@ -7,6 +7,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,6 +27,7 @@ internal fun TrainingQueueDialog(
     currentCorrect: Int?, db: HanziDatabase, languageCode: String,
     config: SchedulerConfig, now: Long, onDismiss: () -> Unit,
 ) {
+    val clipboard=LocalClipboardManager.current
     val preview = remember(context, currentId, repeatCurrent) { trainingQueuePreview(context, currentId, repeatCurrent) }
     var rows by remember(context, languageCode) { mutableStateOf<Map<Long, QueueCard>?>(null) }
     var failed by remember(context, languageCode) { mutableStateOf(false) }
@@ -42,6 +45,38 @@ internal fun TrainingQueueDialog(
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
         } catch (_: Exception) { failed = true }
     }
+    val currentTitle=tr("Текущая карточка", "Current card")
+    val upcomingTitle=tr("Далее в текущем круге", "Next in this round")
+    val otherTitle=tr("Остальные карточки стека", "Other cards in the stack")
+    val correctLabel=tr("Правильных подряд: ", "Correct streak: ")
+    val dictionariesLabel=tr("Словари: ", "Dictionaries: ")
+    val emptyLabel=tr("Стек пуст.", "The stack is empty.")
+    val endingLabel=tr("Текущий круг завершается.", "This round is ending.")
+    val nextRoundLabel=tr("Следующий круг: порядок ещё не определён.", "Next round: order has not been determined yet.")
+    val answerNote=tr("После ответа очередь может измениться.", "Your answer may change the queue.")
+    val title=tr("Текущий стек", "Current stack")
+    val scopeName=context.dictionaryName ?: tr("Общее обучение", "General training")
+    val copyText=rows?.let { content -> buildString {
+        appendLine(title);appendLine(scopeName);appendLine()
+        fun appendCard(id: Long,number: Int?=null) {
+            val row=content[id] ?: return
+            appendLine((number?.let { "$it. " } ?: "")+row.card.hanzi)
+            appendLine(row.card.translation)
+            appendLine(correctLabel+row.correct)
+            appendLine(dictionariesLabel+row.dictionaries.joinToString(", ").ifBlank { "—" })
+            appendLine()
+        }
+        if(context.stackIds.isEmpty()) appendLine(emptyLabel) else {
+            preview.currentId?.let { id -> if(id in content) { appendLine(currentTitle);appendCard(id) } }
+            appendLine(upcomingTitle);appendLine(answerNote)
+            if(preview.upcomingIds.isEmpty()) appendLine(endingLabel)
+            preview.upcomingIds.forEachIndexed { index,id -> appendCard(id,index+1) }
+            if(preview.otherIds.isNotEmpty()) {
+                appendLine(otherTitle);appendLine(nextRoundLabel)
+                preview.otherIds.forEach { appendCard(it) }
+            }
+        }
+    }.trimEnd() }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("training.queue.dialog"),
@@ -86,6 +121,12 @@ internal fun TrainingQueueDialog(
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Закрыть", "Close")) } },
+        dismissButton = {
+            TextButton(onClick={ copyText?.let { clipboard.setText(AnnotatedString(it)) } },
+                enabled=copyText!=null && !failed,modifier=Modifier.testTag("training.queue.copy")) {
+                Text(tr("Скопировать", "Copy"))
+            }
+        },
     )
 }
 

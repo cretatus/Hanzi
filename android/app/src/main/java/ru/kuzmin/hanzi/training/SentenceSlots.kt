@@ -18,4 +18,26 @@ data class SentenceSlots(val placed: Map<Int, String> = emptyMap(), val history:
         val index = history.lastOrNull() ?: return this
         return copy(placed = placed - index, history = history.dropLast(1), active = index)
     }
+
+    /** Shift towards the nearest empty editable slot; fixed template words stay in place. */
+    fun shift(index: Int, direction: Int, task: SentenceOrderTask): SentenceSlots {
+        if (index !in placed || direction !in setOf(-1, 1)) return this
+        val positions = task.missingIndices.sorted()
+        val start = positions.indexOf(index)
+        if (start < 0) return this
+        var empty = start + direction
+        while (empty in positions.indices && positions[empty] in placed) empty += direction
+        if (empty !in positions.indices) return this
+        val next = placed.toMutableMap()
+        val remap = mutableMapOf<Int, Int>()
+        while (empty != start) {
+            val from = positions[empty - direction]
+            val to = positions[empty]
+            next[to] = placed.getValue(from)
+            remap[from] = to
+            empty -= direction
+        }
+        next.remove(index)
+        return copy(placed = next, history = history.map { remap[it] ?: it }, active = index)
+    }
 }

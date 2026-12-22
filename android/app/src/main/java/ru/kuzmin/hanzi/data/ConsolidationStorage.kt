@@ -53,7 +53,8 @@ internal fun recordTimerChange(sql: SQLiteDatabase, before: StoredScheduleSummar
     }
 }
 
-internal data class ConsolidationPlan(val writing: List<String> = emptyList(), val phrases: List<DictionaryPhrase> = emptyList()) {
+internal data class ConsolidationPlan(val writing: List<String> = emptyList(), val phrases: List<DictionaryPhrase> = emptyList(),
+    val availablePhrases: List<DictionaryPhrase> = emptyList()) {
     val pending get() = writing.isNotEmpty() || phrases.isNotEmpty()
 }
 
@@ -68,6 +69,7 @@ internal class ConsolidationCache {
     val plans = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, ConsolidationPlan>>()
     val writingPlans = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, ConsolidationPlan>>()
     val masteries = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, CardMastery>>()
+    val masteryTypes = java.util.concurrent.ConcurrentHashMap<Long, Set<ExerciseType>>()
     @Volatile var characters: Map<String, ru.kuzmin.hanzi.WritingCharacter>? = null
 }
 
@@ -75,6 +77,7 @@ internal fun HanziDatabase.configureConsolidation(setId: Long?, firstHsk: Int, u
     val cache = consolidationCache
     if (cache.setId != setId || cache.firstHsk != firstHsk || cache.userTextsOnly != userTextsOnly) {
         cache.setId = setId; cache.firstHsk = firstHsk; cache.userTextsOnly = userTextsOnly; cache.revision++
+        cache.masteryTypes.clear()
     }
 }
 
@@ -98,17 +101,16 @@ internal fun HanziDatabase.consolidationPlan(cardId: Long, includePhrases: Boole
             (cache.setId == null || sets[it.setId] == true || it.setId == cache.setId) &&
             (!cache.userTextsOnly || sets[it.setId] == false)
     }
+    var available = emptyList<DictionaryPhrase>()
     val pending = if (related.isEmpty()) emptyList() else {
         if (cache.vocabulary == null || cache.vocabularyRevision != cache.revision) {
             val words = readableDatabase.rawQuery("""SELECT c.hanzi FROM cards c WHERE c.id IN (
-                SELECT card_id FROM card_scheduler WHERE status!='NEW' OR total_presentations>0
-                UNION SELECT e.card_id FROM card_set_entries e JOIN card_sets s ON s.id=e.set_id
-                WHERE s.name GLOB 'HSK-[0-9]*' AND CAST(SUBSTR(s.name,5) AS INTEGER) < ?)""",
-                arrayOf(cache.firstHsk.toString())).use { c -> buildList { while(c.moveToNext()) add(c.getString(0)) } }
+                SELECT card_id FROM card_scheduler WHERE status!='NEW' OR total_presentations>0)""",
+                null).use { c -> buildList { while(c.moveToNext()) add(c.getString(0)) } }
             cache.vocabulary = PhraseVocabulary(words); cache.vocabularyRevision = revision
         }
         val vocabulary = checkNotNull(cache.vocabulary)
-        val available = related.filter { phraseAssemblyWordsForCard(it,vocabulary,card)?.size?.let { n -> n >= 2 } == true }
+        available = related.filter { phraseAssemblyWordsForCard(it,vocabulary,card)?.size?.let { n -> n >= 2 } == true }
         val wordIds = getPhraseWordCardIds(available, vocabulary)
         val states = getScheduledCardsByIds(wordIds.values.flatten().distinct()).associateBy { it.cardId }
         val full = getFullAssemblyPhraseIds()
@@ -120,21 +122,28 @@ internal fun HanziDatabase.consolidationPlan(cardId: Long, includePhrases: Boole
                 it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt > now } != true
         } }
     }
-    return ConsolidationPlan(writing,pending).also { cache.plans[cardId] = revision to it }
+    return ConsolidationPlan(writing,pending,available).also { cache.plans[cardId] = revision to it }
 }
 
 internal fun HanziDatabase.prepareConsolidation(card: ScheduledCard): ScheduledCard {
     val plan = consolidationPlan(card.cardId, card.cleanCycles >= 3)
-    val step = if(plan.pending && card.cleanCycles >= 3 && card.status == CardStatus.LEARNING &&
+    val mastery = cachedCardMastery(card.cardId)
+    val pending = !mastery.complete || plan.writing.isNotEmpty()
+    val step = if(pending && card.cleanCycles >= 3 && card.status == CardStatus.LEARNING &&
         card.reviewFirstPending && card.consolidationStep == 0) 1 else card.consolidationStep
-    return card.copy(writingComplete = plan.writing.isEmpty(), practicePending = plan.pending,
-        masteryComplete = card.status == CardStatus.MASTERED || cachedCardMastery(card.cardId).complete,
-        consolidationStep = if (!plan.pending) 0 else step)
+    return card.copy(writingComplete = plan.writing.isEmpty(), practicePending = pending,
+        masteryComplete = mastery.complete,
+        consolidationStep = if(pending) step else 0)
 }
 
 internal fun HanziDatabase.answerIndividual(scheduler: CardScheduler, card: ScheduledCard, correct: Boolean,
     now: Long, type: ExerciseType, credit: Int = 1): ScheduledCard {
-    val prepared = prepareConsolidation(card).copy(masteryComplete = cardMastery(card.cardId, type to correct).complete)
-    return scheduler.answerConsolidation(prepared,correct,now,
-        type == ExerciseType.WRITE_HANZI || type == ExerciseType.SENTENCE_ORDER,credit).copy(reviewFirstPending = false)
+    val before = cachedCardMastery(card.cardId)
+    val after = cardMastery(card.cardId, type to correct)
+    val prepared = prepareConsolidation(card).copy(masteryComplete = after.complete,
+        practicePending = !after.complete || consolidationPlan(card.cardId,false).writing.isNotEmpty())
+    return scheduler.answerConsolidation(
+        prepared,correct,now,
+        before.complete || type in before.unfinishedTypes || type == ExerciseType.WRITE_HANZI || type == ExerciseType.SENTENCE_ORDER,credit)
+        .copy(reviewFirstPending = false)
 }

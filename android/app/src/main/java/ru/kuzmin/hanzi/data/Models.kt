@@ -268,8 +268,10 @@ data class TrainingSettings(
     val wordExercisesAfterMatching: Boolean = true,
     val hanziFontMode: ru.kuzmin.hanzi.training.HanziFontMode = ru.kuzmin.hanzi.training.HanziFontMode.MIXED,
     val aiPromptTemplates: ru.kuzmin.hanzi.training.AiPromptTemplates = ru.kuzmin.hanzi.training.AiPromptTemplates(),
+    val dailyCorrectGoal: Int = 200,
 ) {
-    val firstLearningHskLevel: Int get() = knownHskLevel + 1
+    // Kept for old callers/backups; dictionary order now determines the programme.
+    val firstLearningHskLevel: Int get() = 1
 }
 
 data class TrainingSession(
@@ -279,6 +281,7 @@ data class TrainingSession(
     val matchingBoard: ru.kuzmin.hanzi.training.WordMatchingBoard? = null,
     val phraseMatchingQueue: ru.kuzmin.hanzi.training.PhraseMatchingQueue? = null,
     val sentenceRetryPhraseId: Long? = null,
+    val activeCardIds: List<Long>? = null,
 )
 
 /** Persistent difficulty for completing one character inside a word card. */

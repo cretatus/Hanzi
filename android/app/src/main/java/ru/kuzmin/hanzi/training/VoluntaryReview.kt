@@ -5,11 +5,11 @@ fun ScheduledCard.isAvailableForVoluntaryReview(now: Long): Boolean =
 
 /** An early review keeps the interval; failure starts a full repair cycle without starting credit. */
 fun CardScheduler.answerVoluntaryReview(card: ScheduledCard, correct: Boolean, now: Long): ScheduledCard =
-    if (correct) card.copy(
+    if (correct) card.withAnnualReview(now).let { timed -> timed.copy(
         reviewFirstPending = false,
         totalPresentations = card.totalPresentations + 1,
         totalCorrect = card.totalCorrect + 1,
         globalCorrectStreak = card.globalCorrectStreak + 1,
-        nextReviewAt = if (card.reviewIntervalMillis > 0) now + card.reviewIntervalMillis else card.nextReviewAt,
-    ) else answer(card.copy(status = CardStatus.LEARNING, cycleCorrect = 0, cycleErrors = 0, reviewFirstPending = false,
+        nextReviewAt = if (timed.reviewIntervalMillis > 0) now + timed.reviewIntervalMillis else timed.nextReviewAt,
+    ) } else answer(card.copy(status = CardStatus.LEARNING, cycleCorrect = 0, cycleErrors = 0, reviewFirstPending = false,
         nextReviewAt = 0, learningOrigin = LearningOrigin.REVIEW), false, now)

@@ -48,7 +48,7 @@ class LearningStackRefillUiInstrumentedTest {
                     3, false, "ru", db, SystemTrainingClock, {}, {}, wordExercisesAfterMatching = false)
             } } } }
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.order.check").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithText("Новых фраз: 1").assertExists()
+            rule.awaitExerciseSeries("0/1")
             (0..1).forEach { rule.onNodeWithTag("training.order.token.$it").performScrollTo().performClick() }
             rule.onNodeWithTag("training.order.check").performClick()
             rule.onNodeWithTag("training.next").performClick()
@@ -72,7 +72,7 @@ class LearningStackRefillUiInstrumentedTest {
             rule.onNodeWithTag("matching.next").performClick()
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.order.check").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("training.question").assertTextEquals("фраза1")
-            rule.onNodeWithText("Новых фраз: 2").assertExists()
+            rule.awaitExerciseSeries("1/3")
         } finally {
             rule.runOnUiThread { rule.activity.setContent {} }
             rule.waitForIdle()

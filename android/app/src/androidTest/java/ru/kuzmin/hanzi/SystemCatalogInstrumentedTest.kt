@@ -61,6 +61,10 @@ class SystemCatalogInstrumentedTest {
                 catalogQueries.forEachIndexed { index, sql -> assertEquals("Catalogue query $index", expected[index], digest(db.readableDatabase, sql)) }
                 assertEquals(1563, db.getAllPhrases().size)
                 val words = db.getSets().filter { it.isReadOnly }.flatMap { db.getCards(it.id) }
+                assertEquals("луг, газон, лужайка",words.first { it.hanzi=="草地" }.translation)
+                assertEquals("воспроизводить, транслировать; проигрывать (запись, видео)",words.first { it.hanzi=="播放" }.translation)
+                assertEquals("búxǔ",words.first { it.hanzi=="不许" }.pinyin)
+                assertEquals("спрашивать дорогу; расспрашивать о пути",words.first { it.hanzi=="问路" }.translation)
                 assertEquals("не надо; нельзя; не (запрет)", words.first { it.hanzi == "不要" }.translation)
                 assertEquals("fèiyòng", words.first { it.hanzi == "费用" }.pinyin)
                 assertEquals("натуральная кожа", words.first { it.hanzi == "真皮" }.translation)
@@ -98,7 +102,14 @@ class SystemCatalogInstrumentedTest {
             db.recordPhraseAnswer(phrase.id, true)
             db.recordSentenceOrderAnswer(phrase.id, true, true)
             // Both the last release and earlier metadata-only releases must use the same safe updater.
-            for (version in listOf(35, 34, 33, 32, 29)) {
+            for (version in listOf(36, 35, 34, 33, 32, 29)) {
+                if(version==36) {
+                    val grass=db.getCards(db.getSets().single { it.name=="HSK-3" }.id).single { it.hanzi=="草地" }
+                    db.writableDatabase.execSQL("UPDATE cards SET translation=? WHERE id=?",arrayOf("трава",grass.id))
+                    db.saveCardTranslation(grass.id,"ru","трава")
+                    val prohibit=db.getCards(db.getSets().single { it.name=="HSK-6" }.id).single { it.hanzi=="不许" }
+                    db.writableDatabase.execSQL("UPDATE cards SET pinyin=? WHERE id=?",arrayOf("bùxǔ",prohibit.id))
+                }
                 if(version==35) {
                     val shiqing=db.getCards(db.getSets().single { it.name=="HSK-2" }.id).single { it.hanzi=="事情" }
                     db.writableDatabase.execSQL("UPDATE cards SET translation=? WHERE id=?",
@@ -128,6 +139,10 @@ class SystemCatalogInstrumentedTest {
                 assertEquals("Моя ручная правка", db.getCards(user).single { it.id == card.id }.translation)
                 assertEquals("My correction", db.getCardTranslation(card.id, "en"))
                 assertEquals(ids, digest(db.readableDatabase, "SELECT id,hanzi FROM cards ORDER BY id"))
+                val grass=db.getCards(db.getSets().single { it.name=="HSK-3" }.id).single { it.hanzi=="草地" }
+                assertEquals("луг, газон, лужайка",grass.translation)
+                assertEquals("луг, газон, лужайка",db.getCardTranslation(grass.id,"ru"))
+                assertEquals("búxǔ",db.getCards(db.getSets().single { it.name=="HSK-6" }.id).single { it.hanzi=="不许" }.pinyin)
                 val juan=db.getCards(db.getSets().single { it.name=="Общий китайский" }.id).single { it.hanzi=="卷宗" }
                 assertEquals("juànzōng",juan.pinyin)
                 assertEquals("дело, папка с документами; архивный файл",juan.translation)

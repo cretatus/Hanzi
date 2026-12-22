@@ -6,14 +6,21 @@ import ru.kuzmin.hanzi.training.*
 fun HanziDatabase.replenishLearningStackAfterAnswer(
     before: Map<Long, ScheduledCard>, after: Map<Long, ScheduledCard>, config: SchedulerConfig,
     firstHskLevel: Int, learningUserSetId: Long?, localSetId: Long?, now: Long,
+    currentActiveIds: Set<Long>?=null,
 ): List<ScheduledCard> {
     if (!newlyLearnedCards(before, after, now)) return emptyList()
     val localIds = localSetId?.let(::getSetCardIds)
     val stored = if (localSetId != null) getLocalScheduledTrainingCards(localSetId)
         .filter { it.cardId in localIds.orEmpty() } else getScheduledTrainingCards(firstHskLevel, learningUserSetId)
-    val active = stored.filter { it.status == CardStatus.LEARNING }
-    if (active.size >= config.workingStackSize || stored.none { it.status == CardStatus.NEW }) return emptyList()
-    val priority = if (localSetId != null) getLocalPhraseNewCardPriorities(
+    val actualIds=if(localSetId!=null) null else currentActiveIds ?: dbStackIds()
+    val active = stored.filter { it.status == CardStatus.LEARNING && (actualIds==null || it.cardId in actualIds) }
+    if (active.size >= config.workingStackSize || stored.none {
+        it.status == CardStatus.NEW || it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt<=now ||
+            actualIds!=null && it.status==CardStatus.LEARNING && it.cardId !in actualIds
+    }) return emptyList()
+    val priority = if(stored.none { it.status==CardStatus.NEW || it.status==CardStatus.LEARNING &&
+        (it.learningOrigin==LearningOrigin.NEW || it.learningOrigin==LearningOrigin.NONE && it.reviewIntervalMillis<=0 && it.successfulReviewCycles==0)
+    }) emptyMap() else if (localSetId != null) getLocalPhraseNewCardPriorities(
         localSetId, firstHskLevel, stored, active.mapTo(hashSetOf()) { it.cardId },
     ) else getTrainingCards(firstHskLevel, learningUserSetId = learningUserSetId)
         .mapIndexed { index, card -> card.id to index }.toMap()
@@ -21,7 +28,11 @@ fun HanziDatabase.replenishLearningStackAfterAnswer(
     // remain untouched, and a local refill never borrows foreign NEW words.
     val introduced = CardScheduler(config).buildWorkingStack(
         stored, now, priority,
+        reviewCardPriority=if(localSetId==null) curriculumReviewRanks(now) else emptyMap(),
+        currentActiveIds=actualIds,
     ).filter { next -> active.none { it.cardId == next.cardId } }
     saveScheduledCards(introduced)
     return introduced
 }
+
+private fun HanziDatabase.dbStackIds(): Set<Long> = getTrainingSession()?.activeCardIds.orEmpty().toSet()

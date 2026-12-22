@@ -16,6 +16,7 @@ internal fun deferredDrillJson(queue: DeferredDrillQueue): String {
     }
     val root = JSONObject().put("pending", items(queue.pending)).put("active", items(queue.active))
     queue.seriesIds?.let { root.put("series", JSONArray(it)) }
+    queue.seriesTotal?.let { root.put("total",it) }
     return root.toString()
 }
 
@@ -41,5 +42,5 @@ internal fun parseDeferredDrillQueue(json: String): DeferredDrillQueue {
         }
     }
     val series = root.optJSONArray("series")?.let { array -> List(array.length()) { array.getLong(it) } }
-    return DeferredDrillQueue(items("pending"), items("active"), series)
+    return DeferredDrillQueue(items("pending"), items("active"), series,if(root.has("total")) root.getInt("total") else null)
 }

@@ -34,8 +34,8 @@ class ReviewSettingsUiInstrumentedTest {
             rule.onNodeWithTag("home.list").performScrollToNode(hasTestTag("dictionary.learn.$setId"))
             rule.onNodeWithTag("dictionary.learn.$setId").performClick()
             rule.onNodeWithText("Слова", useUnmergedTree = true).performClick()
-            rule.waitUntil(30_000) { rule.onAllNodesWithTag("training.wordCycleCounter").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithTag("training.wordCycleCounter").assertTextEquals("3. ")
+            rule.waitUntil(30_000) { rule.onAllNodesWithTag("training.wordCycleCounter",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("training.wordCycleCounter",useUnmergedTree=true).assertTextEquals("3")
             rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
             rule.onNodeWithTag("home.learningMode").performClick()
             fun setProgress(tag: String, value: Float) {

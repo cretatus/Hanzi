@@ -90,7 +90,7 @@ class VoluntaryReviewUiInstrumentedTest {
             waitForCard(d)
             answer(true)
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("review.completed").fetchSemanticsNodes().isNotEmpty() }
-            assertEquals(CardStatus.MASTERED, db.getScheduledCardsByIds(listOf(d)).single().status)
+            assertEquals(CardStatus.REVIEW_WAITING, db.getScheduledCardsByIds(listOf(d)).single().status)
             assertEquals(session, db.getTrainingSession())
             assertEquals(before.getValue(active), db.getScheduledCardsByIds(listOf(active)).single())
             assertEquals(before.getValue(due), db.getScheduledCardsByIds(listOf(due)).single())

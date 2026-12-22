@@ -23,16 +23,16 @@ class VoluntaryReviewTest {
         assertEquals(1, failed.cycleErrors)
         assertEquals(3, failed.totalErrors)
         assertEquals(LearningOrigin.REVIEW, failed.learningOrigin)
-        assertEquals(learned.reviewIntervalMillis, failed.reviewIntervalMillis)
+        assertEquals(0L, failed.reviewIntervalMillis)
         assertEquals(1, scheduler.answer(failed, true, 101).cycleCorrect)
     }
 
-    @Test fun masteredWordsStayMasteredOnSuccessAndReturnToLearningOnError() {
+    @Test fun legacyMasteredWordsReceiveAnnualTimersAndReturnToLearningOnError() {
         val mastered = learned.copy(status = CardStatus.MASTERED)
-        assertEquals(CardStatus.MASTERED, scheduler.answerVoluntaryReview(mastered, true, 100).status)
+        assertEquals(CardStatus.REVIEW_WAITING, scheduler.answerVoluntaryReview(mastered, true, 100).status)
         assertEquals(CardStatus.LEARNING, scheduler.answerVoluntaryReview(mastered, false, 100).status)
         val noTimer = mastered.copy(reviewIntervalMillis = 0, nextReviewAt = 0)
-        assertEquals(0L, scheduler.answerVoluntaryReview(noTimer, true, 100).nextReviewAt)
+        assertEquals(100+ANNUAL_REVIEW_INTERVAL_MILLIS, scheduler.answerVoluntaryReview(noTimer, true, 100).nextReviewAt)
     }
 
     @Test fun onlyCurrentlyLearnedCardsEnterTheVoluntaryQueue() {

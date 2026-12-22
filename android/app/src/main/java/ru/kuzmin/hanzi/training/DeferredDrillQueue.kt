@@ -10,6 +10,7 @@ data class DeferredDrillQueue(
     val pending: List<DeferredDrillItem> = emptyList(),
     val active: List<DeferredDrillItem> = emptyList(),
     val seriesIds: List<Long>? = null,
+    val seriesTotal: Int? = null,
 ) {
     fun recordFailure(item: DeferredDrillItem): DeferredDrillQueue =
         if (item in pending) this else copy(pending = pending + item)
@@ -23,7 +24,8 @@ data class DeferredDrillQueue(
 
     fun beginSeries(ordinaryIds: List<Long>): DeferredDrillQueue {
         if (!seriesIds.isNullOrEmpty()) return this
-        return copy(pending = emptyList(), active = pending, seriesIds = pending.map { it.cardId } + ordinaryIds)
+        return copy(pending = emptyList(), active = pending, seriesIds = pending.map { it.cardId } + ordinaryIds,
+            seriesTotal=pending.size+ordinaryIds.size)
     }
 
     fun finishSeriesAnswer(cardId: Long, type: ExerciseType, correct: Boolean): DeferredDrillQueue {
@@ -36,7 +38,7 @@ data class DeferredDrillQueue(
         return if (correct) next else next.recordFailure(item)
     }
 
-    fun endSeries(): DeferredDrillQueue = copy(pending = (active + pending).distinct(), seriesIds = null, active = emptyList())
+    fun endSeries(): DeferredDrillQueue = copy(pending = (active + pending).distinct(), seriesIds = null, active = emptyList(),seriesTotal=null)
 
     fun finishRepeat(item: DeferredDrillItem, correct: Boolean): DeferredDrillQueue {
         if (active.firstOrNull() != item) return this

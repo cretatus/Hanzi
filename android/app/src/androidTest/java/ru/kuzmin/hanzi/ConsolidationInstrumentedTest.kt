@@ -24,12 +24,15 @@ class ConsolidationInstrumentedTest {
         val set = db.createSet("Mastery fixture", "")
         val other = db.createSet("Other mastery phrases", "")
         val card = db.addCard(set, "木木", "mùmù", "дерево", "")
+        db.saveScheduledCards(listOf(ScheduledCard(card,CardStatus.LEARNING,totalPresentations=1)))
+        db.configureConsolidation(set,7,false)
         fun phrase(owner: Long, number: Int) = db.savePhrase(DictionaryPhrase(setId=owner, textKey="mastery", number=number,
             content="木木很好。", pinyin="", translation="Очень хорошо", construction="",
             exerciseTypes=setOf(ExerciseType.SENTENCE_ORDER)), listOf(card))
         val first = phrase(set, 1)
         phrase(other, 2)
         val initial = db.cardMastery(card)
+        assertEquals(setOf(first),initial.unfinishedPhraseIds)
         db.recordAnswer(card, true, exerciseType=ExerciseType.HANZI_TO_TONES.name)
         assertEquals(initial.earned + 1, db.cardMastery(card).earned)
         repeat(2) { db.recordAnswer(card, false, exerciseType=ExerciseType.HANZI_TO_TONES.name) }
@@ -46,8 +49,38 @@ class ConsolidationInstrumentedTest {
         val before = db.cardMastery(card)
         db.importProgressSnapshot(snapshot)
         val restored = db.getCards(db.getSets().single { it.name == "Mastery fixture" }.id).single().id
-        assertEquals(before, db.cardMastery(restored))
+        db.configureConsolidation(db.getSets().single { it.name == "Mastery fixture" }.id,7,false)
+        assertEquals(before.copy(unfinishedPhraseIds=emptySet()), db.cardMastery(restored).copy(unfinishedPhraseIds=emptySet()))
         assertEquals(strokes - 1, db.getWritingProgress("木").masteryStrokes)
+    }
+
+    @Test fun incidentalMatchingGraduatesWhileHoldingTheIntervalUntilMasteryIsComplete() = fixture { db,clock,_ ->
+        val set=db.createSet("Targeted consolidation","")
+        val id=db.addCard(set,"龘龘","dada","дракон","")
+        db.configureConsolidation(set,1,true)
+        val types=setOf(ExerciseType.HANZI_TO_TRANSLATION,ExerciseType.WORD_MATCH,ExerciseType.WORD_PINYIN_MATCH)
+        db.setMasteryTypes(id,types)
+        db.recordAnswer(id,true,exerciseType=ExerciseType.HANZI_TO_TRANSLATION.name)
+        val initial=db.cachedCardMastery(id)
+        assertEquals(1,initial.earned);assertEquals(3,initial.total)
+        db.recordAnswer(id,true,exerciseType=ExerciseType.HANZI_TO_TRANSLATION.name)
+        assertEquals(initial,db.cachedCardMastery(id))
+        val state=ScheduledCard(id,CardStatus.LEARNING,cycleCorrect=4,repeatLevel=3,cleanCycles=3,
+            consolidationStep=2,reviewIntervalMillis=4000,totalPresentations=1)
+        db.saveScheduledCards(listOf(state))
+        val scheduler=CardScheduler(SchedulerConfig(initialIntervalMillis=1000,minIntervalMillis=1000))
+        val incidental=db.recordWordMatchingPair(id,id,scheduler,clock.nowMillis()).single()
+        assertEquals(0,incidental.consolidationStep)
+        assertEquals(CardStatus.REVIEW_WAITING,incidental.status)
+        assertEquals(4000L,incidental.reviewIntervalMillis)
+        assertEquals(5,matchingCycleCorrectCounts(listOf(incidental),5,clock.nowMillis()).getValue(id))
+        assertFalse(db.cachedCardMastery(id).complete)
+        db.saveScheduledCards(listOf(state))
+        val done=db.recordWordMatchingPair(id,id,scheduler,clock.nowMillis(),exerciseType=ExerciseType.WORD_PINYIN_MATCH).single()
+        assertEquals(0,done.consolidationStep)
+        assertEquals(CardStatus.REVIEW_WAITING,done.status)
+        assertEquals(8000L,done.reviewIntervalMillis)
+        assertTrue(db.cachedCardMastery(id).complete)
     }
 
     @Test fun masteryCacheDoesNotRetainRolledBackAnswers() = fixture { db,_,_ ->
@@ -61,6 +94,43 @@ class ConsolidationInstrumentedTest {
             assertEquals(before.earned + 1, db.cachedCardMastery(card).earned)
         } finally { sql.endTransaction() }
         assertEquals(before, db.cachedCardMastery(card))
+    }
+
+    @Test fun annualMigrationAndOldBackupPreserveHistoryAndReplaceInfinity() = fixture { db,clock,context ->
+        val set=db.createSet("Annual review","")
+        val first=db.addCard(set,"年年","niannian","каждый год","")
+        val second=db.addCard(set,"年后","nianhou","после года","")
+        db.saveScheduledCards(listOf(ScheduledCard(first,CardStatus.LEARNING,totalPresentations=8,totalCorrect=8,
+            cleanCycles=4,globalCorrectStreak=8),ScheduledCard(second,CardStatus.LEARNING)))
+        db.recordAnswer(first,true,exerciseType=ExerciseType.HANZI_TO_TRANSLATION.name)
+        val now=clock.nowMillis();val year=ANNUAL_REVIEW_INTERVAL_MILLIS
+        db.writableDatabase.execSQL("UPDATE card_scheduler SET status='MASTERED',next_review_at=0 WHERE card_id=?",arrayOf(first))
+        db.writableDatabase.execSQL("UPDATE card_scheduler SET status='REVIEW_WAITING',review_interval_millis=?,next_review_at=? WHERE card_id=?",
+            arrayOf(2*year,now+2*year,second))
+        db.writableDatabase.version=54
+        db.close()
+        val upgraded=HanziDatabase(context,clock)
+        try {
+            assertEquals(57,upgraded.readableDatabase.version)
+            val saved=upgraded.getScheduledCardsByIds(listOf(first)).single()
+            assertEquals(CardStatus.REVIEW_WAITING,saved.status)
+            assertEquals(year,saved.reviewIntervalMillis);assertEquals(now+year,saved.nextReviewAt)
+            assertEquals(8,saved.totalCorrect);assertEquals(8,saved.globalCorrectStreak)
+            assertEquals(4,saved.cleanCycles)
+            assertEquals(now+year,upgraded.getScheduledCardsByIds(listOf(second)).single().nextReviewAt)
+            val snapshot=JSONObject(upgraded.exportProgressSnapshot())
+            val rows=snapshot.getJSONObject("tables").getJSONArray("card_scheduler")
+            for(i in 0 until rows.length()) if(rows.getJSONObject(i).getLong("card_id")==first) {
+                rows.getJSONObject(i).put("status","MASTERED").put("next_review_at",0)
+            }
+            upgraded.importProgressSnapshot(snapshot.toString())
+            val restored=upgraded.getCards(upgraded.getSets().single { it.name=="Annual review" }.id).single { it.hanzi=="年年" }
+            val after=upgraded.getScheduledCardsByIds(listOf(restored.id)).single()
+            assertEquals(saved.copy(cardId=restored.id),after)
+            assertEquals(1,upgraded.getCardLearningDetails(restored.id).exerciseStats.single().correct)
+            assertTrue(after.isAvailableForVoluntaryReview(now))
+            assertFalse(after.isAvailableForVoluntaryReview(now+year))
+        } finally { upgraded.close() }
     }
 
     @Test fun restoreReplacesAllAiPromptTemplatesWithoutKeyConflicts() = fixture { db,_,_ ->
@@ -185,7 +255,7 @@ class ConsolidationInstrumentedTest {
         db.close()
         val upgraded=HanziDatabase(context,clock)
         try {
-            assertEquals(54,upgraded.readableDatabase.version)
+            assertEquals(57,upgraded.readableDatabase.version)
             val saved=upgraded.getScheduledCards(upgraded.getSets().single { it.name=="Migration fixture" }.id).single()
             assertEquals(after,saved)
         } finally { upgraded.close() }

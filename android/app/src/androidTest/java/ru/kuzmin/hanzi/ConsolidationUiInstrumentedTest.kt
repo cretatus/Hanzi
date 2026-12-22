@@ -32,22 +32,30 @@ class ConsolidationUiInstrumentedTest {
                     Training(cards,states,7,null,set,"Consolidation UI",LocalTrainingMode.WORDS,false,emptyList(),PhraseVocabulary(),
                         SchedulerConfig(workingStackSize=1),3,false,"ru",db,SystemTrainingClock,{},{})
                 } } }
-                rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.consolidation").fetchSemanticsNodes().isNotEmpty() }
+                rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.mastery",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty() }
             }
             open()
-            rule.onNodeWithTag("training.consolidation").assertTextEquals("Закрепление · 1/2")
-            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.mastery").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithTag("training.mastery").assertTextContains("/", substring=true)
+            rule.onNodeWithTag("exercise.status").performClick()
+            rule.onNodeWithTag("exercise.progress.details").assertTextContains("худший тип упражнения",substring=true)
+            rule.onNodeWithText("Закрыть").performClick()
+            rule.onNodeWithTag("training.mastery",useUnmergedTree=true).assertTextContains("/", substring=true)
+            val before=db.cachedCardMastery(id)
             rule.onNodeWithText("дерево").performClick()
+            rule.waitUntil(20_000) {
+                rule.onAllNodesWithText("${before.earned+1}/${before.total}").fetchSemanticsNodes().isNotEmpty()
+            }
+            // The preview changes before Next persists the answer.
+            assertEquals(before,db.cachedCardMastery(id))
             rule.onNodeWithTag("training.next").performClick()
             rule.waitUntil(20_000) { db.getScheduledCardsByIds(listOf(id)).single().consolidationStep==2 }
-            rule.waitUntil(20_000) { rule.onAllNodesWithText("Закрепление · 2/2").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithTag("training.consolidation").assertTextEquals("Закрепление · 2/2")
+            rule.waitUntil(20_000) { rule.onAllNodesWithText("Осталось дорисовать: 1 черту").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithText("Осталось дорисовать: 1 черту").assertExists()
             assertEquals(CardStatus.LEARNING,db.getScheduledCardsByIds(listOf(id)).single().status)
             rule.runOnUiThread { rule.activity.setContent {} };rule.waitForIdle()
             open()
-            rule.onNodeWithTag("training.consolidation").assertTextEquals("Закрепление · 2/2")
+            rule.onNodeWithTag("exercise.status").performClick()
+            rule.onNodeWithTag("exercise.progress.details").assertTextContains("незавершённое освоение",substring=true)
+            rule.onNodeWithText("Закрыть").performClick()
             rule.onNodeWithText("Осталось дорисовать: 1 черту").assertExists()
         } finally {
             rule.runOnUiThread { rule.activity.setContent {} };rule.waitForIdle()

@@ -63,7 +63,7 @@ class PhraseMatchingUiInstrumentedTest {
                 if (enabled) {
                     rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.wordDrill").fetchSemanticsNodes().isNotEmpty() }
                     for (remaining in drillCount downTo 1) {
-                        rule.onNodeWithTag("training.wordDrill.remaining").assertTextEquals("Осталось: $remaining")
+                        rule.onNodeWithTag("training.wordDrill.remaining").assertTextEquals("$remaining/$drillCount")
                         val card = rule.onAllNodes(SemanticsMatcher("current card") {
                             it.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith("training.card.")
                         }).fetchSemanticsNodes().single().config[SemanticsProperties.TestTag].substringAfterLast('.').toLong()
@@ -73,7 +73,7 @@ class PhraseMatchingUiInstrumentedTest {
                         rule.onNodeWithTag("training.next").performClick()
                         rule.waitUntil(20_000) {
                             rule.onAllNodesWithTag("training.wordDrill.remaining").fetchSemanticsNodes().firstOrNull()
-                                ?.config?.getOrElse(SemanticsProperties.Text) { emptyList() }?.joinToString("") { it.text } != "Осталось: $remaining"
+                                ?.config?.getOrElse(SemanticsProperties.Text) { emptyList() }?.joinToString("") { it.text } != "$remaining/$drillCount"
                         }
                         if (remaining == drillCount && mode == LocalTrainingMode.WORDS) {
                             rule.runOnUiThread { rule.activity.setContent {} }

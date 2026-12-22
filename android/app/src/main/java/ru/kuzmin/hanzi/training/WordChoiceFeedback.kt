@@ -29,5 +29,7 @@ fun confusedChoiceResult(card: ScheduledCard, config: SchedulerConfig, now: Long
         totalErrors = active.totalErrors + 1,
         cleanCycles = 0,
         consolidationStep = 0,
+        reviewIntervalMillis = 0,
+        repeatLevel = 0,
     )
 }

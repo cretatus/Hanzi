@@ -19,6 +19,23 @@ import ru.kuzmin.hanzi.ui.theme.HanziTheme
 
 class SentenceSlotsUiInstrumentedTest {
     @get:Rule val rule=createAndroidComposeRule<MainActivity>()
+    @Test fun swipeMovesAWholeGroupTowardsTheGapAndKeepsPunctuation() {
+        val words=listOf("我们","你们","他们","今天","明天","昨天","每天")
+        val task=SentenceOrderTask(words,words.indices.toSet(),words.mapIndexed { i,w -> "$i|$w" },
+            "我们，你们他们今天明天昨天每天。")
+        var state by mutableStateOf(SentenceSlots(mapOf(0 to "0|我们",2 to "2|他们",3 to "3|今天",
+            4 to "4|明天",6 to "6|每天"),listOf(0,2,3,4,6)))
+        rule.runOnUiThread { rule.activity.setContent { HanziTheme {
+            SentenceSlotEditor(task,state,{ state=it },{},false)
+        } } }
+        rule.onNodeWithTag("training.order.slot.3").performTouchInput { swipeLeft() }
+        rule.runOnIdle {
+            assertEquals("2|他们",state.placed[1]);assertEquals("3|今天",state.placed[2])
+            assertFalse(3 in state.placed);assertEquals(3,state.active)
+        }
+        rule.onNodeWithTag("training.order.separator.1",useUnmergedTree=true).assertTextEquals("，")
+        rule.onNodeWithTag("training.order.separator.7",useUnmergedTree=true).assertTextEquals("。")
+    }
     @Test fun writingAudioCanReplayAndRepeatedCharacterStartsWithAnEmptyCanvas() {
         val char=WritingCharacter("甲",listOf("M 0 0 L 10 10 Z"),listOf(listOf(Offset(0f,0f),Offset(10f,10f))))
         val q=TrainingQuestion(HanziCard(1,"甲乙","jiǎyǐ","первое и второе"),ExerciseType.WRITE_HANZI,"","甲乙",emptyList(),

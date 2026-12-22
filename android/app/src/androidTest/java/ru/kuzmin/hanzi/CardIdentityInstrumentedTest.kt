@@ -64,6 +64,9 @@ class CardIdentityInstrumentedTest {
         val advanced = ScheduledCard(duplicate, status = CardStatus.MASTERED, globalCorrectStreak = 10, successfulReviewCycles = 3,
             totalPresentations = 12, totalCorrect = 11, totalErrors = 1)
         db.saveScheduledCards(listOf(ScheduledCard(system.id, status = CardStatus.LEARNING, cycleCorrect = 2), advanced))
+        val savedAdvanced=db.getScheduledCardsByIds(listOf(duplicate)).single()
+        assertEquals(CardStatus.REVIEW_WAITING,savedAdvanced.status)
+        assertEquals(ANNUAL_REVIEW_INTERVAL_MILLIS,savedAdvanced.reviewIntervalMillis)
         val phrase = db.savePhrase(DictionaryPhrase(setId = otherSet, textKey = "identity-fixture", number = 1,
             content = "等等。", pinyin = "dēng děng", translation = "Жди.", construction = "",
             cardExerciseData = mapOf("等\u0000dēng" to mapOf(ExerciseType.SENTENCE_GAP to PhraseExerciseData("____", "等", listOf("等", "喝"))))), listOf(duplicate))
@@ -73,7 +76,7 @@ class CardIdentityInstrumentedTest {
         sql.execSQL("INSERT INTO successful_review_events(card_id,set_id,happened_at) VALUES(?,?,?)", arrayOf(duplicate, otherSet, 12345))
         db.saveTrainingSession(TrainingSession(ExerciseType.WORD_MATCH, listOf(duplicate, system.id), 2,
             WordMatchingBoard(listOf(duplicate, system.id), listOf(system.id, duplicate), setOf(duplicate)),
-            PhraseMatchingQueue(listOf(duplicate, system.id), listOf(duplicate), listOf(system.id)), phrase))
+            PhraseMatchingQueue(listOf(duplicate, system.id), listOf(duplicate), listOf(system.id)), phrase,listOf(duplicate,system.id)))
         // Exercise the real upgrade hook and its marker, not just the merge helper.
         sql.delete("application_settings", "key='card_identity_version'", null)
         db.onOpen(sql)
@@ -81,7 +84,7 @@ class CardIdentityInstrumentedTest {
         assertEquals(setOf(system.id), db.getSetCardIds(set))
         assertEquals(setOf(system.id), db.getPhrases(otherSet).single().linkedCardIds.toSet())
         assertTrue("等\u0000${system.pinyin.replace(" ", "")}" in db.getPhrases(otherSet).single().cardExerciseData)
-        assertEquals(advanced.copy(cardId = system.id), db.getScheduledCardsByIds(listOf(system.id)).single())
+        assertEquals(savedAdvanced.copy(cardId = system.id), db.getScheduledCardsByIds(listOf(system.id)).single())
         assertEquals(originalCorrect, db.getCardsByIds(listOf(system.id)).single().correctAnswers)
         assertTrue(db.getCardsByIds(listOf(duplicate)).isEmpty())
         sql.rawQuery("SELECT COUNT(*) FROM training_answers WHERE card_id=?", arrayOf(system.id.toString())).use { it.moveToFirst(); assertEquals(beforeHistory, it.getInt(0)) }
@@ -89,6 +92,7 @@ class CardIdentityInstrumentedTest {
         sql.rawQuery("SELECT correct_streak,exercise_count FROM phrase_card_training_progress WHERE card_id=? AND phrase_id=?", arrayOf(system.id.toString(), phrase.toString())).use { assertTrue(it.moveToFirst()); assertEquals(3, it.getInt(0)); assertEquals(6, it.getInt(1)) }
         sql.rawQuery("SELECT card_id FROM successful_review_events WHERE set_id=? AND happened_at=12345", arrayOf(otherSet.toString())).use { assertTrue(it.moveToFirst()); assertEquals(system.id, it.getLong(0)) }
         val session = db.getTrainingSession()!!
+        assertEquals(listOf(system.id),session.activeCardIds)
         assertEquals(listOf(system.id), session.roundCardIds)
         assertTrue(session.matchingBoard!!.valid())
         assertEquals(setOf(system.id), session.matchingBoard.matched)
@@ -96,7 +100,7 @@ class CardIdentityInstrumentedTest {
         assertTrue(session.phraseMatchingQueue.remainingIds.isEmpty())
         assertEquals(phrase, session.sentenceRetryPhraseId)
         db.onOpen(sql)
-        assertEquals(advanced.copy(cardId = system.id), db.getScheduledCardsByIds(listOf(system.id)).single())
+        assertEquals(savedAdvanced.copy(cardId = system.id), db.getScheduledCardsByIds(listOf(system.id)).single())
     }
 
     @Test fun oldBackupWithSeparateSystemIdentitiesMergesAfterRestoringAllProgress() = fixture { db ->
@@ -119,7 +123,8 @@ class CardIdentityInstrumentedTest {
             val card = db.getCards(restoredSet.id).single()
             assertEquals(correct, card.correctAnswers)
             val state = db.getScheduledCardsByIds(listOf(card.id)).single()
-            assertEquals(CardStatus.MASTERED, state.status)
+            assertEquals(CardStatus.REVIEW_WAITING, state.status)
+            assertEquals(ANNUAL_REVIEW_INTERVAL_MILLIS,state.reviewIntervalMillis)
             assertEquals(10, state.globalCorrectStreak)
             assertEquals(12, state.totalCorrect)
             assertEquals(12, state.totalPresentations)

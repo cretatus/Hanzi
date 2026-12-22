@@ -37,7 +37,7 @@ class PhraseDuplicatesUiInstrumentedTest {
             }
             start("learn.allPhrases")
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.order.check").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithText("Осталось: 1").assertExists()
+            rule.awaitExerciseSeries("/1",substring=true)
             assertEquals(2, db.getPhrases(setId).size)
             fun answer(correct: Boolean) {
                 rule.waitUntil(20_000) {
@@ -54,15 +54,15 @@ class PhraseDuplicatesUiInstrumentedTest {
                 rule.onNodeWithTag("training.order.check").performScrollTo().performClick()
             }
             answer(false)
-            rule.onNodeWithText("Осталось: 2").assertExists()
+            rule.awaitExerciseSeries("/1",substring=true)
             rule.onNodeWithTag("training.next").performScrollTo().performClick()
             rule.waitForIdle()
             answer(true)
-            rule.onNodeWithText("Осталось: 1").assertExists()
+            rule.awaitExerciseSeries("/1",substring=true)
             rule.onNodeWithTag("training.next").performScrollTo().performClick()
             rule.waitForIdle()
             answer(true)
-            rule.onNodeWithText("Осталось: 0").assertExists()
+            rule.awaitExerciseSeries("/1",substring=true)
             rule.onNodeWithTag("training.next").performScrollTo().performClick()
             rule.waitUntil(20_000) { rule.onAllNodesWithText("Хорошо").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithText("Хорошо").performClick()

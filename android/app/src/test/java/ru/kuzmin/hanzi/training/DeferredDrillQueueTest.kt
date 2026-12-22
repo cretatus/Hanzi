@@ -41,8 +41,10 @@ class DeferredDrillQueueTest {
         val writing = DeferredDrillItem(1, ExerciseType.WRITE_HANZI)
         val started = DeferredDrillQueue().recordFailure(matching).recordFailure(writing).beginSeries(listOf(2L))
         assertEquals(listOf(1L, 1L, 2L), started.seriesIds)
+        assertEquals(3,started.seriesTotal)
         val failed = started.finishSeriesAnswer(1, matching.exerciseType, false)
         assertEquals(listOf(1L, 2L), failed.seriesIds)
+        assertEquals(3,failed.seriesTotal)
         assertEquals(listOf(matching), failed.pending)
         val completed = failed.finishSeriesAnswer(1, writing.exerciseType, true)
             .finishSeriesAnswer(2, ExerciseType.HANZI_TO_TONES, false)
@@ -58,5 +60,6 @@ class DeferredDrillQueueTest {
         val stopped = DeferredDrillQueue(listOf(first, second)).beginSeries(listOf(3)).endSeries()
         assertEquals(listOf(first, second), stopped.pending)
         assertEquals(null, stopped.seriesIds)
+        assertEquals(null,stopped.seriesTotal)
     }
 }

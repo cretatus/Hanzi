@@ -265,8 +265,8 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
                     session=session.copy(program=if(correct) session.program.phraseSucceeded(phrase.id) else session.program.phraseFailed(phrase.id,errors),rotatePending=true)
                     val extras = task.tokens.filter { it.startsWith("x") }.map { it.substringAfter('|') }.toSet()
                     val actual = (all+pool.filter { cardHanziKey(it.hanzi) in extras }).distinctBy { it.id }
-                    val reliable = db.getReliableLearnedWordIds(actual.map { it.id })
-                    val required = actual.filterNot { it.id in reliable }
+                    val learned = db.getLearnedWordIdsForPhraseMatching(actual.map { it.id })
+                    val required = phraseMatchingRequiredCards(actual,learned)
                     val balanced = balancedPhraseMatchingCards(required,matchingFillers())
                     session=session.copy(phase=if(balanced.isEmpty()) "card" else "followup",remainingWords=balanced.map { it.id },shownWords=emptyList(),board=null)
                 } else { advanceBase(correct,errors); session=session.copy(phase="card") }

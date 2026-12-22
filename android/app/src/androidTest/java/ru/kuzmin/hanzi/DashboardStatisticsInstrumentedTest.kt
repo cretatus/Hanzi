@@ -12,6 +12,63 @@ import ru.kuzmin.hanzi.data.*
 import ru.kuzmin.hanzi.training.*
 
 class DashboardStatisticsInstrumentedTest {
+    @Test fun hskSummaryUsesCurrentTimersStrictThresholdAndEnabledLevels() {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(target.cacheDir, "dashboard-hsk-${System.nanoTime()}").apply { mkdirs() }
+        val context = object : ContextWrapper(target) { override fun getDatabasePath(name: String) = File(directory, name) }
+        val clock = MutableTrainingClock(Instant.parse("2026-12-19T12:00:00Z").toEpochMilli())
+        val db = HanziDatabase(context, clock)
+        try {
+            val sql = db.writableDatabase
+            val order = db.getStudyOrder()
+            val sets = (1..3).map { level -> order.single { it.name == "HSK-$level" } }
+            val ids = sets.map { set ->
+                db.getSetCardIds(set.setId).take(10).also { cards ->
+                    assertEquals(10, cards.size)
+                    sql.execSQL("DELETE FROM card_set_entries WHERE set_id=? AND card_id NOT IN (${cards.joinToString(",")})", arrayOf(set.setId))
+                    sql.execSQL("UPDATE card_scheduler SET status='NEW',next_review_at=0,successful_review_cycles=0 WHERE card_id IN (${cards.joinToString(",")})")
+                }
+            }
+            // Deliberately reverse study order: the summary must still choose the lowest HSK number.
+            db.saveStudyOrder(sets.reversed() + order.filter { it.setId !in sets.map { s -> s.setId } }.map { it.copy(enabled=false) })
+            fun green(card: Long, until: Long = clock.nowMillis()+86_400_000) {
+                sql.execSQL("UPDATE card_scheduler SET status='REVIEW_WAITING',next_review_at=? WHERE card_id=?", arrayOf(until,card))
+            }
+            fun previouslyLearned(card: Long) {
+                sql.execSQL("UPDATE card_scheduler SET status='LEARNING',next_review_at=0 WHERE card_id=?", arrayOf(card))
+                sql.execSQL("INSERT OR IGNORE INTO learning_events(card_id,event_type,happened_at) VALUES(?,'LEARNED_WORD',?)", arrayOf(card,clock.nowMillis()-1000))
+            }
+            fun check(level: Int, learned: Int, total: Int=10) {
+                val stats=db.getDashboardStats()
+                assertEquals(level,stats.hskLevel)
+                assertEquals(learned,stats.hskLearned)
+                assertEquals(total,stats.hskTotal)
+            }
+            ids[0].take(9).forEach { green(it) }
+            previouslyLearned(ids[0][9])
+            ids[1].take(8).forEach { green(it) }
+            ids[1].drop(8).forEach { previouslyLearned(it) }
+            ids[2].take(2).forEach { green(it) }
+            check(2,8) // Exactly 80% does not graduate this summary level.
+            green(ids[1][8])
+            sql.execSQL("DELETE FROM learning_events WHERE card_id=?", arrayOf(ids[1][9]))
+            check(2,9) // More than 80%, but one word has never been learned.
+            previouslyLearned(ids[1][9])
+            check(3,2) // Count current timers, not historical successes.
+            sql.execSQL("UPDATE study_order SET enabled=0 WHERE set_id=?", arrayOf(sets[1].setId))
+            sql.execSQL("UPDATE card_scheduler SET status='NEW',next_review_at=0 WHERE card_id IN (${ids[1].joinToString(",")})")
+            check(3,2) // Disabled unfinished HSK-2 is ignored.
+            ids[2].take(9).forEach { green(it) }
+            previouslyLearned(ids[2][9])
+            check(0,0,0) // All enabled levels meet the rule.
+            green(ids[0][0],clock.nowMillis()+1000)
+            clock.advanceBy(2000)
+            check(1,8) // Expiry can make an earlier level unfinished again.
+            sql.execSQL("UPDATE study_order SET enabled=0")
+            check(-1,0,0)
+        } finally { db.close(); directory.deleteRecursively() }
+    }
+
     @Test fun dashboardUsesTransitionsAndRetainsFullAssemblyTimeAfterBackup() {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(target.cacheDir, "dashboard-period-${System.nanoTime()}").apply { mkdirs() }
@@ -41,6 +98,14 @@ class DashboardStatisticsInstrumentedTest {
                 SELECT e.card_id,'LEARNED_WORD',? FROM card_set_entries e JOIN card_sets s ON s.id=e.set_id
                 JOIN cards c ON c.id=e.card_id AND c.is_system=1 WHERE s.name=? LIMIT ?""",
                 arrayOf(now - 31L * 24 * 60 * 60 * 1000, "HSK-$level", if (level == 3) 224 else 10000))
+            sql.execSQL("""UPDATE card_scheduler SET status='REVIEW_WAITING',next_review_at=? WHERE card_id IN (
+                SELECT card_id FROM learning_events WHERE event_type='LEARNED_WORD' AND happened_at=?)""",
+                arrayOf(now+86_400_000,now-31L*24*60*60*1000))
+            // Some catalog cards belong to multiple HSK levels. Fix HSK-3's current
+            // count explicitly, without changing its historical learned events.
+            val hsk3Ids = db.getSetCardIds(db.getStudyOrder().single { it.name=="HSK-3" }.setId).toList()
+            sql.execSQL("UPDATE card_scheduler SET status='LEARNING',next_review_at=0 WHERE card_id IN (${hsk3Ids.joinToString(",")})")
+            sql.execSQL("UPDATE card_scheduler SET status='REVIEW_WAITING',next_review_at=? WHERE card_id IN (${hsk3Ids.take(224).joinToString(",")})", arrayOf(now+86_400_000))
             val stats = db.getDashboardStats()
             assertEquals(2, stats.todayTimersStarted)
             assertEquals(1, stats.todayTimersExpired)
@@ -88,7 +153,7 @@ class DashboardStatisticsInstrumentedTest {
             db.writableDatabase.version = 50
             db.close()
             db = HanziDatabase(context, clock)
-        assertEquals(54, db.readableDatabase.version)
+        assertEquals(57, db.readableDatabase.version)
             assertEquals(beforeUpgrade, db.getScheduledCardsByIds(ids))
             assertEquals(1, db.getDashboardStats().today.exercises)
             clock.advanceBy(60_000)

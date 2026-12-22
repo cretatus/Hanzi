@@ -35,8 +35,8 @@ class HanziUiScenarioTest {
 
     @Test fun learningModeCanBeOpenedAndCancelled() {
         composeRule.onNodeWithTag("home.learningMode").performClick()
-        nodeWithAnyText("Ваш уровень HSK", "Your HSK level").assertIsDisplayed()
-        composeRule.onNodeWithTag("mode.cancel").performClick()
+        nodeWithAnyText("Порядок изучения", "Study order").assertIsDisplayed()
+        composeRule.onNodeWithTag("mode.cancel").performScrollTo().performClick()
         nodeWithAnyText("Словари", "Dictionaries").assertIsDisplayed()
     }
 
@@ -47,8 +47,8 @@ class HanziUiScenarioTest {
         }
 
         composeRule.onNodeWithTag("home.learningMode").performClick()
-        nodeWithAnyText("Начинаю", "Beginner").performClick()
-        composeRule.onNodeWithTag("mode.apply").performClick()
+        composeRule.onNodeWithTag("mode.apply").performScrollTo().performClick()
+        composeRule.onNodeWithTag("home.continue").performClick()
 
         // A new learner sees a question. The Next button cannot be used until
         // an answer is selected; the dedicated semantic tag avoids guessing.

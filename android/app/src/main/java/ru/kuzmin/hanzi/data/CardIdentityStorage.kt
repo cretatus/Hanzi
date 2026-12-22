@@ -186,7 +186,7 @@ private fun remapMergedTrainingSession(db: SQLiteDatabase, replacements: Map<Lon
         fun ids(array: JSONArray): JSONArray = JSONArray((0 until array.length()).map { replacements[array.getLong(it)] ?: array.getLong(it) }.distinct())
         val state = cursor.getString(1).takeIf { it.isNotBlank() }?.let(::JSONObject)
         if (state != null) {
-            for (key in listOf("words", "translations", "matched", "phraseWords", "remaining", "shown", "required", "drillRemaining")) {
+            for (key in listOf("words", "translations", "matched", "phraseWords", "remaining", "shown", "required", "drillRemaining", "stackIds")) {
                 state.optJSONArray(key)?.let { a -> state.put(key, if (key == "drillRemaining") JSONArray((0 until a.length()).map { replacements[a.getLong(it)] ?: a.getLong(it) }) else ids(a)) }
             }
             val shown = state.optJSONArray("shown")?.let { a -> (0 until a.length()).map { a.getLong(it) }.toSet() }.orEmpty()

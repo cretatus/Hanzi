@@ -49,11 +49,11 @@ class PhraseTrainingUiInstrumentedTest {
             }
             start("learn.allPhrases")
             rule.onNodeWithText("Проверка очереди: выученная фраза").assertIsDisplayed()
-            rule.onNodeWithText("Осталось: 2").assertIsDisplayed()
+            rule.awaitExerciseSeries("/2",substring=true)
             rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
             start("learn.newPhrases")
             rule.onNodeWithText("Проверка очереди: новая фраза").assertIsDisplayed()
-            rule.onNodeWithText("Осталось: 4").assertIsDisplayed()
+            rule.awaitExerciseSeries("/2",substring=true)
             assertEquals(beforePhraseProgress, database.getPhraseLearningStreaks())
             assertEquals(beforeWords, database.getScheduledCardsByIds(words.map { it.id }).sortedBy { it.cardId })
         } finally {

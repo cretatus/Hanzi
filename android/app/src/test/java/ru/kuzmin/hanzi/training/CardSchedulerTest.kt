@@ -7,9 +7,44 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CardSchedulerTest {
+    @Test fun conflictingReviewsDoNotCausePrematureFallbackToNewWords() {
+        val now=1000L
+        val active=ScheduledCard(1,CardStatus.LEARNING,learningOrigin=LearningOrigin.REVIEW,repeatLevel=1)
+        val reviews=(2L..12L).map { ScheduledCard(it,CardStatus.REVIEW_WAITING,repeatLevel=1,nextReviewAt=now-1,enqueuedAt=it) }
+        val selected=CardScheduler(SchedulerConfig(workingStackSize=4,studyShare=0.0)).buildWorkingStack(
+            listOf(active)+reviews+ScheduledCard(100),now,currentActiveIds=setOf(1),
+            conflicts={ a,b -> a.cardId==1L && b.cardId in 2L..6L || b.cardId==1L && a.cardId in 2L..6L })
+        assertEquals(listOf(1L,7L,8L,9L),selected.map { it.cardId })
+    }
+    @Test fun queuedUnfinishedReviewsDoNotDisplaceEarlierDictionaryDueWords() {
+        val now=1000L
+        val active=ScheduledCard(1,CardStatus.LEARNING,cycleCorrect=4,learningOrigin=LearningOrigin.REVIEW,repeatLevel=2)
+        val queued=(2L..30L).map { ScheduledCard(it,CardStatus.LEARNING,cycleCorrect=4,
+            learningOrigin=LearningOrigin.REVIEW,repeatLevel=1) }
+        val due=(100L..104L).map { ScheduledCard(it,CardStatus.REVIEW_WAITING,repeatLevel=2,nextReviewAt=now-1) }
+        val ranks=(queued.map { it.cardId to 1 }+due.map { it.cardId to 0 }).toMap()
+        val result=CardScheduler(SchedulerConfig(workingStackSize=5,studyShare=0.0)).buildWorkingStack(
+            listOf(active)+queued+due,now,reviewCardPriority=ranks,currentActiveIds=setOf(1))
+        assertEquals(5,result.size)
+        assertEquals(active,result.first())
+        assertTrue(result.drop(1).all { it.cardId>=100 })
+    }
+
+    @Test fun queuedNewAndReviewWordsRespectShareWithoutResettingTheirProgress() {
+        val words=(1L..8L).map { ScheduledCard(it,CardStatus.LEARNING,cycleCorrect=4,
+            learningOrigin=if(it<=4) LearningOrigin.NEW else LearningOrigin.REVIEW,repeatLevel=if(it<=4) 1 else 0) }
+        val threeNew=CardScheduler(SchedulerConfig(workingStackSize=4,studyShare=0.75)).buildWorkingStack(
+            words,1000,currentActiveIds=emptySet())
+        assertEquals(3,threeNew.count { it.learningOrigin==LearningOrigin.NEW })
+        assertTrue(threeNew.all { it.cycleCorrect==4 })
+        val onlyReview=CardScheduler(SchedulerConfig(workingStackSize=4,studyShare=0.0)).buildWorkingStack(
+            words,1000,currentActiveIds=emptySet())
+        assertTrue(onlyReview.all { it.learningOrigin==LearningOrigin.REVIEW && it.repeatLevel==0 && it.cycleCorrect==4 })
+    }
+
     private val hour = 60 * 60 * 1000L
     private val now = 1_000_000L
-    private val config = SchedulerConfig(workingStackSize = 4, studyShare = 0.5, correctAnswersPerCycle = 3, queueLevels = 3, initialIntervalMillis = hour, minIntervalMillis = hour, masteredIntervalMillis = 8 * hour, reviewStartingCorrectAnswers = 0)
+    private val config = SchedulerConfig(workingStackSize = 4, studyShare = 0.5, correctAnswersPerCycle = 3, queueLevels = 3, initialIntervalMillis = hour, minIntervalMillis = hour, maxReviewIntervalMillis = 8 * hour, reviewStartingCorrectAnswers = 0)
     private val scheduler = CardScheduler(config)
 
     @Test fun `new cards fill an empty working stack without duplicates`() {
@@ -58,9 +93,9 @@ class CardSchedulerTest {
 
     @Test fun `manual review waits for the requested power-of-two interval`() {
         val card = ScheduledCard(1, CardStatus.LEARNING, cycleCorrect = 2)
-
-        val weekly = scheduler.scheduleManualReview(card, 8L * 24 * hour, now)
-        val monthly = scheduler.scheduleManualReview(card, 32L * 24 * hour, now)
+        val manualScheduler=CardScheduler(config.copy(maxReviewIntervalMillis=ANNUAL_REVIEW_INTERVAL_MILLIS))
+        val weekly = manualScheduler.scheduleManualReview(card, 8L * 24 * hour, now)
+        val monthly = manualScheduler.scheduleManualReview(card, 32L * 24 * hour, now)
 
         assertEquals(CardStatus.REVIEW_WAITING, weekly.status)
         assertEquals(config.queueLevels, weekly.repeatLevel)
@@ -113,7 +148,7 @@ class CardSchedulerTest {
         card = scheduler.answer(card, false, now)
         repeat(3) { card = scheduler.answer(card, true, now) }
         assertEquals(1, card.repeatLevel)
-        assertEquals(2 * hour, card.reviewIntervalMillis)
+        assertEquals(hour, card.reviewIntervalMillis)
 
         card = scheduler.beginCycle(card.copy(status = CardStatus.REVIEW_WAITING, reviewIntervalMillis = hour))
         repeat(2) { card = scheduler.answer(card, false, now) }
@@ -187,11 +222,12 @@ class CardSchedulerTest {
         assertEquals(listOf(2L), stack.map { it.cardId })
     }
 
-    @Test fun `final error free cycle after long interval marks card mastered`() {
+    @Test fun `a long interval stops growing but always schedules another review`() {
         var card = scheduler.beginCycle(ScheduledCard(1, CardStatus.REVIEW_WAITING, 3, reviewIntervalMillis = 8 * hour, nextReviewAt = now, successfulReviewCycles = 3))
         repeat(3) { card = scheduler.answer(card, true, now) }
-        assertEquals(CardStatus.MASTERED, card.status)
-        assertEquals(0, card.nextReviewAt)
+        assertEquals(CardStatus.REVIEW_WAITING, card.status)
+        assertEquals(8 * hour,card.reviewIntervalMillis)
+        assertEquals(now+8 * hour, card.nextReviewAt)
     }
 
     @Test fun `incomplete mastery prevents the infinite timer`() {
@@ -201,5 +237,17 @@ class CardSchedulerTest {
         repeat(3) { card = scheduler.answer(card, true, now) }
         assertEquals(CardStatus.REVIEW_WAITING, card.status)
         assertTrue(card.nextReviewAt > now)
+    }
+
+    @Test fun `production timer cannot exceed a year even after many perfect cycles`() {
+        val scheduler=CardScheduler()
+        var state=ScheduledCard(1)
+        repeat(30) {
+            state=scheduler.beginCycle(state)
+            while(state.status==CardStatus.LEARNING) state=scheduler.answer(state,true,now)
+            assertEquals(CardStatus.REVIEW_WAITING,state.status)
+            assertTrue(state.nextReviewAt in now+1..now+ANNUAL_REVIEW_INTERVAL_MILLIS)
+        }
+        assertEquals(ANNUAL_REVIEW_INTERVAL_MILLIS,state.reviewIntervalMillis)
     }
 }

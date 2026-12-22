@@ -7,7 +7,9 @@ data class PhraseMatchingQueue(val wordIds: List<Long>, val remainingIds: List<L
     val shownIds: List<Long> = wordIds.filter { it !in remainingIds },
     val requiredIds: List<Long> = wordIds,
     /** null before the field's drill, empty after its last answer. */
-    val drillRemainingIds: List<Long>? = null) {
+    val drillRemainingIds: List<Long>? = null,
+    val drillTotal: Int? = null,
+    val sourceWords: Set<String>? = null) {
     fun valid() = wordIds.isNotEmpty() && wordIds.distinct() == wordIds &&
         remainingIds.distinct() == remainingIds && remainingIds.all { it in wordIds } &&
         shownIds.distinct() == shownIds && remainingIds.none { it in shownIds } && requiredIds.all { it in wordIds }
@@ -27,7 +29,7 @@ data class PhraseMatchingQueue(val wordIds: List<Long>, val remainingIds: List<L
         val shown = shownIds.mapNotNull(mapId).distinct()
         return PhraseMatchingQueue(wordIds.mapNotNull(mapId).distinct(),
             remainingIds.mapNotNull(mapId).distinct().filter { it !in shown }, shown,
-            requiredIds.mapNotNull(mapId).distinct(), drillRemainingIds?.mapNotNull(mapId)).takeIf { it.valid() }
+            requiredIds.mapNotNull(mapId).distinct(), drillRemainingIds?.mapNotNull(mapId),drillTotal,sourceWords).takeIf { it.valid() }
     }
 }
 
@@ -46,9 +48,9 @@ fun remainingNewPhraseIds(queue: List<Long>, assembledIds: Set<Long>, wordsByPhr
     }
 }
 
-/** The same reliability gate applies to phrase words and shown distractors. */
-fun phraseMatchingRequiredCards(cards: List<HanziCard>, reliableLearnedIds: Set<Long>): List<HanziCard> =
-    cards.filterNot { it.id in reliableLearnedIds }
+/** Learned words are omitted, including shown distractors, regardless of answer streak. */
+fun phraseMatchingRequiredCards(cards: List<HanziCard>, learnedIds: Set<Long>): List<HanziCard> =
+    cards.filterNot { it.id in learnedIds }
 
 /** Reserve both planned and previously shown words, including aliases with different IDs. */
 fun unusedPhraseMatchingFillers(candidates: List<HanziCard>, reserved: List<HanziCard>): List<HanziCard> {
@@ -145,7 +147,7 @@ fun phraseMatchingCandidates(required: List<HanziCard>, fillers: List<HanziCard>
 fun CardScheduler.answerPhraseMatching(card: ScheduledCard, correct: Boolean, now: Long): ScheduledCard {
     if (correct && (card.status == CardStatus.MASTERED ||
             card.status == CardStatus.REVIEW_WAITING && card.nextReviewAt > now)) {
-        return card.copy(totalPresentations = card.totalPresentations + 1,
+        return card.withAnnualReview(now).copy(totalPresentations = card.totalPresentations + 1,
             totalCorrect = card.totalCorrect + 1, globalCorrectStreak = card.globalCorrectStreak + 1)
     }
     val active = when (card.status) {

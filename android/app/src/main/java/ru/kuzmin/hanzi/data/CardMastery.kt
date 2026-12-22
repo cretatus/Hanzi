@@ -6,7 +6,8 @@ import ru.kuzmin.hanzi.training.phraseAssemblyCardKey
 import ru.kuzmin.hanzi.training.translationWords
 
 /** Derived from the existing answer history, phrase progress and shared writing progress. */
-internal data class CardMastery(val earned: Int, val total: Int, val unfinishedTypes: Set<ExerciseType>) {
+internal data class CardMastery(val earned: Int, val total: Int, val unfinishedTypes: Set<ExerciseType>,
+    val unfinishedPhraseIds: Set<Long> = emptySet()) {
     val complete: Boolean get() = earned == total
 }
 
@@ -32,10 +33,14 @@ internal fun HanziDatabase.cachedCardMastery(cardId: Long): CardMastery {
     return cardMastery(cardId).also { consolidationCache.masteries[cardId] = revision to it }
 }
 
+internal fun HanziDatabase.setMasteryTypes(cardId: Long, types: Set<ExerciseType>) {
+    if(consolidationCache.masteryTypes.put(cardId,types) != types) consolidationCache.masteries.remove(cardId)
+}
+
 internal fun HanziDatabase.cardMastery(cardId: Long, pendingAnswer: Pair<ExerciseType, Boolean>? = null,
     preview: MasteryPreview? = null): CardMastery {
     val card = getCardsByIds(listOf(cardId)).singleOrNull() ?: return CardMastery(0, 0, emptySet())
-    val phrases = getRelatedPhrases(cardId).map { it.phrase }.distinctBy { it.id }
+    val phrases = consolidationPlan(cardId).availablePhrases.distinctBy { it.id }
     val characters = consolidationCache.characters ?: loadWritingCharacters(consolidationContext)
         .associateBy { it.hanzi }.also { consolidationCache.characters = it }
     val writing = card.hanzi.map(Char::toString).distinct().mapNotNull(characters::get)
@@ -63,6 +68,8 @@ internal fun HanziDatabase.cardMastery(cardId: Long, pendingAnswer: Pair<Exercis
     pendingAnswer?.let { (type, correct) -> results[type.name] = correct }
     if (preview != null && !(preview.type == ExerciseType.WRITE_HANZI && preview.writingCredit < 0))
         results[preview.type.name] = preview.correct
+    // Keep already earned points, while unavailable unfinished tasks cannot hold a timer.
+    consolidationCache.masteryTypes[cardId]?.let { available -> types.retainAll(available + types.filter { results[it.name] == true }) }
     val unfinished = types.filterTo(mutableSetOf()) { results[it.name] != true }
     val finishedPhrases = readableDatabase.rawQuery("""
         SELECT l.phrase_id FROM dictionary_phrase_cards l
@@ -87,5 +94,5 @@ internal fun HanziDatabase.cardMastery(cardId: Long, pendingAnswer: Pair<Exercis
         }
     }
     return CardMastery(types.size - unfinished.size + phrasePoints + strokePoints,
-        types.size + phrases.size + strokeTotal, unfinished)
+        types.size + phrases.size + strokeTotal, unfinished,phrases.filter { it.id !in finishedPhrases }.mapTo(mutableSetOf()) { it.id })
 }

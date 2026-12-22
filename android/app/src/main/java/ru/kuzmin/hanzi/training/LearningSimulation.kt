@@ -34,7 +34,7 @@ data class SimulationReport(
     val allCardsIntroducedAtMillis: Long?,
     /** Moment when every card completed its first learning cycle and received a timer. */
     val allCardsCompletedInitialCycleAtMillis: Long?,
-    /** Moment when every card reached the scheduler's strict MASTERED state. */
+    /** Legacy report field: moment when every card has reached the annual review interval. */
     val allCardsMasteredAtMillis: Long?,
     /** Full deterministic trace for diagnosing scheduling and exercise-coverage issues. */
     val events: List<SimulationEvent>,
@@ -216,7 +216,7 @@ class LearningSimulation(
         ) {
             allCardsCompletedInitialCycleAtMillis = clock.nowMillis()
         }
-        if (allCardsMasteredAtMillis == null && states.values.all { it.status == CardStatus.MASTERED }) {
+        if (allCardsMasteredAtMillis == null && states.values.all { it.reviewIntervalMillis >= ANNUAL_REVIEW_INTERVAL_MILLIS }) {
             allCardsMasteredAtMillis = clock.nowMillis()
         }
     }

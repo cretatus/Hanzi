@@ -31,7 +31,7 @@ class PhraseMatchingTest {
         assertFalse(phraseWordsLearned(listOf(1L, 2L), states.map { it.copy(status = CardStatus.LEARNING) }, 99))
     }
 
-    @Test fun reliableWordsAndDistractorsAreOmittedButUnreliableDistractorsStay() {
+    @Test fun learnedWordsAndDistractorsAreOmittedRegardlessOfAnswerStreak() {
         val words = listOf(card(1, "猫"), card(2, "狗"), card(3, "牛"))
         // Cat/dog are phrase words, cow is an actually shown distractor.
         val required = phraseMatchingRequiredCards(words, setOf(1L, 3L))
@@ -42,6 +42,11 @@ class PhraseMatchingTest {
         assertEquals(listOf(3L), phraseMatchingRequiredCards(words, setOf(1L, 2L)).map { it.id })
         assertTrue(phraseMatchingRequiredCards(words, setOf(1L, 2L, 3L)).isEmpty())
         assertEquals(words, phraseMatchingRequiredCards(words, emptySet()))
+        val states=listOf(ScheduledCard(1,CardStatus.MASTERED,globalCorrectStreak=0),
+            ScheduledCard(2,CardStatus.REVIEW_WAITING,nextReviewAt=101,globalCorrectStreak=1),
+            ScheduledCard(3,CardStatus.LEARNING,globalCorrectStreak=20))
+        assertEquals(listOf(3L),phraseMatchingRequiredCards(words,learnedMatchingWordIds(states,100)).map { it.id })
+        assertEquals(listOf(2L,3L),phraseMatchingRequiredCards(words,learnedMatchingWordIds(states,101)).map { it.id })
     }
 
     @Test fun fillersUseEligibleThenOtherQueuedAndLearnedWithoutAddingNew() {
@@ -221,7 +226,7 @@ class PhraseMatchingTest {
         val after = CardScheduler().answerPhraseMatching(old, true, 100)
         assertEquals(old.copy(totalPresentations = 1, totalCorrect = 21, globalCorrectStreak = 10), after)
         val mastered = old.copy(status = CardStatus.MASTERED, nextReviewAt = 0)
-        assertEquals(CardStatus.MASTERED, CardScheduler().answerPhraseMatching(mastered, true, 100).status)
+        assertEquals(CardStatus.REVIEW_WAITING, CardScheduler().answerPhraseMatching(mastered, true, 100).status)
     }
     @Test fun learnedAndMasteredErrorReopensWithZeroWithoutStartingCredit() {
         for (status in listOf(CardStatus.REVIEW_WAITING, CardStatus.MASTERED)) {

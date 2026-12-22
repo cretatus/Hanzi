@@ -8,6 +8,8 @@ import kotlin.system.measureNanoTime
 import org.junit.Assert.*
 import org.junit.Test
 import ru.kuzmin.hanzi.data.HanziDatabase
+import ru.kuzmin.hanzi.data.getStudyOrder
+import ru.kuzmin.hanzi.data.saveStudyOrder
 
 class TrainingScheduleQueryInstrumentedTest {
     @Test fun scheduleMembershipIsPreservedWithoutRepeatedHistoryScans() {
@@ -19,6 +21,9 @@ class TrainingScheduleQueryInstrumentedTest {
         try {
             val own = db.createSet("Schedule query own", "")
             val other = db.createSet("Schedule query other", "")
+            val dictionaries=db.getStudyOrder()
+            db.saveStudyOrder(listOf(own,other).map { id -> dictionaries.single { it.setId==id } }+
+                dictionaries.filter { it.setId!=own && it.setId!=other }.map { it.copy(enabled=false) })
             val sql = db.writableDatabase
             val ids = mutableListOf<Long>()
             val statuses = listOf("LEARNING", "REVIEW_WAITING", "MASTERED", "NEW")
@@ -45,15 +50,12 @@ class TrainingScheduleQueryInstrumentedTest {
             val oldQuery = """
                 SELECT DISTINCT sch.card_id FROM card_scheduler sch
                 JOIN card_set_entries e ON e.card_id=sch.card_id JOIN card_sets s ON s.id=e.set_id
-                WHERE (s.name GLOB 'HSK-[0-9]*' AND CAST(SUBSTR(s.name,5) AS INTEGER)>=?) OR s.id=?
-                    OR sch.card_id IN (SELECT a.card_id FROM training_answers a
-                        WHERE (a.exercise_type IN ('WORD_MATCH','WORD_PINYIN_MATCH') OR a.attempt_key LIKE 'voluntary-review:%')
-                            AND a.is_correct=0 AND sch.status IN ('LEARNING','REVIEW_WAITING'))
+                WHERE s.id=? OR (s.id=? AND sch.status!='NEW')
                 ORDER BY sch.card_id
             """.trimIndent()
             var baseline = emptyList<Long>()
             val before = measureNanoTime {
-                baseline = sql.rawQuery(oldQuery, arrayOf("7", own.toString())).use { cursor ->
+                baseline = sql.rawQuery(oldQuery, arrayOf(own.toString(),other.toString())).use { cursor ->
                     buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) }
                 }
             }

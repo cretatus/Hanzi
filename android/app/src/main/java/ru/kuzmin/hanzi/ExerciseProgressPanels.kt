@@ -1,0 +1,165 @@
+package ru.kuzmin.hanzi
+
+import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ru.kuzmin.hanzi.data.*
+import ru.kuzmin.hanzi.training.*
+
+internal data class HeaderAnswer(val question: TrainingQuestion,val selected: String,val credit: Int=1,
+    val phraseOnly: Boolean=false,val voluntary: Boolean=false) {
+    val correct get()=selected==question.correctAnswer
+}
+
+/** Read-only projection. Header rendering never enrols words or records an answer. */
+internal fun HanziDatabase.headerAnswerStates(answer: HeaderAnswer?,config: SchedulerConfig,now: Long,
+    anchor: ScheduledCard?=null): Pair<Map<Long,ScheduledCard>,Map<Long,ScheduledCard>> {
+    if(answer==null) return emptyMap<Long,ScheduledCard>() to emptyMap()
+    val q=answer.question
+    val ids=if(answer.correct && q.phrase!=null) {
+        if(q.type==ExerciseType.SENTENCE_ORDER) getSentenceOrderCreditedCardIds(q.phrase.id,checkNotNull(q.sentenceOrderTask).missingWords)
+        else q.phrase.linkedCardIds
+    } else listOf(q.card.id)
+    val confused=if(!answer.correct && q.phrase==null) q.optionCards[answer.selected]?.takeIf { it.id!=q.card.id } else null
+    val before=getScheduledCardsByIds((ids+listOfNotNull(confused?.id)).distinct()).associateBy { it.cardId }
+    val scheduler=CardScheduler(config)
+    val after=before.mapValues { (id,original) ->
+        val state=if(id==q.card.id) anchor ?: original else original
+        when {
+            id==confused?.id -> confusedChoiceResult(state,config,now)
+            q.type==ExerciseType.WRITE_HANZI && answer.credit==-1 -> writingHintResult(state)
+            answer.voluntary -> scheduler.answerVoluntaryReview(state,answer.correct,now)
+            !answer.correct && (answer.phraseOnly || q.type==ExerciseType.SENTENCE_TRANSLATION) -> state
+            else -> scheduler.answerPhraseMatching(state,answer.correct,now)
+        }
+    }
+    return before to after
+}
+
+@Composable
+internal fun rememberCardProgressPanel(db: HanziDatabase,question: TrainingQuestion,revision: Any?,
+    config: SchedulerConfig,now: Long,answer: HeaderAnswer?=null): ProgressPanel {
+    val policy=db.consolidationCache.masteryTypes[question.card.id]
+    val panel by produceState(LoadingProgressPanel,db,question.card.id,revision,answer,policy) {
+        value=withContext(Dispatchers.IO) {
+            val card=question.card
+            val base=db.getScheduledCardsByIds(listOf(card.id)).firstOrNull() ?: ScheduledCard(card.id)
+            val preview=answer?.let { MasteryPreview(question.type,it.correct,question.phrase?.id,
+                question.sentenceOrderTask?.isFullAssembly==true,question.writingHanzi,it.credit) }
+            val mastery=if(preview==null) db.cachedCardMastery(card.id) else db.cardMastery(card.id,preview=preview)
+            val prepared=base.copy(practicePending=!mastery.complete,masteryComplete=mastery.complete)
+            val after=db.headerAnswerStates(answer,config,now,prepared).second[card.id] ?: base
+            val count=if(after.status==CardStatus.REVIEW_WAITING && after.nextReviewAt>now) config.correctAnswersPerCycle else after.cycleCorrect
+            val consolidating=after.cleanCycles>=3 && !mastery.complete
+            ProgressPanel(if(consolidating) "${mastery.earned}/${mastery.total}" else "$count","Статус карточки",
+                buildString {
+                    appendLine("${card.hanzi} · ${card.pinyin}");appendLine(card.translation);appendLine()
+                    appendLine(if(after.status==CardStatus.REVIEW_WAITING && after.nextReviewAt>now)
+                        "Выучена. До повторения: ${cardReviewTimer(after.nextReviewAt-now)}" else "В обучении / на повторении")
+                    appendLine("Правильных в текущем цикле: $count / ${config.correctAnswersPerCycle}")
+                    appendLine("Фактическая серия без ошибок: ${after.globalCorrectStreak}")
+                    appendLine("Всего верных ответов: ${after.totalCorrect}; ошибок: ${after.totalErrors}")
+                    appendLine("Освоение: ${mastery.earned} / ${mastery.total}")
+                    appendLine(if(consolidating) "Закрепление удерживает интервал до полного освоения. Обычные ответы продолжают засчитываться."
+                        else "Закрепление не удерживает интервал.")
+                    if(consolidating && base.consolidationStep in 1..2) appendLine("Приоритет задания: "+
+                        if(base.consolidationStep==1) "худший тип упражнения" else "незавершённое освоение")
+                    if(mastery.unfinishedTypes.isNotEmpty()) appendLine("Незавершённые виды: "+mastery.unfinishedTypes.joinToString { it.prompt })
+                    if(mastery.unfinishedPhraseIds.isNotEmpty()) appendLine("Фраз без подтверждённой полной сборки: ${mastery.unfinishedPhraseIds.size}")
+                },tag=if(consolidating) "training.mastery" else "training.wordCycleCounter")
+        }
+    }
+    return panel
+}
+
+@Composable
+internal fun rememberDailyProgressPanel(db: HanziDatabase,revision: Any?,now: Long,answer: HeaderAnswer?=null): ProgressPanel {
+    val day=StatisticsPeriods(now).start(1)
+    val panel by produceState(LoadingProgressPanel,db,revision,day,answer) {
+        value=withContext(Dispatchers.IO) {
+            val goal=db.getDailyCorrectGoal()
+            val count=db.getTodayCorrectAnswers(now)+if(answer?.correct==true) 1 else 0
+            ProgressPanel("$count/$goal","Прогресс за сегодня",
+                "Правильных ответов с 00:00: $count\nДневная норма: $goal\n"+
+                    (if(goal==0) "Норма отключена.\n" else "Осталось до нормы: ${(goal-count).coerceAtLeast(0)}\n")+
+                    "Учитываются все тренировки. Верная пара сопоставления — один ответ; сборка фразы — один ответ.\nНорму можно изменить в режиме обучения.")
+        }
+    }
+    return panel
+}
+
+@Composable
+internal fun rememberDictionaryProgressPanel(db: HanziDatabase,setId: Long,name: String?,revision: Any?,
+    config: SchedulerConfig,now: Long,answer: HeaderAnswer?=null): ProgressPanel {
+    val panel by produceState(LoadingProgressPanel,db,setId,revision,answer) {
+        value=withContext(Dispatchers.IO) {
+            var counts=db.getHeaderWordCounts(setId,now)
+            val (before,after)=db.headerAnswerStates(answer,config,now)
+            if(after.isNotEmpty()) {
+                val ids=after.keys
+                val members=db.readableDatabase.rawQuery("SELECT card_id FROM card_set_entries WHERE set_id=? AND card_id IN (${ids.joinToString(",") { "?" }})",
+                    (listOf(setId.toString())+ids.map(Long::toString)).toTypedArray()).use { c -> buildSet { while(c.moveToNext()) add(c.getLong(0)) } }
+                counts=counts.withChanges(before,after,members,now)
+            }
+            ProgressPanel("${counts.learned}+${counts.learning}","Прогресс словаря",
+                "${name.orEmpty()}\nВыучены (зелёные): ${counts.learned}\nВ обучении и на повторении (жёлтые): ${counts.learning}\n"+
+                    "Новые: ${counts.fresh}\nВсего карточек: ${counts.total}\nКарточки других словарей, добавленные в стек, в эти числа не входят.")
+        }
+    }
+    return panel
+}
+
+@Composable
+internal fun rememberPhraseSeriesPanel(db: HanziDatabase,wordIds: Map<Long,List<Long>>?,revision: Any?,
+    config: SchedulerConfig,now: Long,answer: HeaderAnswer?=null): ProgressPanel {
+    val panel by produceState(LoadingProgressPanel,db,wordIds,revision,answer) {
+        value=withContext(Dispatchers.IO) {
+            if(wordIds==null) LoadingProgressPanel else {
+                val states=db.getScheduledCardsByIds(wordIds.values.flatten().distinct()).associateBy { it.cardId }+
+                    db.headerAnswerStates(answer,config,now).second
+                val full=db.getFullAssemblyPhraseIds().toMutableSet()
+                answer?.takeIf { it.question.type==ExerciseType.SENTENCE_ORDER }?.let {
+                    it.question.phrase?.id?.let { id ->
+                        if(!it.correct) full.remove(id) else if(it.question.sentenceOrderTask?.isFullAssembly==true) full.add(id)
+                    }
+                }
+                val learnedWords=learnedMatchingWordIds(states.values,now)
+                val learned=wordIds.count { (id,words) -> id in full && words.isNotEmpty() && learnedWords.containsAll(words) }
+                ProgressPanel("$learned/${wordIds.size}","Прогресс фраз словаря",
+                    "Выучено фраз: $learned\nДоступно для обучения: ${wordIds.size}\n"+
+                        "Выученная фраза успешно собрана целиком и все её слова имеют действующий таймер.\n"+
+                        "Учитываются уникальные доступные фразы с текущим фильтром пользовательских текстов.")
+            }
+        }
+    }
+    return panel
+}
+
+@Composable
+internal fun rememberPhraseStatusPanel(db: HanziDatabase,q: TrainingQuestion,revision: Any?,answer: HeaderAnswer?=null): ProgressPanel {
+    val panel by produceState(LoadingProgressPanel,db,q.phrase?.id,revision,answer) {
+        value=withContext(Dispatchers.IO) {
+            val phrase=q.phrase
+            if(phrase==null || q.sentenceOrderTask==null) EmptyStatusPanel else {
+                val words=q.sentenceOrderTask.words.size
+                val base=db.getSentenceOrderLevels()[phrase.id] ?: 0
+                val level=if(answer==null) base else sentenceOrderLevelAfterAnswer(q.sentenceOrderTask.difficultyLevel,words,
+                    answer.correct,if(answer.correct) (db.getSentenceOrderStreaks()[phrase.id] ?: 0)+1 else 0)
+                var full=phrase.id in db.getFullAssemblyPhraseIds()
+                answer?.let { if(!it.correct) full=false else if(q.sentenceOrderTask.isFullAssembly) full=true }
+                val u=phraseHeaderProgress(level,words,full)
+                ProgressPanel("$u/$words","Прогресс фразы",
+                    "${phrase.content}\n${phrase.translation}\n\nШкала освоения: $u / $words\n"+
+                        "Полная сборка подтверждена: ${if(full) "да" else "нет"}\n"+
+                        "Слов для подстановки в следующем задании: ${minOf(words,3+level)}\n"+
+                        "Отвлекающих вариантов: ${(level-(words-3).coerceAtLeast(0)).coerceIn(0,5)}\n"+
+                        "1 — начальный уровень; $words — этап полной сборки; ${words+1} — полная сборка выполнена. Для короткой фразы полный этап доступен сразу. Выученность дополнительно требует выученных слов.")
+            }
+        }
+    }
+    return panel
+}
+
+internal fun remainingSeriesPanel(remaining: Int,total: Int,title: String,details: String="",tag: String=""): ProgressPanel =
+    ProgressPanel("${remaining.coerceAtLeast(0)}/${total.coerceAtLeast(remaining)}",title,
+        "Осталось заданий: ${remaining.coerceAtLeast(0)}\nВсего в серии: ${total.coerceAtLeast(remaining)}\n$details",tag=tag)

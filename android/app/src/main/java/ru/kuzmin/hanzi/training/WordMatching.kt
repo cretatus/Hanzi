@@ -55,7 +55,7 @@ fun matchingCycleCorrectCounts(states: Collection<ScheduledCard>, required: Int,
         // persisted. Show the same starting credit that its first answer uses.
         it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt <= now ->
             reviewStartingCorrectAnswers.coerceIn(0, (required - 1).coerceAtLeast(0))
-        else -> it.cycleCorrect
+        else -> it.cycleCorrect.coerceIn(0, (required - 1).coerceAtLeast(0))
     } }
 }
 
