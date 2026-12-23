@@ -9,6 +9,23 @@ import ru.kuzmin.hanzi.training.*
 import java.security.MessageDigest
 
 class WordMatchingInstrumentedTest {
+    @Test fun matchingBalanceAndLegacyFieldsSurviveSerializationAndRemapping() {
+        val initial = WordMatchingBoard(listOf(1L, 2L), listOf(2L, 1L))
+            .answerWithBalance(1, 2, mapOf(1L to 3, 2L to 2))
+            .answerWithBalance(1, 1, emptyMap())
+        val restored = checkNotNull(parseMatchingBoard(matchingBoardJson(initial)))
+        assertEquals(initial, restored)
+        assertEquals(-4, restored.balance)
+        val mapped = checkNotNull(restored.remap { it + 20 })
+        assertEquals(-4, checkNotNull(parseMatchingBoard(matchingBoardJson(mapped))).balance)
+        val oldJson = JSONObject().put("words", org.json.JSONArray(listOf(1L, 2L)))
+            .put("translations", org.json.JSONArray(listOf(1L, 2L)))
+            .put("matched", org.json.JSONArray(listOf(1L))).toString()
+        val legacy = checkNotNull(parseMatchingBoard(oldJson))
+        assertTrue(legacy.balanceHistoryIncomplete)
+        assertEquals(0, legacy.balance)
+    }
+
     @Test fun standaloneMatchingRequiresLatestCorrectAnswerFromAnotherExercise() {
         val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
         val sql = db.writableDatabase
@@ -78,7 +95,7 @@ class WordMatchingInstrumentedTest {
             assertTrue(runCatching { db.recordWordMatchingPair(ids[2], ids[2], scheduler, System.currentTimeMillis(), TrainingSession(ExerciseType.WORD_MATCH, ids, 2, board)) }.isFailure)
             assertEquals(attempts, db.getDashboardStats().total.exercises)
             val snapshot = db.exportProgressSnapshot()
-            assertEquals(22, JSONObject(snapshot).getInt("version"))
+            assertEquals(28, JSONObject(snapshot).getInt("version"))
             db.importProgressSnapshot(snapshot)
             val restoredSet = db.getSets().single { it.name == name }
             val restored = db.getCards(restoredSet.id)
@@ -128,7 +145,7 @@ class WordMatchingInstrumentedTest {
             db.writableDatabase.version = 43
             db.close()
             db = HanziDatabase(context)
-            assertEquals(51, db.readableDatabase.version)
+            assertEquals(58, db.readableDatabase.version)
             tables.forEach { assertEquals("Changed $it", before.getValue(it), digest(it)) }
             assertEquals(3, db.getCardLearningDetails(card.id).schedule.cycleCorrect)
             db.getDashboardStats() // Views exist after upgrade as well as after a fresh install.

@@ -24,6 +24,22 @@ class StudyOrderInstrumentedTest {
     }
     private fun word(db:HanziDatabase,set:Long,index:Int)=db.addCard(set,(0x9F80+index).toChar().toString().repeat(3),"test$index","слово$index","")
 
+    @Test fun changingOrderKeepsActiveSessionAndAppendsNewDictionaries()=fixture { db,_ ->
+        val first=db.createSet("Order A","")
+        val second=db.createSet("Order B","")
+        val card=word(db,first,80)
+        val session=TrainingSession(ExerciseType.HANZI_TO_TRANSLATION,listOf(card),2,activeCardIds=listOf(card))
+        db.saveTrainingSession(session)
+        val order=db.getStudyOrder().toMutableList()
+        val i=order.indexOfFirst { it.setId==second }
+        order.add(i-1,order.removeAt(i))
+        db.saveStudyOrder(order)
+        assertEquals(session,db.getTrainingSession())
+        assertEquals(listOf(second,first),db.getStudyOrder().takeLast(2).map { it.setId })
+        val third=db.createSet("Order C","")
+        assertEquals(listOf(second,first,third),db.getStudyOrder().takeLast(3).map { it.setId })
+    }
+
     @Test fun defaultsAppendResetAndMigrationDoNotGrantImplicitHskKnowledge()=fixture { db,context ->
         assertEquals((1..6).map { "HSK-$it" },db.getStudyOrder().map { it.name })
         assertTrue(db.getStudyOrder().all { it.enabled })
@@ -34,16 +50,16 @@ class StudyOrderInstrumentedTest {
         val second=db.createSet("Second custom","")
         assertEquals(listOf(first,second),db.getStudyOrder().takeLast(2).map { it.setId })
         only(db,listOf(second,first))
+        val savedOrder=db.getStudyOrder()
         db.resetTrainingProgress()
-        assertEquals((1..6).map { "HSK-$it" }+listOf("First custom","Second custom"),db.getStudyOrder().map { it.name })
-        assertTrue(db.getStudyOrder().all { it.enabled })
+        assertEquals(savedOrder,db.getStudyOrder())
         db.saveTrainingSettings(TrainingSettings(6,20))
         db.writableDatabase.execSQL("DROP TABLE study_order")
         db.writableDatabase.version=56
         db.close()
         val upgraded=HanziDatabase(context)
         try {
-            assertEquals(57,upgraded.readableDatabase.version)
+            assertEquals(58,upgraded.readableDatabase.version)
             assertEquals(8,upgraded.getStudyOrder().size)
             assertTrue(upgraded.getStudyOrder().all { it.enabled })
             assertTrue(upgraded.getKnownPhraseCards(7,emptySet()).isEmpty())
@@ -104,7 +120,7 @@ class StudyOrderInstrumentedTest {
         only(db,listOf(b,a))
         val expected=db.getStudyOrder().map { it.name to it.enabled }
         val snapshot=db.exportProgressSnapshot()
-        assertEquals(26,JSONObject(snapshot).getInt("version"))
+        assertEquals(28,JSONObject(snapshot).getInt("version"))
         db.importProgressSnapshot(snapshot)
         assertEquals(expected,db.getStudyOrder().map { it.name to it.enabled })
         val restoredSet=db.getSets().single { it.name=="Backup A" }

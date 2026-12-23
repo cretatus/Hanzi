@@ -3,6 +3,8 @@ package ru.kuzmin.hanzi
 import android.content.ContextWrapper
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import ru.kuzmin.hanzi.data.*
@@ -21,15 +23,17 @@ class DeferredDrillStorageInstrumentedTest {
             val a = DeferredDrillItem(first, ExerciseType.HANZI_TO_TRANSLATION)
             val b = DeferredDrillItem(second, ExerciseType.WRITE_HANZI)
             db.saveDeferredDrillQueue(DeferredDrillQueue().recordFailure(a).recordFailure(b).beginSeries(emptyList())
-                .finishSeriesAnswer(first, a.exerciseType, false))
-            val snapshot = db.exportProgressSnapshot()
-            db.importProgressSnapshot(snapshot)
+                .finishSeriesAnswer(first, a.exerciseType, false).recordOrdinaryMatchingFailure(second))
+            val archive = ByteArrayOutputStream()
+            writeProgressArchive(archive, db.exportProgressSnapshot())
+            db.importProgressSnapshot(readProgressBackup(ByteArrayInputStream(archive.toByteArray())))
             val restoredSet = db.getSets().single { it.name == "Deferred backup" }.id
             val cards = db.getCards(restoredSet).associateBy { it.hanzi }
             val queue = db.loadDeferredDrillQueue()
             assertEquals(listOf(DeferredDrillItem(cards.getValue("测猫").id, a.exerciseType)), queue.pending)
             assertEquals(listOf(DeferredDrillItem(cards.getValue("测狗").id, b.exerciseType)), queue.active)
             assertEquals(listOf(cards.getValue("测狗").id), queue.seriesIds)
+            assertEquals(listOf(OrdinaryMatchingRetry(cards.getValue("测狗").id)), queue.ordinary)
         } finally { db.close(); directory.deleteRecursively() }
     }
 
@@ -42,7 +46,7 @@ class DeferredDrillStorageInstrumentedTest {
             val first = DeferredDrillItem(1, ExerciseType.HANZI_TO_TRANSLATION)
             val writing = DeferredDrillItem(2, ExerciseType.WRITE_HANZI)
             val queue = DeferredDrillQueue().recordFailure(first).recordFailure(writing).beginSeries(listOf(3))
-                .finishSeriesAnswer(first.cardId, first.exerciseType, false)
+                .finishSeriesAnswer(first.cardId, first.exerciseType, false).recordOrdinaryMatchingFailure(4)
             db.saveDeferredDrillQueue(queue)
             db.close()
             db = HanziDatabase(context)

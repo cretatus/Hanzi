@@ -25,6 +25,75 @@ import ru.kuzmin.hanzi.training.*
 
 class ExerciseHeaderUiInstrumentedTest {
     @get:Rule val rule=createAndroidComposeRule<MainActivity>()
+    @Test fun dailySeriesUpdatesImmediatelyAfterCorrectAnswerBeforeNext() {
+        val target=InstrumentationRegistry.getInstrumentation().targetContext
+        val dir=File(target.cacheDir,"daily-preview-${System.nanoTime()}").apply { mkdirs() }
+        val db=HanziDatabase(object:ContextWrapper(target) { override fun getDatabasePath(name:String)=File(dir,name) })
+        try {
+            val set=db.createSet("Preview","")
+            val id=db.addCard(set,"龘","dá","дракон","")
+            val state=ScheduledCard(id,CardStatus.LEARNING,cycleCorrect=4,learningOrigin=LearningOrigin.NEW)
+            db.saveScheduledCards(listOf(state))
+            db.saveTrainingSession(TrainingSession(ExerciseType.HANZI_TO_TRANSLATION,listOf(id),0,activeCardIds=listOf(id)))
+            val cards=db.getCards(set)
+            rule.runOnUiThread { rule.activity.setContent { MaterialTheme {
+                Training(cards,listOf(state),1,null,null,null,LocalTrainingMode.WORDS,false,emptyList(),PhraseVocabulary(),
+                    SchedulerConfig(workingStackSize=1),3,false,"ru",db,SystemTrainingClock,{}, {})
+            } } }
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.answer.correct").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("training.answer.correct").performClick()
+            rule.waitUntil(20_000) {
+                rule.onAllNodesWithText("0+1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(CardStatus.LEARNING,db.getScheduledCardsByIds(listOf(id)).single().status)
+        } finally { rule.runOnUiThread { rule.activity.setContent {} };rule.waitForIdle();db.close();dir.deleteRecursively() }
+    }
+    @Test fun cardStatusShowsExerciseResultsStrokesAndExpandableLinkedPhrases() {
+        val target=InstrumentationRegistry.getInstrumentation().targetContext
+        val dir=File(target.cacheDir,"mastery-details-${System.nanoTime()}").apply { mkdirs() }
+        val db=HanziDatabase(object:ContextWrapper(target) { override fun getDatabasePath(name:String)=File(dir,name) })
+        try {
+            val set=db.createSet("Фразы урока","")
+            val card=db.addCard(set,"木木","mumu","дерево","")
+            val known = listOf("很好", "很大").map { db.addCard(set,it,"test","test","") }
+            db.saveScheduledCards((known + card).map { ScheduledCard(it,CardStatus.LEARNING,totalPresentations=1) })
+            db.configureConsolidation(set,1,false)
+            fun phrase(number:Int,content:String,translation:String)=db.savePhrase(DictionaryPhrase(setId=set,textKey="details",
+                number=number,content=content,pinyin="",translation=translation,construction="",
+                exerciseTypes=setOf(ExerciseType.SENTENCE_ORDER)),listOf(card))
+            val passed=phrase(1,"木木很好。","Хорошее дерево")
+            val failed=phrase(2,"木木很大。","Большое дерево")
+            val unavailable=phrase(3,"木木龘。","Недоступная фраза")
+            db.recordSentenceOrderAnswer(passed,true,fullAssembly=true)
+            db.recordSentenceOrderAnswer(failed,false,fullAssembly=false)
+            val mastery=CardMastery(2,8,emptySet(),exerciseResults=mapOf(
+                ExerciseType.HANZI_TO_TRANSLATION to true,ExerciseType.HANZI_TO_PINYIN to false,
+                ExerciseType.WRITE_HANZI to null),strokePoints=2,strokeTotal=4)
+            val request=MasteryDetailsRequest(db,card,mastery,null)
+            rule.runOnUiThread { rule.activity.setContent { MaterialTheme {
+                ExerciseHeader({},ExercisePanels(ProgressPanel("2/8","Статус","Освоение: 2 / 8",mastery=request),
+                    ProgressPanel("0+0","Сегодня",""))) { }
+            } } }
+            rule.onNodeWithTag("exercise.status").performClick()
+            rule.onNodeWithTag("mastery.result.HANZI_TO_TRANSLATION").assertTextEquals("✓")
+            rule.onNodeWithTag("mastery.result.HANZI_TO_PINYIN").assertTextEquals("✕")
+            rule.onNodeWithTag("mastery.strokes").assertTextEquals("2/4")
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("mastery.phrases.count").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("mastery.phrases.count").assertTextEquals("1/2")
+            rule.onNodeWithTag("mastery.phrases.expand").performScrollTo().performClick()
+            rule.onNodeWithTag("mastery.phrase.$passed").performScrollTo().assertExists()
+            rule.onAllNodesWithText("Фразы урока").assertCountEquals(2)
+            rule.onNodeWithText("木木很好。").assertExists()
+            rule.onNodeWithText("Хорошее дерево").assertExists()
+            rule.onNodeWithTag("mastery.phrase.result.$passed").assertTextEquals("✓")
+            rule.onNodeWithTag("mastery.phrase.$failed").performScrollTo().assertExists()
+            rule.onNodeWithTag("mastery.phrase.result.$failed").assertTextEquals("✕")
+            rule.onNodeWithTag("mastery.phrase.$unavailable").assertDoesNotExist()
+            rule.onNodeWithTag("mastery.phrases.expand").performScrollTo().performClick()
+            rule.onNodeWithTag("mastery.phrase.$passed").assertDoesNotExist()
+        } finally { rule.runOnUiThread { rule.activity.setContent {} };rule.waitForIdle();db.close();dir.deleteRecursively() }
+    }
+
     @Test fun compactHeaderFitsWithFourControlsAndLivePanelDetails() {
         var answered by mutableStateOf(false)
         rule.runOnUiThread { rule.activity.setContent { MaterialTheme {

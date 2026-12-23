@@ -39,13 +39,22 @@ internal fun seedCurrentTimers(sql: SQLiteDatabase) {
         SELECT card_id,next_review_at,enqueued_at FROM card_scheduler WHERE status IN ('REVIEW_WAITING','LEARNING') AND next_review_at>0""")
 }
 
-internal data class StoredScheduleSummary(val first: String, val second: Int, val third: Int, val dueAt: Long, val interval: Long)
+internal data class StoredScheduleSummary(val first: String, val second: Int, val third: Int, val dueAt: Long, val interval: Long, val errors: Int)
 
 internal fun recordTimerChange(sql: SQLiteDatabase, before: StoredScheduleSummary?, card: ScheduledCard, now: Long, learned: Boolean) {
     val timed = card.status == CardStatus.REVIEW_WAITING && card.nextReviewAt > 0
     if (before != null && before.dueAt > 0 && (!timed || card.nextReviewAt != before.dueAt)) {
         sql.execSQL("UPDATE card_timer_history SET cancelled_at=? WHERE card_id=? AND due_at=? AND cancelled_at=0",
             arrayOf(now,card.cardId,before.dueAt))
+    }
+    // An error may end a green card's timer before its original deadline. Record
+    // the effective expiry separately, without treating it as a new timer start
+    // (started_at=0, was_learned=0). Ordinary rescheduling is not a review loss.
+    if (before != null && card.status == CardStatus.LEARNING && card.totalErrors > before.errors &&
+        (before.first == CardStatus.MASTERED.name ||
+            before.first == CardStatus.REVIEW_WAITING.name && before.dueAt > now)) {
+        sql.execSQL("""INSERT OR IGNORE INTO card_timer_history(card_id,due_at,started_at,was_learned)
+            VALUES(?,?,0,0)""", arrayOf(card.cardId,now))
     }
     if (timed && (before == null || before.dueAt != card.nextReviewAt || before.first != card.status.name) || learned && card.status == CardStatus.MASTERED) {
         sql.execSQL("""INSERT OR IGNORE INTO card_timer_history(card_id,due_at,started_at,was_learned)
@@ -63,6 +72,7 @@ internal class ConsolidationCache {
     var setId: Long? = null
     var firstHsk = 1
     var userTextsOnly = false
+    var includeMainUserPhrases = false
     @Volatile var vocabularyRevision = -1L
     @Volatile var vocabulary: PhraseVocabulary? = null
     @Volatile var expiresAt = Long.MAX_VALUE
@@ -73,10 +83,13 @@ internal class ConsolidationCache {
     @Volatile var characters: Map<String, ru.kuzmin.hanzi.WritingCharacter>? = null
 }
 
-internal fun HanziDatabase.configureConsolidation(setId: Long?, firstHsk: Int, userTextsOnly: Boolean) {
+internal fun HanziDatabase.configureConsolidation(setId: Long?, firstHsk: Int, userTextsOnly: Boolean,
+    includeMainUserPhrases: Boolean = false) {
     val cache = consolidationCache
-    if (cache.setId != setId || cache.firstHsk != firstHsk || cache.userTextsOnly != userTextsOnly) {
-        cache.setId = setId; cache.firstHsk = firstHsk; cache.userTextsOnly = userTextsOnly; cache.revision++
+    if (cache.setId != setId || cache.firstHsk != firstHsk || cache.userTextsOnly != userTextsOnly ||
+        cache.includeMainUserPhrases != includeMainUserPhrases) {
+        cache.setId = setId; cache.firstHsk = firstHsk; cache.userTextsOnly = userTextsOnly
+        cache.includeMainUserPhrases = includeMainUserPhrases; cache.revision++
         cache.masteryTypes.clear()
     }
 }
@@ -96,10 +109,11 @@ internal fun HanziDatabase.consolidationPlan(cardId: Long, includePhrases: Boole
     val sets = readableDatabase.rawQuery("SELECT id,is_read_only FROM card_sets",null).use { c ->
         buildMap { while(c.moveToNext()) put(c.getLong(0), c.getInt(1) != 0) }
     }
+    val mainUserAllowed = cache.setId != null || cache.includeMainUserPhrases || isUserCardOutsideHsk(cardId)
     val related = getRelatedPhrases(cardId).map { it.phrase }.filter {
-        ExerciseType.SENTENCE_ORDER in it.exerciseTypes &&
-            (cache.setId == null || sets[it.setId] == true || it.setId == cache.setId) &&
-            (!cache.userTextsOnly || sets[it.setId] == false)
+        (if (cache.setId == null) sets[it.setId] == true || mainUserAllowed
+             else (sets[it.setId] == true || it.setId == cache.setId) &&
+                 (!cache.userTextsOnly || sets[it.setId] == false))
     }
     var available = emptyList<DictionaryPhrase>()
     val pending = if (related.isEmpty()) emptyList() else {
@@ -110,7 +124,8 @@ internal fun HanziDatabase.consolidationPlan(cardId: Long, includePhrases: Boole
             cache.vocabulary = PhraseVocabulary(words); cache.vocabularyRevision = revision
         }
         val vocabulary = checkNotNull(cache.vocabulary)
-        available = related.filter { phraseAssemblyWordsForCard(it,vocabulary,card)?.size?.let { n -> n >= 2 } == true }
+        available = uniquePhrasesByContent(related, cache.setId)
+            .filter { phraseAssemblyAvailableForCard(it, vocabulary, card) }
         val wordIds = getPhraseWordCardIds(available, vocabulary)
         val states = getScheduledCardsByIds(wordIds.values.flatten().distinct()).associateBy { it.cardId }
         val full = getFullAssemblyPhraseIds()

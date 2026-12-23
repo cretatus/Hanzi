@@ -1,6 +1,7 @@
 package ru.kuzmin.hanzi
 
 import android.content.ContextWrapper
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.time.Instant
@@ -20,11 +21,148 @@ class ConsolidationInstrumentedTest {
         try { block(db,clock,context) } finally { db.close();directory.deleteRecursively() }
     }
 
-    @Test fun masteryCountsDistinctExerciseTypesAllPhrasesAndStrokesAcrossBackup() = fixture { db,_,context ->
+    @Test fun sequentialWrongChoiceResetsBothWordsAndHalvesBothIntervals() = fixture { db,clock,_ ->
+        val set = db.createSet("Sequential answers", "")
+        val first = db.addCard(set,"看","kàn","смотреть","")
+        val second = db.addCard(set,"听","tīng","слушать","")
+        val hour = 3_600_000L
+        db.saveScheduledCards(listOf(
+            ScheduledCard(first,CardStatus.LEARNING,cycleCorrect=3,reviewIntervalMillis=8*hour),
+            ScheduledCard(second,CardStatus.LEARNING,cycleCorrect=2,reviewIntervalMillis=4*hour)))
+        val result = db.recordWordMatchingPair(first,second,CardScheduler(),clock.nowMillis(),allowLearned=true,
+            exerciseType=ExerciseType.SENTENCE_STEPS).associateBy { it.cardId }
+        assertEquals(0,result.getValue(first).cycleCorrect)
+        assertEquals(0,result.getValue(second).cycleCorrect)
+        assertEquals(4*hour,result.getValue(first).reviewIntervalMillis)
+        assertEquals(2*hour,result.getValue(second).reviewIntervalMillis)
+    }
+
+    @Test fun mainUserPhraseSettingAndOutsideHskException() = fixture { db,_,_ ->
+        val userSet = db.createSet("User phrases", "")
+        val commonSet = db.createSet("General Chinese fixture", "")
+        val hsk = db.getSets().first { it.name == "HSK-1" && it.isReadOnly }
+        val hskCard = db.getCards(hsk.id).first()
+        db.linkExistingCard(userSet, hskCard.id)
+        val outside = db.addCard(userSet, "龘", "da", "дракон", "")
+        db.linkExistingCard(commonSet, outside)
+        db.writableDatabase.execSQL("UPDATE card_sets SET is_read_only=1 WHERE id=?", arrayOf(commonSet))
+        assertTrue(outside in db.getUserCardsOutsideHsk())
+        assertTrue(db.isUserCardOutsideHsk(outside))
+        assertFalse(hskCard.id in db.getUserCardsOutsideHsk())
+        assertFalse(db.isUserCardOutsideHsk(hskCard.id))
+        db.saveScheduledCards(listOf(ScheduledCard(hskCard.id, CardStatus.LEARNING, totalPresentations=1),
+            ScheduledCard(outside, CardStatus.LEARNING, totalPresentations=1)))
+        val phrase=db.savePhrase(DictionaryPhrase(setId=userSet,textKey="shared",number=1,
+            content=hskCard.hanzi+"龘",pinyin="",translation="общее слово",construction="",
+            exerciseTypes=setOf(ExerciseType.SENTENCE_ORDER)),listOf(hskCard.id,outside))
+        db.configureConsolidation(null,1,false,false)
+        assertFalse(db.consolidationPlan(hskCard.id).availablePhrases.any { it.id==phrase })
+        assertTrue(db.consolidationPlan(outside).availablePhrases.any { it.id==phrase })
+        assertFalse(db.masteryPhraseDetails(hskCard.id).any { it.phrase.id==phrase })
+        assertTrue(db.masteryPhraseDetails(outside).any { it.phrase.id==phrase })
+        db.configureConsolidation(null,1,false,true)
+        assertTrue(db.consolidationPlan(hskCard.id).availablePhrases.any { it.id==phrase })
+        assertTrue(db.masteryPhraseDetails(hskCard.id).any { it.phrase.id==phrase })
+        assertFalse(TrainingSettings(0,20).includeUserPhrasesInMainTraining)
+        val settings=TrainingSettings(0,20,includeUserPhrasesInMainTraining=true)
+        db.saveTrainingSettings(settings)
+        val backup=db.exportProgressSnapshot()
+        db.saveTrainingSettings(settings.copy(includeUserPhrasesInMainTraining=false))
+        db.importProgressSnapshot(backup)
+        assertTrue(db.getTrainingSettings()!!.includeUserPhrasesInMainTraining)
+    }
+
+    @Test fun masteryDetailsMigrationKeepsExistingProgressAndMarksUnknownResults() = fixture { db,_,_ ->
+        SQLiteDatabase.create(null).use { sql ->
+            sql.execSQL("CREATE TABLE phrase_order_progress(phrase_id INTEGER PRIMARY KEY,correct_streak INTEGER NOT NULL,full_assembly_last_success_at INTEGER NOT NULL)")
+            sql.execSQL("CREATE TABLE card_progress(card_id INTEGER PRIMARY KEY,correct_answers INTEGER NOT NULL)")
+            sql.execSQL("INSERT INTO phrase_order_progress VALUES(3,2,100)")
+            sql.execSQL("INSERT INTO card_progress VALUES(5,42)")
+            db.onUpgrade(sql,57,58)
+            sql.rawQuery("SELECT correct_streak,last_assembly_result FROM phrase_order_progress",null).use {
+                assertTrue(it.moveToFirst()); assertEquals(2,it.getInt(0)); assertEquals(-1,it.getInt(1))
+            }
+            sql.rawQuery("SELECT correct_answers,last_writing_result,last_writing_at FROM card_progress",null).use {
+                assertTrue(it.moveToFirst()); assertEquals(42,it.getInt(0)); assertEquals(-1,it.getInt(1)); assertEquals(0L,it.getLong(2))
+            }
+        }
+    }
+
+    @Test fun masteryDetailsKeepLastResultsAndAvailablePhrasesAcrossBackup() = fixture { db,_,context ->
+        val set = db.createSet("Mastery details", "")
+        val other = db.createSet("Other phrases", "")
+        val card = db.addCard(set, "木木", "mumu", "дерево", "")
+        db.saveScheduledCards(listOf(ScheduledCard(card, CardStatus.LEARNING, totalPresentations=1)))
+        val knownWords = listOf("很好", "很多", "很大").map { db.addCard(other, it, "test", "test", "") }
+        db.saveScheduledCards(knownWords.map { ScheduledCard(it, CardStatus.LEARNING, totalPresentations=1) })
+        db.configureConsolidation(null,1,false,true)
+        fun add(owner: Long, number: Int, content: String) = db.savePhrase(DictionaryPhrase(
+            setId=owner,textKey="details",number=number,content=content,pinyin="",translation="Перевод $number",construction="",
+            exerciseTypes=setOf(ExerciseType.SENTENCE_ORDER)),listOf(card))
+        val first=add(set,1,"木木很好。")
+        val second=add(other,2,"木木很多。")
+        val third=add(other,3,"木木很大。")
+        db.recordAnswer(card,true,exerciseType=ExerciseType.HANZI_TO_TRANSLATION.name)
+        db.recordAnswer(card,false,exerciseType=ExerciseType.HANZI_TO_PINYIN.name)
+        val mastery=db.cardMastery(card)
+        assertEquals(true,mastery.exerciseResults[ExerciseType.HANZI_TO_TRANSLATION])
+        assertEquals(false,mastery.exerciseResults[ExerciseType.HANZI_TO_PINYIN])
+        assertNull(mastery.exerciseResults[ExerciseType.PINYIN_TO_HANZI])
+        assertTrue(mastery.strokeTotal>0)
+        val strokes=loadWritingCharacters(context).single { it.hanzi=="木" }.strokes.size
+        db.recordAnswer(card,true,exerciseType=ExerciseType.WRITE_HANZI.name)
+        assertNull(db.cardMastery(card).exerciseResults[ExerciseType.WRITE_HANZI]) // Older history may omit hinted drawings.
+        db.recordWritingResult(card,"木",strokes,false)
+        assertEquals(false,db.cardMastery(card).exerciseResults[ExerciseType.WRITE_HANZI])
+        assertEquals(true,db.cardMastery(card,preview=MasteryPreview(ExerciseType.WRITE_HANZI,true,writingHanzi="木")).exerciseResults[ExerciseType.WRITE_HANZI])
+        db.recordSentenceOrderAnswer(first,true,fullAssembly=true)
+        db.recordSentenceOrderAnswer(first,false,fullAssembly=true)
+        db.recordSentenceOrderAnswer(second,true,fullAssembly=true)
+        db.recordSentenceOrderAnswer(third,false,fullAssembly=false)
+        val details=db.masteryPhraseDetails(card).associateBy { it.phrase.id }
+        assertEquals(3,details.size)
+        assertEquals(false,details.getValue(first).lastCorrect)
+        assertFalse(details.getValue(first).completed)
+        assertEquals(true,details.getValue(second).lastCorrect)
+        assertTrue(details.getValue(second).completed)
+        assertEquals("Other phrases",details.getValue(second).dictionaryName)
+        assertEquals(false,details.getValue(third).lastCorrect)
+        val preview=db.masteryPhraseDetails(card,MasteryPreview(ExerciseType.SENTENCE_ORDER,true,first,true)).associateBy { it.phrase.id }
+        assertEquals(true,preview.getValue(first).lastCorrect)
+        assertTrue(preview.getValue(first).completed)
+        assertFalse(db.masteryPhraseDetails(card).first { it.phrase.id==first }.completed)
+        val snapshot=JSONObject(db.exportProgressSnapshot())
+        db.importProgressSnapshot(snapshot.toString())
+        val restored=db.getCards(db.getSets().single { it.name=="Mastery details" }.id).single().id
+        assertEquals(false,db.cardMastery(restored).exerciseResults[ExerciseType.WRITE_HANZI])
+        val restoredDetails=db.masteryPhraseDetails(restored).associateBy { it.phrase.content }
+        assertEquals(false,restoredDetails.getValue("木木很好。").lastCorrect)
+        assertEquals(true,restoredDetails.getValue("木木很多。").lastCorrect)
+        assertEquals(false,restoredDetails.getValue("木木很大。").lastCorrect)
+        val old=JSONObject(snapshot.toString()).put("version",26)
+        val rows=old.getJSONObject("tables").getJSONArray("phrase_order_progress")
+        for(i in 0 until rows.length()) rows.getJSONObject(i).remove("last_assembly_result")
+        val oldCardProgress=old.getJSONObject("tables").getJSONArray("card_progress")
+        for(i in 0 until oldCardProgress.length()) {
+            oldCardProgress.getJSONObject(i).remove("last_writing_result")
+            oldCardProgress.getJSONObject(i).remove("last_writing_at")
+        }
+        db.importProgressSnapshot(old.toString())
+        val legacyCard=db.getCards(db.getSets().single { it.name=="Mastery details" }.id).single().id
+        assertNull(db.cardMastery(legacyCard).exerciseResults[ExerciseType.WRITE_HANZI])
+        val legacy=db.masteryPhraseDetails(legacyCard).associateBy { it.phrase.content }
+        assertEquals(false,legacy.getValue("木木很好。").lastCorrect)
+        assertEquals(true,legacy.getValue("木木很多。").lastCorrect)
+        assertNull(legacy.getValue("木木很大。").lastCorrect)
+    }
+
+    @Test fun masteryCountsExerciseTypesAndStrokesWhileTrackingPhrasesSeparately() = fixture { db,_,context ->
         val set = db.createSet("Mastery fixture", "")
         val other = db.createSet("Other mastery phrases", "")
         val card = db.addCard(set, "木木", "mùmù", "дерево", "")
         db.saveScheduledCards(listOf(ScheduledCard(card,CardStatus.LEARNING,totalPresentations=1)))
+        val knownWord = db.addCard(other, "很好", "henhao", "хорошо", "")
+        db.saveScheduledCards(listOf(ScheduledCard(knownWord,CardStatus.LEARNING,totalPresentations=1)))
         db.configureConsolidation(set,7,false)
         fun phrase(owner: Long, number: Int) = db.savePhrase(DictionaryPhrase(setId=owner, textKey="mastery", number=number,
             content="木木很好。", pinyin="", translation="Очень хорошо", construction="",
@@ -40,7 +178,8 @@ class ConsolidationInstrumentedTest {
         db.recordSentenceOrderAnswer(first, true, fullAssembly=false)
         assertEquals(initial.earned, db.cardMastery(card).earned)
         db.recordSentenceOrderAnswer(first, true, fullAssembly=true)
-        assertEquals(initial.earned + 1, db.cardMastery(card).earned)
+        assertEquals(initial.earned, db.cardMastery(card).earned)
+        assertTrue(db.cardMastery(card).unfinishedPhraseIds.isEmpty())
         val strokes=loadWritingCharacters(context).single { it.hanzi=="木" }.strokes.size
         repeat(strokes) { db.recordWritingResult("木", strokes, true) }
         db.recordWritingResult("木", strokes, false)
@@ -54,7 +193,38 @@ class ConsolidationInstrumentedTest {
         assertEquals(strokes - 1, db.getWritingProgress("木").masteryStrokes)
     }
 
-    @Test fun incidentalMatchingGraduatesWhileHoldingTheIntervalUntilMasteryIsComplete() = fixture { db,clock,_ ->
+    @Test fun masteryAndDetailsUseSameBuildablePhraseSetAsPhraseTraining() = fixture { db,_,_ ->
+        val set = db.createSet("Available phrases", "")
+        val other = db.createSet("Other vocabulary", "")
+        val target = db.addCard(set, "龘", "da", "дракон", "")
+        val known = db.addCard(other, "靐", "bing", "гром", "")
+        val unknown = db.addCard(other, "齉", "nang", "носовой", "")
+        db.saveScheduledCards(listOf(
+            ScheduledCard(target, CardStatus.LEARNING, totalPresentations = 1),
+            ScheduledCard(known, CardStatus.LEARNING, totalPresentations = 1)))
+        db.configureConsolidation(set, 1, false)
+        fun phrase(owner: Long, number: Int, text: String, cards: List<Long>) =
+            db.savePhrase(DictionaryPhrase(setId = owner, textKey = "eligibility", number = number,
+                content = text, pinyin = "", translation = "перевод", construction = "",
+                exerciseTypes = emptySet()), cards)
+        val available = phrase(set, 1, "龘靐。", listOf(target, known))
+        val locked = phrase(set, 2, "龘齉。", listOf(target, unknown))
+        phrase(set, 3, "龘靐！", listOf(target, known)) // Same sentence, different punctuation.
+        phrase(set, 4, "龘。", listOf(target)) // One word cannot be assembled.
+        phrase(other, 5, "龘靐靐。", listOf(target, known)) // Another user dictionary.
+        assertEquals(setOf(available), db.consolidationPlan(target).availablePhrases.map { it.id }.toSet())
+        assertEquals(setOf(available), db.masteryPhraseDetails(target).map { it.phrase.id }.toSet())
+        assertEquals(setOf(available), db.cardMastery(target).unfinishedPhraseIds)
+
+        db.saveScheduledCards(listOf(ScheduledCard(unknown, CardStatus.LEARNING, totalPresentations = 1)))
+        assertEquals(setOf(available, locked), db.masteryPhraseDetails(target).map { it.phrase.id }.toSet())
+        assertEquals(setOf(available, locked), db.cardMastery(target).unfinishedPhraseIds)
+        db.recordSentenceOrderAnswer(available, true, fullAssembly = true)
+        assertEquals(setOf(locked), db.cardMastery(target).unfinishedPhraseIds)
+        assertTrue(db.masteryPhraseDetails(target).single { it.phrase.id == available }.completed)
+    }
+
+    @Test fun incidentalMatchingGraduatesWithoutHoldingTheIntervalForMastery() = fixture { db,clock,_ ->
         val set=db.createSet("Targeted consolidation","")
         val id=db.addCard(set,"龘龘","dada","дракон","")
         db.configureConsolidation(set,1,true)
@@ -72,7 +242,7 @@ class ConsolidationInstrumentedTest {
         val incidental=db.recordWordMatchingPair(id,id,scheduler,clock.nowMillis()).single()
         assertEquals(0,incidental.consolidationStep)
         assertEquals(CardStatus.REVIEW_WAITING,incidental.status)
-        assertEquals(4000L,incidental.reviewIntervalMillis)
+        assertEquals(8000L,incidental.reviewIntervalMillis)
         assertEquals(5,matchingCycleCorrectCounts(listOf(incidental),5,clock.nowMillis()).getValue(id))
         assertFalse(db.cachedCardMastery(id).complete)
         db.saveScheduledCards(listOf(state))
@@ -111,7 +281,7 @@ class ConsolidationInstrumentedTest {
         db.close()
         val upgraded=HanziDatabase(context,clock)
         try {
-            assertEquals(57,upgraded.readableDatabase.version)
+            assertEquals(58,upgraded.readableDatabase.version)
             val saved=upgraded.getScheduledCardsByIds(listOf(first)).single()
             assertEquals(CardStatus.REVIEW_WAITING,saved.status)
             assertEquals(year,saved.reviewIntervalMillis);assertEquals(now+year,saved.nextReviewAt)
@@ -142,6 +312,37 @@ class ConsolidationInstrumentedTest {
         assertEquals(saved, db.getAiPromptTemplates())
     }
 
+    @Test fun errorsReturnGreenCardsToTodaysReviewFactAndPersistAcrossBackup() = fixture { db,clock,_ ->
+        val set = db.createSet("Review returns", "")
+        val a = db.addCard(set,"甲甲","jia","first","")
+        val b = db.addCard(set,"乙乙","yi","second","")
+        val c = db.addCard(set,"丙丙","bing","third","")
+        val now = clock.nowMillis()
+        val day = StatisticsPeriods(now)
+        val tomorrow = day.today.plusDays(1).atStartOfDay(day.zone).toInstant().toEpochMilli()
+        val scheduler = CardScheduler()
+        fun green(id: Long, due: Long) = ScheduledCard(id,CardStatus.REVIEW_WAITING,
+            nextReviewAt=due,reviewIntervalMillis=86_400_000)
+        db.saveScheduledCards(listOf(green(a,now+1000),green(b,tomorrow+1000),green(c,tomorrow+2000)))
+        val initial = db.getDashboardStats()
+        assertEquals(1,initial.todayTimersRemaining)
+        db.recordWordMatchingPair(a,b,scheduler,now,allowLearned=true,exerciseType=ExerciseType.SENTENCE_STEPS)
+        val returned = db.getDashboardStats()
+        assertEquals(initial.todayTimersExpired+2,returned.todayTimersExpired)
+        assertEquals(0,returned.todayTimersRemaining)
+        assertEquals(initial.monthTimersExpired+2,returned.monthTimersExpired)
+        assertEquals(setOf(a,b),db.getDailyWordProgress(now).expired)
+        // A second error while already yellow and a manual deferral do not add losses.
+        val yellow = db.getScheduledCardsByIds(listOf(a)).single()
+        db.saveScheduledCards(listOf(scheduler.answer(yellow,false,now),green(c,tomorrow+3000)))
+        assertEquals(setOf(a,b),db.getDailyWordProgress(now).expired)
+        clock.advanceBy(2000)
+        assertEquals(returned.todayTimersExpired,db.getDashboardStats().todayTimersExpired)
+        db.importProgressSnapshot(db.exportProgressSnapshot())
+        assertEquals(2,db.getDailyWordProgress(clock.nowMillis()).expired.size)
+        assertEquals(returned.todayTimersExpired,db.getDashboardStats().todayTimersExpired)
+    }
+
     @Test fun expiredTimersSurviveRelearningAndEarlyRewindsAreNotExpirations() = fixture { db,clock,_ ->
         val set=db.createSet("Timers fixture","")
         val a=db.addCard(set,"甲甲","jia","первое","")
@@ -169,7 +370,7 @@ class ConsolidationInstrumentedTest {
         assertEquals(1,db.getDashboardStats().todayTimersExpired)
         val stats=db.getDashboardStats()
         val snapshot=db.exportProgressSnapshot()
-        assertEquals(25,JSONObject(snapshot).getInt("version"))
+        assertEquals(28,JSONObject(snapshot).getInt("version"))
         assertTrue(snapshot.length<200_000)
         db.importProgressSnapshot(snapshot)
         assertEquals(stats,db.getDashboardStats())
@@ -255,7 +456,7 @@ class ConsolidationInstrumentedTest {
         db.close()
         val upgraded=HanziDatabase(context,clock)
         try {
-            assertEquals(57,upgraded.readableDatabase.version)
+            assertEquals(58,upgraded.readableDatabase.version)
             val saved=upgraded.getScheduledCards(upgraded.getSets().single { it.name=="Migration fixture" }.id).single()
             assertEquals(after,saved)
         } finally { upgraded.close() }

@@ -5,6 +5,36 @@ import org.junit.Test
 import ru.kuzmin.hanzi.data.ExerciseType
 
 class DeferredDrillQueueTest {
+    @Test fun ordinaryMatchingErrorsWaitForTwoAnswersAndDoNotEnterPhraseSeries() {
+        assertEquals(false, shouldStartMatchingDrill(false, true))
+        assertEquals(false, shouldStartMatchingDrill(true, false))
+        assertEquals(true, shouldStartMatchingDrill(true, true))
+        val queue = DeferredDrillQueue().recordOrdinaryMatchingFailure(1).recordOrdinaryMatchingFailure(2)
+            .recordOrdinaryMatchingFailure(1)
+        assertEquals(listOf(OrdinaryMatchingRetry(1), OrdinaryMatchingRetry(2)), queue.ordinary)
+        assertEquals(emptyList<Long>(), queue.beginSeries(emptyList()).seriesIds)
+        val once = queue.afterOrdinaryAnswer(3, ExerciseType.HANZI_TO_TRANSLATION, true)
+        assertEquals(listOf(1,1), once.ordinary.map { it.remainingAnswers })
+        val ready = once.afterOrdinaryAnswer(4, ExerciseType.HANZI_TO_PINYIN, true)
+        assertEquals(listOf(0,0), ready.ordinary.map { it.remainingAnswers })
+        val failed = ready.afterOrdinaryAnswer(1, ExerciseType.HANZI_TO_TRANSLATION, false)
+        assertEquals(listOf(OrdinaryMatchingRetry(2,0), OrdinaryMatchingRetry(1,2)), failed.ordinary)
+        val done = failed.afterOrdinaryAnswer(2, ExerciseType.HANZI_TO_TRANSLATION, true)
+        assertEquals(listOf(OrdinaryMatchingRetry(1,1)), done.ordinary)
+        assertEquals(emptyList<OrdinaryMatchingRetry>(), done.afterOrdinaryAnswer(3, ExerciseType.HANZI_TO_PINYIN, true, setOf(1)).ordinary)
+    }
+
+    @Test fun retryTemporarilyDisplacesOneCardWithoutChangingItsState() {
+        val a = ScheduledCard(1, CardStatus.LEARNING, cycleCorrect = 3)
+        val b = ScheduledCard(2, CardStatus.LEARNING, cycleCorrect = 2)
+        val failed = ScheduledCard(3, CardStatus.LEARNING, cycleCorrect = 0)
+        val stack = listOf(a,b)
+        assertEquals(stack, prioritizeMatchingRetryStack(stack, stack + failed, listOf(OrdinaryMatchingRetry(3,1)), 2))
+        assertEquals(listOf(a,failed), prioritizeMatchingRetryStack(stack, stack + failed, listOf(OrdinaryMatchingRetry(3,0)), 2))
+        assertEquals(2, b.cycleCorrect)
+        assertEquals(listOf(failed), prioritizeMatchingRetryStack(emptyList(), listOf(failed), listOf(OrdinaryMatchingRetry(3)), 2))
+    }
+
     @Test fun failuresAreUniquePerCardAndExerciseAndExtendNextSeries() {
         val first = DeferredDrillItem(1, ExerciseType.HANZI_TO_TRANSLATION)
         val tones = DeferredDrillItem(1, ExerciseType.HANZI_TO_TONES)

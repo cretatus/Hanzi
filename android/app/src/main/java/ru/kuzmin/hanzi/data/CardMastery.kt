@@ -3,11 +3,13 @@ package ru.kuzmin.hanzi.data
 import ru.kuzmin.hanzi.loadWritingCharacters
 import ru.kuzmin.hanzi.training.canBuildToneExercise
 import ru.kuzmin.hanzi.training.phraseAssemblyCardKey
-import ru.kuzmin.hanzi.training.translationWords
+import ru.kuzmin.hanzi.training.translationExerciseAvailable
 
 /** Derived from the existing answer history, phrase progress and shared writing progress. */
 internal data class CardMastery(val earned: Int, val total: Int, val unfinishedTypes: Set<ExerciseType>,
-    val unfinishedPhraseIds: Set<Long> = emptySet()) {
+    val unfinishedPhraseIds: Set<Long> = emptySet(),
+    val exerciseResults: Map<ExerciseType, Boolean?> = emptyMap(),
+    val strokePoints: Int = 0, val strokeTotal: Int = 0) {
     val complete: Boolean get() = earned == total
 }
 
@@ -52,9 +54,10 @@ internal fun HanziDatabase.cardMastery(cardId: Long, pendingAnswer: Pair<Exercis
         ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH,
     )
     if (canBuildToneExercise(card.pinyin)) types += ExerciseType.HANZI_TO_TONES
+    if (ru.kuzmin.hanzi.training.canAssembleWord(cardHanziKey(card.hanzi))) types += ExerciseType.WORD_ASSEMBLY
     if (writing.isNotEmpty()) types += ExerciseType.WRITE_HANZI
-    if (phrases.isNotEmpty()) types += ExerciseType.SENTENCE_ORDER
-    if (phrases.any { translationWords(it.translation).size >= 2 }) types += ExerciseType.SENTENCE_TRANSLATION
+    if (phrases.isNotEmpty()) types += setOf(ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_STEPS)
+    if (phrases.any { translationExerciseAvailable(it.translation) }) types += ExerciseType.SENTENCE_TRANSLATION
     phrases.forEach { phrase ->
         val prepared = phrase.exerciseData.keys + phrase.cardExerciseData[phraseAssemblyCardKey(card)].orEmpty().keys
         types += prepared.intersect(phrase.exerciseTypes)
@@ -68,6 +71,7 @@ internal fun HanziDatabase.cardMastery(cardId: Long, pendingAnswer: Pair<Exercis
     pendingAnswer?.let { (type, correct) -> results[type.name] = correct }
     if (preview != null && !(preview.type == ExerciseType.WRITE_HANZI && preview.writingCredit < 0))
         results[preview.type.name] = preview.correct
+    val visibleTypes = types.toSet()
     // Keep already earned points, while unavailable unfinished tasks cannot hold a timer.
     consolidationCache.masteryTypes[cardId]?.let { available -> types.retainAll(available + types.filter { results[it.name] == true }) }
     val unfinished = types.filterTo(mutableSetOf()) { results[it.name] != true }
@@ -82,7 +86,6 @@ internal fun HanziDatabase.cardMastery(cardId: Long, pendingAnswer: Pair<Exercis
         if (!preview.correct) finishedPhrases.remove(preview.phraseId)
         else if (preview.fullAssembly) finishedPhrases.add(preview.phraseId)
     }
-    val phrasePoints = phrases.count { it.id in finishedPhrases }
     val strokeTotal = writing.sumOf { it.strokes.size }
     val strokePoints = writing.sumOf { character ->
         val progress = getWritingProgress(character.hanzi)
@@ -93,6 +96,17 @@ internal fun HanziDatabase.cardMastery(cardId: Long, pendingAnswer: Pair<Exercis
                 matchingPreview.correct && matchingPreview.writingCredit > 0)
         }
     }
-    return CardMastery(types.size - unfinished.size + phrasePoints + strokePoints,
-        types.size + phrases.size + strokeTotal, unfinished,phrases.filter { it.id !in finishedPhrases }.mapTo(mutableSetOf()) { it.id })
+    val displayedResults = visibleTypes.associateWith { results[it.name] }.toMutableMap()
+    if (ExerciseType.WRITE_HANZI in visibleTypes) {
+        val savedDrawing = readableDatabase.rawQuery("SELECT last_writing_result FROM card_progress WHERE card_id=?",
+            arrayOf(cardId.toString())).use { c -> if (c.moveToFirst()) c.getInt(0) else -1 }
+        when {
+            preview?.type == ExerciseType.WRITE_HANZI -> displayedResults[ExerciseType.WRITE_HANZI] = preview.correct && preview.writingCredit > 0
+            savedDrawing >= 0 -> displayedResults[ExerciseType.WRITE_HANZI] = savedDrawing == 1
+            else -> displayedResults[ExerciseType.WRITE_HANZI] = null // Older versions did not record every hinted drawing per card.
+        }
+    }
+    return CardMastery(types.size - unfinished.size + strokePoints,
+        types.size + strokeTotal, unfinished,phrases.filter { it.id !in finishedPhrases }.mapTo(mutableSetOf()) { it.id },
+        displayedResults, strokePoints, strokeTotal)
 }

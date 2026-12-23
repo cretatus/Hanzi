@@ -15,7 +15,7 @@ import ru.kuzmin.hanzi.training.*
 
 class ConsolidationUiInstrumentedTest {
     @get:Rule val rule=createAndroidComposeRule<MainActivity>()
-    @Test fun weakestExerciseIsFollowedByUnfinishedWritingAndRestoresAfterReopening() {
+    @Test fun masteryDetailsExplainRotationAndRemainVisibleAfterReopening() {
         val target=InstrumentationRegistry.getInstrumentation().targetContext
         val directory=File(target.cacheDir,"consolidation-ui-${System.nanoTime()}").apply { mkdirs() }
         val context=object:ContextWrapper(target) { override fun getDatabasePath(name:String)=File(directory,name) }
@@ -36,27 +36,16 @@ class ConsolidationUiInstrumentedTest {
             }
             open()
             rule.onNodeWithTag("exercise.status").performClick()
-            rule.onNodeWithTag("exercise.progress.details").assertTextContains("худший тип упражнения",substring=true)
+            rule.onNodeWithTag("exercise.progress.details").assertTextContains("Новые и сложные упражнения",substring=true)
             rule.onNodeWithText("Закрыть").performClick()
             rule.onNodeWithTag("training.mastery",useUnmergedTree=true).assertTextContains("/", substring=true)
             val before=db.cachedCardMastery(id)
-            rule.onNodeWithText("дерево").performClick()
-            rule.waitUntil(20_000) {
-                rule.onAllNodesWithText("${before.earned+1}/${before.total}").fetchSemanticsNodes().isNotEmpty()
-            }
-            // The preview changes before Next persists the answer.
-            assertEquals(before,db.cachedCardMastery(id))
-            rule.onNodeWithTag("training.next").performClick()
-            rule.waitUntil(20_000) { db.getScheduledCardsByIds(listOf(id)).single().consolidationStep==2 }
-            rule.waitUntil(20_000) { rule.onAllNodesWithText("Осталось дорисовать: 1 черту").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithText("Осталось дорисовать: 1 черту").assertExists()
-            assertEquals(CardStatus.LEARNING,db.getScheduledCardsByIds(listOf(id)).single().status)
             rule.runOnUiThread { rule.activity.setContent {} };rule.waitForIdle()
             open()
             rule.onNodeWithTag("exercise.status").performClick()
-            rule.onNodeWithTag("exercise.progress.details").assertTextContains("незавершённое освоение",substring=true)
+            rule.onNodeWithTag("exercise.progress.details").assertTextContains("Новые и сложные упражнения",substring=true)
             rule.onNodeWithText("Закрыть").performClick()
-            rule.onNodeWithText("Осталось дорисовать: 1 черту").assertExists()
+            assertEquals(before,db.cachedCardMastery(id))
         } finally {
             rule.runOnUiThread { rule.activity.setContent {} };rule.waitForIdle()
             db.close();directory.deleteRecursively()

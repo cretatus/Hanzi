@@ -3,6 +3,17 @@ package ru.kuzmin.hanzi
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
+import ru.kuzmin.hanzi.data.CardSet
+import ru.kuzmin.hanzi.data.StudyDictionary
+
+internal fun orderedHomeDictionaries(sets: List<CardSet>, order: List<StudyDictionary>): List<CardSet> {
+    val comparator = DictionaryNameComparator()
+    val rank = order.mapIndexed { index, row -> row.setId to index }.toMap()
+    return sets.filterNot { it.name == "Общий китайский" }.sortedWith(
+        compareBy<CardSet> { it.name == "Extra" }
+            .thenBy { rank[it.id] ?: Int.MAX_VALUE }
+            .thenComparator { a, b -> comparator.compare(a.name, b.name) })
+}
 
 /** Alphabetical order with significant punctuation, independent of the device language. */
 internal class DictionaryNameComparator : Comparator<String> {

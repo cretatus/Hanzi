@@ -60,29 +60,47 @@ internal fun rememberCardProgressPanel(db: HanziDatabase,question: TrainingQuest
                     appendLine("Фактическая серия без ошибок: ${after.globalCorrectStreak}")
                     appendLine("Всего верных ответов: ${after.totalCorrect}; ошибок: ${after.totalErrors}")
                     appendLine("Освоение: ${mastery.earned} / ${mastery.total}")
-                    appendLine(if(consolidating) "Закрепление удерживает интервал до полного освоения. Обычные ответы продолжают засчитываться."
-                        else "Закрепление не удерживает интервал.")
-                    if(consolidating && base.consolidationStep in 1..2) appendLine("Приоритет задания: "+
-                        if(base.consolidationStep==1) "худший тип упражнения" else "незавершённое освоение")
-                    if(mastery.unfinishedTypes.isNotEmpty()) appendLine("Незавершённые виды: "+mastery.unfinishedTypes.joinToString { it.prompt })
-                    if(mastery.unfinishedPhraseIds.isNotEmpty()) appendLine("Фраз без подтверждённой полной сборки: ${mastery.unfinishedPhraseIds.size}")
-                },tag=if(consolidating) "training.mastery" else "training.wordCycleCounter")
+                    appendLine("Новые и сложные упражнения постепенно включаются в обычную тренировку.")
+                },tag=if(consolidating) "training.mastery" else "training.wordCycleCounter",
+                mastery=MasteryDetailsRequest(db,card.id,mastery,preview),
+                learned=after.status==CardStatus.MASTERED ||
+                    (after.status==CardStatus.REVIEW_WAITING && after.nextReviewAt>now))
         }
     }
     return panel
 }
 
 @Composable
-internal fun rememberDailyProgressPanel(db: HanziDatabase,revision: Any?,now: Long,answer: HeaderAnswer?=null): ProgressPanel {
+internal fun rememberDailyProgressPanel(db: HanziDatabase,revision: Any?,now: Long,answer: HeaderAnswer?=null,
+    config: SchedulerConfig = SchedulerConfig()): ProgressPanel {
     val day=StatisticsPeriods(now).start(1)
-    val panel by produceState(LoadingProgressPanel,db,revision,day,answer) {
+    val panel by produceState(LoadingProgressPanel,db,revision,day,answer,config) {
         value=withContext(Dispatchers.IO) {
-            val goal=db.getDailyCorrectGoal()
-            val count=db.getTodayCorrectAnswers(now)+if(answer?.correct==true) 1 else 0
-            ProgressPanel("$count/$goal","Прогресс за сегодня",
-                "Правильных ответов с 00:00: $count\nДневная норма: $goal\n"+
-                    (if(goal==0) "Норма отключена.\n" else "Осталось до нормы: ${(goal-count).coerceAtLeast(0)}\n")+
-                    "Учитываются все тренировки. Верная пара сопоставления — один ответ; сборка фразы — один ответ.\nНорму можно изменить в режиме обучения.")
+            var progress=db.getDailyWordProgress(now)
+            if(answer != null && !answer.correct) {
+                val (before,after)=db.headerAnswerStates(answer,config,now)
+                progress=progress.withReviewReturns(before,after,now)
+            }
+            if(answer?.correct==true && answer.credit>0) {
+                val (before,baseAfter)=db.headerAnswerStates(answer,config,now)
+                val q=answer.question
+                val original=before[q.card.id]
+                val after=if(q.phrase==null && original?.status==CardStatus.LEARNING) {
+                    baseAfter + (q.card.id to db.answerIndividual(CardScheduler(config),original,true,now,q.type,answer.credit))
+                } else baseAfter
+                val completed=after.filter { (id,state) ->
+                    before[id]?.let { headerWordGroup(it,now)!=0 }==true && headerWordGroup(state,now)==0
+                }.keys
+                val previouslyLearned=db.getPreviouslyLearnedCardIds(completed) +
+                    completed.filter { (before[it]?.successfulReviewCycles ?: 0)>0 }
+                progress=progress.withCompletions(completed - previouslyLearned,completed.intersect(previouslyLearned))
+            }
+            ProgressPanel("${progress.balance}+${progress.newCount}","Прогресс за сегодня",
+                "Баланс повторений: ${progress.balance}\n"+
+                    "Повторно выучено: ${(progress.repeated-progress.firstLearned).size}\n"+
+                    "Перешло на повторение (таймер или ошибка): ${progress.expired.size}\n"+
+                    "Впервые выучено: ${progress.newCount}\n"+
+                    "Учитываются разные карточки с 00:00 по времени телефона. Новые не включаются в повторения.")
         }
     }
     return panel

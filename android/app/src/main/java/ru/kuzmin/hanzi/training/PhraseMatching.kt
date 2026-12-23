@@ -143,6 +143,13 @@ fun phraseMatchingCandidates(required: List<HanziCard>, fillers: List<HanziCard>
     return if (required.isNotEmpty() && chosen.none { c -> required.any { it.id == c.id } }) emptyList() else chosen
 }
 
+/** A correct shared phrase answer must not start a review before the timer expires. */
+fun CardScheduler.answerSharedPhraseWord(
+    card: ScheduledCard, now: Long, answerActive: (ScheduledCard) -> ScheduledCard,
+): ScheduledCard = if (card.status == CardStatus.MASTERED ||
+    card.status == CardStatus.REVIEW_WAITING && card.nextReviewAt > now) card
+else answerActive(beginCycle(card))
+
 /** Extra recognition of a learned word is not a new scheduled review cycle. */
 fun CardScheduler.answerPhraseMatching(card: ScheduledCard, correct: Boolean, now: Long): ScheduledCard {
     if (correct && (card.status == CardStatus.MASTERED ||
@@ -154,7 +161,7 @@ fun CardScheduler.answerPhraseMatching(card: ScheduledCard, correct: Boolean, no
         CardStatus.LEARNING -> card
         CardStatus.NEW -> beginCycle(card)
         CardStatus.REVIEW_WAITING, CardStatus.MASTERED -> if (correct) beginCycle(card) else
-            card.copy(status = CardStatus.LEARNING, cycleCorrect = 0, cycleErrors = 0,
+            card.withAnnualReview(now).copy(status = CardStatus.LEARNING, cycleCorrect = 0, cycleErrors = 0,
                 nextReviewAt = 0, learningOrigin = LearningOrigin.REVIEW,
                 reviewFirstPending = card.reviewFirstPending || card.status == CardStatus.REVIEW_WAITING && card.nextReviewAt <= now)
     }

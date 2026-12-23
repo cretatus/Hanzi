@@ -55,6 +55,7 @@ internal fun WordMatchingExercise(
     database: ru.kuzmin.hanzi.data.HanziDatabase? = null,
     headerPanels: (@Composable (WordMatchingBoard,Int) -> ExercisePanels)? = null,
     heading: String? = null,
+    reviewStartingCorrectAnswers: Int = minOf(3, (correctAnswersRequired - 1).coerceAtLeast(0)),
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -104,7 +105,7 @@ internal fun WordMatchingExercise(
         }
         val hanziFamily = if (handwritten) HandwrittenHanziFont else FontFamily.Default
         var working by remember(board.wordOrder) { mutableStateOf(board) }
-        var attempts by remember(board.wordOrder.toSet()) { mutableStateOf(emptyList<Pair<Long,Long>>()) }
+        val attempts = working.balanceEvents.map { it.left to it.right }
         var left by remember(board.wordOrder) { mutableStateOf<Long?>(null) }
         var right by remember(board.wordOrder) { mutableStateOf<Long?>(null) }
         var wrong by remember(board.wordOrder) { mutableStateOf<Pair<Long, Long>?>(null) }
@@ -123,7 +124,13 @@ internal fun WordMatchingExercise(
             val b = right ?: return
             if (!working.accepts(a, b)) return
             val before = working
-            val after = before.answer(a, b)
+            // Counts normally arrive with the board. During initial asynchronous
+            // loading, read the selected cards before calculating their losses.
+            val counts = if (database != null && (a !in correctCounts || b !in correctCounts))
+                matchingCycleCorrectCounts(database.getScheduledCardsByIds(listOf(a, b)),
+                    correctAnswersRequired, database.consolidationNow(), reviewStartingCorrectAnswers) + correctCounts
+            else correctCounts
+            val after = before.answerWithBalance(a, b, counts)
             savingPair = a to b
             working = after
             if (a == b) { wrong = null; message = "✓" }
@@ -132,7 +139,7 @@ internal fun WordMatchingExercise(
             right = null
             scope.launch {
                 try {
-                    if (onPair(a, b, after)) attempts=attempts+(a to b) else {
+                    if (!onPair(a, b, after)) {
                         working = before
                         wrong = null
                         message = "!"
@@ -146,8 +153,40 @@ internal fun WordMatchingExercise(
             }
         }
         Column(Modifier.fillMaxSize()) {
-            val panels=headerPanels?.invoke(working,attempts.size) ?: ExercisePanels(EmptyStatusPanel,
+            val originalPanels=headerPanels?.invoke(working,attempts.size) ?: ExercisePanels(EmptyStatusPanel,
                 database?.let { rememberDailyProgressPanel(it,attempts.size,System.currentTimeMillis()) } ?: LoadingProgressPanel)
+            fun signed(value: Int) = if (value >= 0) "+$value" else value.toString()
+            val balanceDetails = buildString {
+                appendLine(tr("Баланс за текущее сопоставление: ${signed(working.balance)}",
+                    "Balance for this matching exercise: ${signed(working.balance)}"))
+                appendLine(tr("Правильные пары: ${working.balanceEvents.count { it.correct }}",
+                    "Correct pairs: ${working.balanceEvents.count { it.correct }}"))
+                appendLine(tr("Ошибочные пары: ${working.balanceEvents.count { !it.correct }}",
+                    "Incorrect pairs: ${working.balanceEvents.count { !it.correct }}"))
+                appendLine(tr("За правильную пару: +1. При ошибке вычитаются очки двух выбранных карточек до обнуления.",
+                    "A correct pair adds 1. An error subtracts the two selected cards' points before reset."))
+                if (working.balanceHistoryIncomplete) appendLine(tr(
+                    "Счётчик начат после обновления: предыдущие ответы этого упражнения не учтены.",
+                    "The counter started after the update; earlier answers in this exercise are not included."))
+                if (originalPanels.status.enabled && originalPanels.status.details.isNotBlank()) {
+                    appendLine()
+                    appendLine(originalPanels.status.details)
+                }
+                if (working.balanceEvents.isNotEmpty()) {
+                    appendLine()
+                    appendLine(tr("Выбранные пары:", "Selected pairs:"))
+                    working.balanceEvents.forEach { event ->
+                        val word = byId[event.left]?.let(::written).orEmpty()
+                        val chosen = byId[event.right]?.let(::rightText).orEmpty()
+                        if (event.correct) appendLine("✓ $word — $chosen: +1")
+                        else appendLine("✕ $word — $chosen: ${signed(event.change)} " +
+                            tr("(слово ${signed(-event.leftLost)}, выбранный вариант ${signed(-event.rightLost)})",
+                                "(word ${signed(-event.leftLost)}, selected answer ${signed(-event.rightLost)})"))
+                    }
+                }
+            }
+            val panels=ExercisePanels(ProgressPanel(signed(working.balance), tr("Баланс сопоставления", "Matching balance"),
+                balanceDetails),originalPanels.series)
             ExerciseHeader(onBack,panels,backTag="matching.back") {
                 if (working.complete && savingPair == null) ExerciseCommentButton(aiTemplates,
                     answerContext={ ru.kuzmin.hanzi.training.AiAnswerContext(answer=buildString {

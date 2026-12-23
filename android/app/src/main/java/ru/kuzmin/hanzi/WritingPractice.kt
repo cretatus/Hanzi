@@ -249,6 +249,7 @@ internal fun WritingAnswerField(
     onHint: () -> Unit = {},
 ) {
     var guidedMode by remember(character.hanzi) { mutableStateOf(false) }
+    var guidedVerification by remember(character.hanzi) { mutableStateOf(false) }
     var completed by remember(character.hanzi) { mutableStateOf(false) }
     var lines by remember(character.hanzi) { mutableStateOf(emptyList<List<Offset>>()) }
     var activeLine by remember(character.hanzi) { mutableStateOf(emptyList<Offset>()) }
@@ -259,7 +260,7 @@ internal fun WritingAnswerField(
     val maxChecks = 3
     val targetStrokeCount = requiredTailStrokes.coerceIn(1, character.strokes.size)
     val targetStartIndex = character.strokes.size - targetStrokeCount
-    val targetMedians = character.medians.drop(targetStartIndex)
+    val targetMedians = if (guidedMode) character.medians else character.medians.drop(targetStartIndex)
 
     fun clear() { lines = emptyList(); activeLine = emptyList(); feedback = "" }
     fun finishGuided(points: List<Offset>) {
@@ -268,10 +269,27 @@ internal fun WritingAnswerField(
         if (matchesExpectedStroke(points, stroke, canvasSize)) {
             lines = lines + listOf(points)
             if (lines.size == targetMedians.size) {
-                completed = true
-                feedback = "Correct"
-                onCompleted(-1)
+                if (!guidedVerification) {
+                    guidedVerification = true
+                    clear()
+                    feedback = "Trace complete"
+                } else {
+                    completed = true
+                    feedback = "Correct"
+                    onCompleted(-1)
+                }
             } else feedback = "Next stroke"
+        } else if (guidedVerification) {
+            checkCount += 1
+            clear()
+            if (checkCount >= maxChecks) {
+                completed = true
+                feedback = "Incorrect"
+                onCompleted(0)
+            } else {
+                guidedVerification = false
+                feedback = "Trace again"
+            }
         } else feedback = "Try again"
         activeLine = emptyList()
     }
@@ -294,6 +312,7 @@ internal fun WritingAnswerField(
     fun showHint() {
         onHint()
         guidedMode = true
+        guidedVerification = false
         clear()
         feedback = "Hint"
     }
@@ -309,7 +328,7 @@ internal fun WritingAnswerField(
                 Modifier.fillMaxWidth().height(290.dp).padding(10.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .onSizeChanged { canvasSize = it }
-                    .pointerInput(character.hanzi, guidedMode, completed, lines.size) {
+                    .pointerInput(character.hanzi, guidedMode, guidedVerification, completed, lines.size) {
                         detectDragGestures(
                             onDragStart = { point -> if (!completed) activeLine = listOf(point) },
                             onDrag = { change, _ -> if (!completed) { change.consume(); activeLine = activeLine + change.position } },
@@ -331,7 +350,7 @@ internal fun WritingAnswerField(
                     // Already-known strokes remain visible. The user supplies
                     // only the trailing [targetStrokeCount] strokes.
                     character.strokes.forEachIndexed { index, pathData ->
-                        if (index < targetStartIndex) {
+                        if (!guidedMode && index < targetStartIndex) {
                             PathParser.createPathFromPathData(pathData)?.let { path ->
                                 native.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                                     style = Paint.Style.FILL
@@ -342,8 +361,8 @@ internal fun WritingAnswerField(
                     }
                     if (guidedMode || completed) {
                         character.strokes.forEachIndexed { index, pathData ->
-                            val shouldShow = index >= targetStartIndex
-                            val isCurrent = guidedMode && index == targetStartIndex + lines.size && !completed
+                            val shouldShow = if (guidedMode) !guidedVerification || index < lines.size else index >= targetStartIndex
+                            val isCurrent = guidedMode && !guidedVerification && index == lines.size && !completed
                             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                                 style = Paint.Style.FILL
                                 color = if (completed) 0x55466A9F else if (isCurrent) 0x453C89C9 else 0x1C000000
@@ -355,7 +374,7 @@ internal fun WritingAnswerField(
                     (lines + listOfNotNull(activeLine.takeIf { it.isNotEmpty() })).forEach { line ->
                         line.zipWithNext().forEach { (from, to) -> drawLine(Color(0xFF245A9B), from, to, 11f, StrokeCap.Round) }
                     }
-                    if (guidedMode && !completed) {
+                    if (guidedMode && !guidedVerification && !completed) {
                         targetMedians.getOrNull(lines.size)?.let { median ->
                             drawCircle(Color(0xFF2196F3), 12f, median.first().scaledTo(size))
                             drawCircle(Color(0xFF24A148), 10f, median.last().scaledTo(size), style = Stroke(5f))
@@ -378,14 +397,19 @@ internal fun WritingAnswerField(
                 OutlinedButton(onClick = ::skip, modifier = Modifier.weight(1f)) { Text(tr("Пропустить", "Skip")) }
             }
         } else if (!completed) {
-            Text(tr("Подсказка: обведите черты по порядку.", "Hint: trace the strokes in order."), color = MaterialTheme.colorScheme.primary)
+            Text(if (guidedVerification) tr("Теперь напишите иероглиф самостоятельно. После каждой черты появится образец.",
+                "Now write the character yourself. Each stroke appears after you draw it.")
+            else tr("Подсказка: обведите иероглиф по трафарету.", "Hint: trace the whole character."), color = MaterialTheme.colorScheme.primary)
+            OutlinedButton(onClick = ::skip, modifier = Modifier.fillMaxWidth()) { Text(tr("Пропустить", "Skip")) }
         }
         if (feedback.isNotBlank() && !completed) Text(when (feedback) {
             "Correct" -> tr("Верно", "Correct")
             "Next stroke" -> tr("Верно. Следующая черта.", "Correct. Next stroke.")
+            "Trace complete" -> tr("Теперь нарисуйте иероглиф без трафарета.", "Now draw the character without the guide.")
+            "Trace again" -> tr("Ошибка. Снова обведите иероглиф по трафарету.", "Incorrect. Trace the character again.")
             "Try again" -> tr("Попробуйте ещё раз.", "Try again.")
             else -> tr("Подсказка добавлена.", "A hint was added.")
-        }, color = if (feedback == "Try again") MaterialTheme.colorScheme.error else Color(0xFF187A3F))
+        }, color = if (feedback == "Try again" || feedback == "Trace again") MaterialTheme.colorScheme.error else Color(0xFF187A3F))
     }
 }
 

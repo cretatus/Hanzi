@@ -12,7 +12,7 @@ class ConsolidationTest {
         assertEquals(0,done.cycleCorrect)
         assertEquals(0,done.consolidationStep)
         assertEquals(CardStatus.REVIEW_WAITING,done.status)
-        assertEquals(4000L,done.reviewIntervalMillis)
+        assertEquals(8000L,done.reviewIntervalMillis)
         assertEquals(1,done.totalCorrect)
     }
     private val config = SchedulerConfig(initialIntervalMillis=1000,minIntervalMillis=1000,maxReviewIntervalMillis=8000)
@@ -23,7 +23,7 @@ class ConsolidationTest {
         return state
     }
 
-    @Test fun threeCyclesStartPracticeAndTwoAnswersHoldTheIntervalWithoutHoldingTheStatus() {
+    @Test fun unfinishedPracticeDoesNotHoldTheInterval() {
         var state=ScheduledCard(1,practicePending=true,writingComplete=false)
         repeat(3) { state=finish(scheduler.beginCycle(state),10_000L+it) }
         assertEquals(3,state.cleanCycles);assertEquals(4000L,state.reviewIntervalMillis)
@@ -32,7 +32,7 @@ class ConsolidationTest {
         assertEquals(2,state.consolidationStep);assertEquals(CardStatus.LEARNING,state.status)
         state=scheduler.answerConsolidation(state,true,20_000,true)
         assertEquals(CardStatus.REVIEW_WAITING,state.status)
-        assertEquals(4000L,state.reviewIntervalMillis);assertEquals(4,state.cleanCycles)
+        assertEquals(8000L,state.reviewIntervalMillis);assertEquals(4,state.cleanCycles)
     }
 
     @Test fun completingAllPracticeResumesDoubling() {
@@ -49,7 +49,7 @@ class ConsolidationTest {
         val error=scheduler.answer(state,false,20_000)
         assertEquals(0,error.cleanCycles);assertEquals(0,error.consolidationStep);assertEquals(0,error.cycleCorrect)
         val done=finish(error,20_000)
-        assertEquals(1000L,done.reviewIntervalMillis);assertEquals(1,done.cleanCycles)
+        assertEquals(4000L,done.reviewIntervalMillis);assertEquals(1,done.cleanCycles)
         assertEquals(0,scheduler.beginCycle(done).consolidationStep)
     }
 
@@ -68,17 +68,17 @@ class ConsolidationTest {
         assertEquals(0,scheduler.beginCycle(state).consolidationStep)
     }
 
-    @Test fun newRequirementsHoldTheCurrentLargerIntervalUntilMasteryIsComplete() {
+    @Test fun newRequirementsDoNotHoldTheInterval() {
         val active=ScheduledCard(1,CardStatus.LEARNING,cycleCorrect=4,cleanCycles=5,reviewIntervalMillis=6000,
             practicePending=true)
-        assertEquals(6000L,scheduler.answer(active,true,100).reviewIntervalMillis)
+        assertEquals(8000L,scheduler.answer(active,true,100).reviewIntervalMillis)
         assertEquals(8000L,scheduler.answer(active.copy(practicePending=false),true,100).reviewIntervalMillis)
     }
 
-    @Test fun anErrorRestartsTheOneTwoFourSequenceRegardlessOfLifetimeSuccesses() {
+    @Test fun anErrorHalvesTheExistingIntervalBeforeSubsequentGrowth() {
         var state=scheduler.answer(ScheduledCard(1,CardStatus.LEARNING,cleanCycles=9,reviewIntervalMillis=8000,
             successfulReviewCycles=20,practicePending=true),false,100)
-        for(expected in listOf(1000L,2000L,4000L,4000L)) {
+        for(expected in listOf(4000L,8000L,8000L,8000L)) {
             state=finish(state,100)
             assertEquals(expected,state.reviewIntervalMillis)
             state=scheduler.beginCycle(state)

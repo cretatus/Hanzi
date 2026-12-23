@@ -5,6 +5,12 @@ import org.junit.Test
 import kotlin.random.Random
 
 class SentenceTranslationTest {
+    @Test fun onlyRussianTranslationsOfFiveThroughTenWordsAreEligible() {
+        assertFalse(translationExerciseAvailable("один два три четыре"))
+        assertTrue(translationExerciseAvailable("один два три четыре пять"))
+        assertTrue(translationExerciseAvailable("один два три четыре пять шесть семь восемь девять десять"))
+        assertFalse(translationExerciseAvailable("один два три четыре пять шесть семь восемь девять десять одиннадцать"))
+    }
     @Test fun noPreviousSuccessIsAvailableButTheFullDayIsRequiredAfterSuccess() {
         val success = 100_000L
         assertTrue(translationRepeatAvailable(0, success))
@@ -18,41 +24,40 @@ class SentenceTranslationTest {
         assertEquals(listOf("кто-то", "сказал", "привет", "ещё", "2", "раза"),
             translationWords("Кто-то сказал: «Привет!» Ещё 2 раза."))
     }
-    @Test fun limitsAndOneStepProgressDoNotUseTheChineseAssemblyStreak() {
-        assertEquals(5, translationDistractorLimit(6))
-        assertEquals(7, translationDistractorLimit(14))
-        assertEquals(10, translationDistractorLimit(21))
-        assertEquals(1, translationLevelAfterAnswer(0, 6, true))
-        assertEquals(4, translationLevelAfterAnswer(5, 6, false))
-        assertEquals(0, translationLevelAfterAnswer(0, 6, false))
-        assertEquals(5, translationLevelAfterAnswer(5, 6, true))
-    }
-    @Test fun initialTaskHasNoDistractorsAndDoesNotLoadTheCommonPool() {
-        val task = makeTranslationTask("Я читаю книгу.", 0, listOf("другой текст"),
+    @Test fun fiveLocalDistractorsAvoidLoadingTheCommonPool() {
+        val task = makeTranslationTask("Я читаю книгу.", listOf("другой текст про красивый город"),
             { error("No fallback needed") }, Random(1))
-        assertEquals(3, task.tokens.size)
+        assertEquals(8, task.tokens.size)
         assertTrue(task.isFullAssembly)
         assertEquals("[_] [_] [_]", task.template(emptyList()))
     }
     @Test fun localDonorsHavePriorityAndCommonDonorsFillTheShortage() {
-        val task = makeTranslationTask("Я читаю книгу", 4, listOf("Я люблю чай", "чай люблю"),
+        val task = makeTranslationTask("Я читаю книгу", listOf("Я люблю чай", "чай люблю"),
             { listOf("Он пьёт воду.") }, Random(2))
         val extras = task.tokens.map { it.substringAfter('|') }.filter { it !in task.words }
-        assertEquals(4, extras.size)
+        assertEquals(5, extras.size)
         assertTrue(extras.containsAll(listOf("люблю", "чай")))
-        assertEquals(4, extras.distinct().size)
+        assertEquals(5, extras.distinct().size)
         assertTrue(extras.none { it in task.words })
     }
     @Test fun repeatedWordsAreInterchangeableButWordOrderAndBoundariesAreExact() {
-        val task = makeTranslationTask("Я знаю я могу", 0, emptyList(), { emptyList() }, Random(3))
+        val task = makeTranslationTask("Я знаю я могу", emptyList(), { emptyList() }, Random(3))
         val answer = listOf("2|я", "1|знаю", "0|я", "3|могу")
         assertTrue(translationAnswerIsCorrect(task, answer))
         assertFalse(translationAnswerIsCorrect(task, answer.reversed()))
         assertFalse(translationAnswerIsCorrect(task, listOf("0|я", "1|знаю", "0|я", "3|могу")))
         assertEquals("я знаю я могу", task.template(answer))
     }
-    @Test fun scarceDonorsDoNotCreateDuplicatesOrInventWords() {
-        val task = makeTranslationTask("я читаю", 5, listOf("я читаю"), { listOf("я читаю чай") }, Random(4))
-        assertEquals(listOf("чай"), task.tokens.map { it.substringAfter('|') }.filter { it !in task.words })
+    @Test fun scarceDonorsAreSupplementedWithDistinctWords() {
+        val task = makeTranslationTask("я читаю", listOf("я читаю"), { listOf("я читаю чай") }, Random(4))
+        val extras = task.tokens.map { it.substringAfter('|') }.filter { it !in task.words }
+        assertEquals(5, extras.size)
+        assertEquals(5, extras.distinct().size)
+        assertTrue("чай" in extras)
+    }
+    @Test fun longTranslationStillHasExactlyFiveDistractors() {
+        val task = makeTranslationTask("один два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать тринадцать четырнадцать",
+            emptyList(), { emptyList() }, Random(5))
+        assertEquals(task.words.size + 5, task.tokens.size)
     }
 }

@@ -37,9 +37,14 @@ fun HanziDatabase.saveStudyOrder(order: List<StudyDictionary>) {
         if(complete==valid.values.toList()) { sql.setTransactionSuccessful();return }
         complete.forEachIndexed { index,row -> sql.execSQL("UPDATE study_order SET position=?,enabled=? WHERE set_id=?",
             arrayOf(index,if(row.enabled) 1 else 0,row.setId)) }
-        // A saved general session can contain now-disabled cards or an old phrase/matching continuation.
-        sql.delete("training_session",null,null)
-        sql.delete("application_settings","key='deferred_drill_queue' OR key='learning_user_set_id'",null)
+        // Moving dictionaries alone does not invalidate an in-progress session or its error queue.
+        // A change of membership can leave a session containing now-disabled cards.
+        if (complete.any { row -> valid[row.setId]?.enabled != row.enabled }) {
+            sql.delete("training_session",null,null)
+            val queue = loadDeferredDrillQueue()
+            saveDeferredDrillQueue(queue.copy(pending = emptyList(), active = emptyList(), seriesIds = null, seriesTotal = null))
+            sql.delete("application_settings","key='learning_user_set_id'",null)
+        }
         consolidationCache.revision++
         sql.setTransactionSuccessful()
     } finally { sql.endTransaction() }

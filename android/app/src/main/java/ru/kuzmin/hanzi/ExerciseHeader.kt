@@ -1,6 +1,7 @@
 package ru.kuzmin.hanzi
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicText
@@ -27,7 +28,8 @@ import androidx.compose.ui.unit.sp
 import ru.kuzmin.hanzi.ui.tr
 
 internal data class ProgressPanel(val text: String, val title: String, val details: String,
-    val enabled: Boolean = true, val tag: String = "")
+    val enabled: Boolean = true, val tag: String = "", val mastery: MasteryDetailsRequest? = null,
+    val learned: Boolean = false)
 internal data class ExercisePanels(val status: ProgressPanel, val series: ProgressPanel)
 internal val EmptyStatusPanel=ProgressPanel("","Статус упражнения","",false)
 internal val LoadingProgressPanel=ProgressPanel("…","Прогресс","",false)
@@ -56,7 +58,14 @@ internal fun ExerciseHeader(onBack: () -> Unit,panels: ExercisePanels,modifier: 
     dialog?.let { which ->
         val panel=if(which==0) panels.status else panels.series
         AlertDialog(onDismissRequest={ dialog=null },title={ Text(panel.title) },
-            text={ Text(panel.details,modifier=Modifier.verticalScroll(rememberScrollState()).testTag("exercise.progress.details")) },
+            text={
+                val request = panel.mastery
+                if (request == null) Text(panel.details, modifier = Modifier.verticalScroll(rememberScrollState()).testTag("exercise.progress.details"))
+                else Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(panel.details, modifier = Modifier.testTag("exercise.progress.details"))
+                    CardMasteryDetailsPanel(request)
+                }
+            },
             confirmButton={ TextButton(onClick={ dialog=null }) { Text(tr("Закрыть","Close")) } })
     }
 }
@@ -66,7 +75,8 @@ private fun ProgressPanelButton(panel: ProgressPanel,modifier: Modifier,onClick:
     val measurer=rememberTextMeasurer()
     val shape=RoundedCornerShape(8.dp)
     val style=MaterialTheme.typography.labelLarge.copy(color=Color.Black,textAlign=TextAlign.Center)
-    BoxWithConstraints(modifier.height(36.dp).clip(shape).border(1.dp,Color.Black,shape)
+    BoxWithConstraints(modifier.height(36.dp).clip(shape)
+        .background(if (panel.learned) Color(0xFFBDEBD4) else Color.Transparent).border(1.dp,Color.Black,shape)
         .clickable(enabled=panel.enabled,role=Role.Button,onClick=onClick).padding(horizontal=1.dp,vertical=1.dp),
         contentAlignment=Alignment.Center) {
         val density=androidx.compose.ui.platform.LocalDensity.current

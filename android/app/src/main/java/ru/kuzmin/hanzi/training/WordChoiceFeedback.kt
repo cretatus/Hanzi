@@ -16,7 +16,8 @@ fun wordChoiceDetails(type: ExerciseType, card: HanziCard): String = when (type)
 fun confusedChoiceResult(card: ScheduledCard, config: SchedulerConfig, now: Long): ScheduledCard {
     if (card.status == CardStatus.NEW) return card // Never enrol a zero-credit distractor.
     val learned = card.isAvailableForVoluntaryReview(now)
-    val active = if (card.status == CardStatus.REVIEW_WAITING && !learned) CardScheduler(config).beginCycle(card) else card
+    val timed = card.withAnnualReview(now)
+    val active = if (timed.status == CardStatus.REVIEW_WAITING && !learned) CardScheduler(config).beginCycle(timed) else timed
     return active.copy(
         status = CardStatus.LEARNING,
         cycleCorrect = if (learned) config.reviewStartingCorrectAnswers else (active.cycleCorrect - 1).coerceAtLeast(0),
@@ -29,7 +30,9 @@ fun confusedChoiceResult(card: ScheduledCard, config: SchedulerConfig, now: Long
         totalErrors = active.totalErrors + 1,
         cleanCycles = 0,
         consolidationStep = 0,
-        reviewIntervalMillis = 0,
-        repeatLevel = 0,
+        reviewIntervalMillis = if (active.reviewIntervalMillis > 0)
+            (active.reviewIntervalMillis / config.errorDivider).toLong().coerceIn(minOf(active.reviewIntervalMillis, config.minIntervalMillis), config.maxReviewIntervalMillis)
+        else 0,
+        repeatLevel = (active.repeatLevel - 1).coerceAtLeast(0),
     )
 }

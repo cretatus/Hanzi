@@ -7,11 +7,19 @@ import kotlin.random.Random
 
 const val WORD_MATCHING_PAIR_COUNT = 8
 
+data class MatchingBalanceEvent(val left: Long, val right: Long, val leftLost: Int = 0, val rightLost: Int = 0,
+    val correct: Boolean = left == right) {
+    val change get() = if (correct) 1 else -leftLost - rightLost
+}
+
 data class WordMatchingBoard(
     val wordOrder: List<Long>,
     val translationOrder: List<Long>,
     val matched: Set<Long> = emptySet(),
+    val balanceEvents: List<MatchingBalanceEvent> = emptyList(),
+    val balanceHistoryIncomplete: Boolean = false,
 ) {
+    val balance get() = balanceEvents.sumOf { it.change }
     val complete get() = wordOrder.all { it in matched }
     fun accepts(left: Long, right: Long) = left in wordOrder && right in translationOrder && left !in matched && right !in matched
     fun answer(left: Long, right: Long): WordMatchingBoard {
@@ -22,8 +30,25 @@ data class WordMatchingBoard(
         return copy(wordOrder = aligned + wordOrder.filterNot { it in completed },
             translationOrder = aligned + translationOrder.filterNot { it in completed }, matched = completed)
     }
+    fun answerWithBalance(left: Long, right: Long, counts: Map<Long, Int>): WordMatchingBoard {
+        val event = if (left == right) MatchingBalanceEvent(left, right) else MatchingBalanceEvent(
+            left, right, counts[left]?.coerceAtLeast(0) ?: 0, counts[right]?.coerceAtLeast(0) ?: 0)
+        return answer(left, right).let { it.copy(balanceEvents = balanceEvents + event) }
+    }
+    fun remap(mapId: (Long) -> Long?): WordMatchingBoard? {
+        fun ids(values: Collection<Long>) = values.mapNotNull(mapId)
+        val events = balanceEvents.mapNotNull { event ->
+            val left = mapId(event.left) ?: return@mapNotNull null
+            val right = mapId(event.right) ?: return@mapNotNull null
+            event.copy(left = left, right = right)
+        }
+        if (events.size != balanceEvents.size) return null
+        return copy(wordOrder = ids(wordOrder), translationOrder = ids(translationOrder), matched = ids(matched).toSet(),
+            balanceEvents = events).takeIf { it.valid() && it.wordOrder.size == wordOrder.size }
+    }
     fun valid() = wordOrder.size in 1..WORD_MATCHING_PAIR_COUNT && wordOrder.distinct().size == wordOrder.size &&
-        wordOrder.toSet() == translationOrder.toSet() && translationOrder.distinct().size == wordOrder.size && matched.all { it in wordOrder }
+        wordOrder.toSet() == translationOrder.toSet() && translationOrder.distinct().size == wordOrder.size && matched.all { it in wordOrder } &&
+        balanceEvents.all { it.left in wordOrder && it.right in wordOrder && it.leftLost >= 0 && it.rightLost >= 0 }
 }
 
 fun ExerciseType.isWordMatching() = this == ExerciseType.WORD_MATCH || this == ExerciseType.WORD_PINYIN_MATCH
@@ -43,6 +68,13 @@ fun standaloneMatchingCards(cards: List<HanziCard>, states: Map<Long, ScheduledC
     stackIds: Collection<Long>, eligibleIds: Set<Long>): List<HanziCard> {
     val stack = stackIds.toSet()
     return cards.filter { it.id in stack && it.id in eligibleIds && states[it.id]?.status == CardStatus.LEARNING }
+}
+
+/** Use the same eligible pool and ordering as the field builder, without a hypothetical anchor. */
+fun standaloneMatchingAvailable(cards: List<HanziCard>, anchorId: Long, pinyinMode: Boolean): Boolean {
+    val candidates = wordMatchingCandidates(matchingSelectionCards(cards, pinyinMode), anchorId,
+        preserveInputOrder = true)
+    return candidates.size == WORD_MATCHING_PAIR_COUNT && candidates.any { it.id == anchorId }
 }
 
 /** The scheduler clears cycleCorrect on graduation; keep the completed cycle visible. */

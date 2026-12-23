@@ -145,6 +145,7 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
                 correctCounts=matchingCycleCorrectCounts(boardStates,settings.wordCorrectAnswersRequired,System.currentTimeMillis(),settings.reviewStartingCorrectAnswers),
                 learnedIds=learnedMatchingWordIds(boardStates,System.currentTimeMillis()),aiTemplates=settings.aiPromptTemplates,
                 correctAnswersRequired=settings.wordCorrectAnswersRequired, database=db,heading=title,
+                reviewStartingCorrectAnswers=settings.reviewStartingCorrectAnswers,
                 headerPanels={ board,_ -> ExercisePanels(ProgressPanel("${board.matched.size}/${board.wordOrder.size}","Сопоставление",
                     "Найдено пар: ${board.matched.size}\nВсего пар: ${board.wordOrder.size}\n"+
                         "Верный ответ изменяет прогресс соответствующей карточки. Ошибка относится только к двум выбранным карточкам."),studySeries(snapshot ?: state)) })

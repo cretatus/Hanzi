@@ -155,7 +155,7 @@ class PhraseMatchingInstrumentedTest {
             db.writableDatabase.version = 44
             db.close()
             db = HanziDatabase(context)
-            assertEquals(51, db.readableDatabase.version)
+            assertEquals(58, db.readableDatabase.version)
             assertEquals(wordsBefore, db.getScheduledCardsByIds(ids))
             assertEquals(phrasesBefore, db.getPhrases(set))
             assertEquals(1, db.getPhraseLearningStreaks()[phrase])
@@ -181,7 +181,7 @@ class PhraseMatchingInstrumentedTest {
             assertTrue(db.getScheduledTrainingCards(7).map { it.cardId }.containsAll(ids.slice(1..2)))
             assertEquals(1, db.getPhraseLearningStreaks()[phrase])
             val snapshot = db.exportProgressSnapshot()
-            assertEquals(22, JSONObject(snapshot).getInt("version"))
+            assertEquals(28, JSONObject(snapshot).getInt("version"))
             db.importProgressSnapshot(snapshot)
             val restored = db.getSets().single { it.name == name }
             val cards = db.getCards(restored.id).associateBy { it.id }

@@ -10,6 +10,58 @@ import ru.kuzmin.hanzi.data.*
 import ru.kuzmin.hanzi.training.*
 
 class ExerciseProgressInstrumentedTest {
+    @Test fun visibleCardCsvPreservesOrderTranslationsAndLinkedPhraseCounts() {
+        val target=InstrumentationRegistry.getInstrumentation().targetContext
+        val dir=File(target.cacheDir,"cards-csv-${System.nanoTime()}").apply { mkdirs() }
+        val db=HanziDatabase(object:ContextWrapper(target) { override fun getDatabasePath(name:String)=File(dir,name) })
+        try {
+            val set=db.createSet("CSV fixture","")
+            val first=db.addCard(set,"你","nǐ","ты; вы","заметка")
+            val second=db.addCard(set,"好","hǎo","хорошо","")
+            db.saveCardTranslation(first,"en","you")
+            db.savePhrase(DictionaryPhrase(setId=set,textKey="phrase",number=1,content="你好",pinyin="",
+                translation="привет",construction=""),listOf(first,second))
+            assertEquals(mapOf(first to 1,second to 1),db.getLinkedPhraseCounts(listOf(first,second)))
+            val rows=CardListCsv.decode(db.exportCardListCsv(listOf(second,first)))
+            assertEquals(listOf("好","你"),rows.map { it.hanzi })
+            assertEquals("ты; вы",rows[1].translation)
+            assertEquals("you",rows[1].translationEnglish)
+            assertEquals("заметка",rows[1].note)
+        } finally { db.close();dir.deleteRecursively() }
+    }
+
+    @Test fun dailyWordBalanceUsesLearningAndTimerHistoryAndSurvivesBackup() {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = File(target.cacheDir, "daily-words-${System.nanoTime()}").apply { mkdirs() }
+        val now = StatisticsPeriods(System.currentTimeMillis()).start(1) + 12 * 60 * 60 * 1000L
+        val start = StatisticsPeriods(now).start(1)
+        val clock = MutableTrainingClock(now)
+        val db = HanziDatabase(object : ContextWrapper(target) { override fun getDatabasePath(name: String) = File(dir, name) }, clock)
+        try {
+            val set = db.createSet("Daily words fixture", "")
+            val ids = (0..4).map { db.addCard(set, (0x9F80 + it).toChar().toString().repeat(2), "pinyin$it", "word$it", "") }
+            val sql = db.writableDatabase
+            sql.execSQL("INSERT INTO learning_events(card_id,event_type,happened_at) VALUES(?,'NEW_WORD',?)", arrayOf(ids[0], start - 1000))
+            sql.execSQL("INSERT INTO learning_events(card_id,event_type,happened_at) VALUES(?,'LEARNED_WORD',?)", arrayOf(ids[0], now - 1000))
+            sql.execSQL("INSERT INTO learning_events(card_id,event_type,happened_at) VALUES(?,'LEARNED_WORD',?)", arrayOf(ids[1], start - 1000))
+            sql.execSQL("INSERT INTO card_timer_history(card_id,due_at,started_at,was_learned) VALUES(?,?,?,1)", arrayOf(ids[0], now + 100000, now - 1000))
+            sql.execSQL("INSERT INTO card_timer_history(card_id,due_at,started_at,was_learned) VALUES(?,?,?,1)", arrayOf(ids[1], now + 100000, now - 2000))
+            sql.execSQL("INSERT INTO successful_review_events(card_id,set_id,happened_at) VALUES(?,?,?)", arrayOf(ids[1], set, now - 2000))
+            sql.execSQL("INSERT INTO card_timer_history(card_id,due_at,started_at,was_learned) VALUES(?,?,?,0)", arrayOf(ids[2], now - 1000, start - 100000))
+            sql.execSQL("INSERT INTO card_timer_history(card_id,due_at,started_at,was_learned) VALUES(?,?,?,0)", arrayOf(ids[3], start, start - 100000))
+            sql.execSQL("INSERT INTO card_timer_history(card_id,due_at,started_at,cancelled_at) VALUES(?,?,?,?)", arrayOf(ids[4], now - 1000, start - 100000, now - 2000))
+            val progress = db.getDailyWordProgress(now)
+            assertEquals(-1, progress.balance)
+            assertEquals(1, progress.newCount)
+            assertEquals(setOf(ids[2], ids[3]), progress.expired)
+            assertEquals(setOf(ids[0], ids[1]), db.getPreviouslyLearnedCardIds(ids))
+            val backup = db.exportProgressSnapshot()
+            db.importProgressSnapshot(backup)
+            assertEquals(-1, db.getDailyWordProgress(now).balance)
+            assertEquals(1, db.getDailyWordProgress(now).newCount)
+        } finally { db.close(); dir.deleteRecursively() }
+    }
+
     @Test fun dailyBoundaryGoalBackupAndReadOnlyDictionaryPreview() {
         val target=InstrumentationRegistry.getInstrumentation().targetContext
         val dir=File(target.cacheDir,"header-${System.nanoTime()}").apply { mkdirs() }

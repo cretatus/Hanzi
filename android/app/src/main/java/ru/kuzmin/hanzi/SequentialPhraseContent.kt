@@ -1,0 +1,164 @@
+package ru.kuzmin.hanzi
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import ru.kuzmin.hanzi.data.HanziCard
+import ru.kuzmin.hanzi.data.TrainingQuestion
+import ru.kuzmin.hanzi.data.cardHanziKey
+import ru.kuzmin.hanzi.training.sentenceOrderSeparators
+import ru.kuzmin.hanzi.ui.tr
+
+internal class SequentialPhraseNavigation {
+    val index = mutableIntStateOf(0)
+    val solved = mutableStateOf(false)
+    val failed = mutableStateOf(false)
+    val detail = mutableStateOf<HanziCard?>(null)
+    val balanceEvents = mutableStateListOf<ru.kuzmin.hanzi.training.MatchingBalanceEvent>()
+
+    fun next() {
+        index.intValue++
+        solved.value = false
+        failed.value = false
+        detail.value = null
+    }
+}
+
+/** Each tap is saved before the learner can continue to the next word. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (String) -> Unit,
+    onAttempt: suspend (HanziCard, HanziCard) -> Boolean, onFinished: () -> Unit,
+    modifier: Modifier = Modifier, navigation: SequentialPhraseNavigation = remember(question) { SequentialPhraseNavigation() }) {
+    val steps = question.sequentialSteps
+    val index by navigation.index
+    var solved by navigation.solved
+    var failed by navigation.failed
+    var saving by remember(question) { mutableStateOf(false) }
+    var saveFailed by remember(question) { mutableStateOf(false) }
+    var detail by navigation.detail
+    var readingPart by remember(question, index) { mutableStateOf<Pair<Int, Boolean>?>(null) }
+    val scope = rememberCoroutineScope()
+    val step = steps.getOrNull(index) ?: return
+    val complete = solved && index == steps.lastIndex
+    val separators = remember(question) { sentenceOrderSeparators(question.phrase?.content ?: question.correctAnswer,
+        steps.map { cardHanziKey(it.target.hanzi) }) }
+
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val minimumChoices = (48 * step.options.size + 6 * (step.options.size - 1).coerceAtLeast(0)).dp
+        val upperHeight = if (complete) maxHeight else
+            (maxHeight - minimumChoices - 6.dp).coerceAtLeast(0.dp).coerceAtMost(224.dp)
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxWidth().height(upperHeight),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!complete) Text(tr("Следующее слово: ${step.target.translation}", "Next word: ${step.target.translation}"),
+                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("sentence.steps.prompt"))
+                val phraseScroll = rememberScrollState()
+                LaunchedEffect(index, solved, complete) {
+                    if (complete) phraseScroll.scrollTo(0)
+                    else snapshotFlow { phraseScroll.maxValue }.collect { max ->
+                        if (max != Int.MAX_VALUE) phraseScroll.scrollTo(max)
+                    }
+                }
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(phraseScroll)
+                    .testTag("sentence.steps.scroll"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            steps.take(index + if (solved) 1 else 0).forEachIndexed { i, part ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (separators[i].isNotEmpty()) Text(separators[i], fontSize = 22.sp)
+                                    SuggestionChip(onClick = { detail = part.target; pronounce(part.target.hanzi) },
+                                        colors = SuggestionChipDefaults.suggestionChipColors(containerColor = Color(0xFFD7EDDF)),
+                                        modifier = Modifier.testTag("sentence.steps.built.$i"),
+                                        label = { Text(cardHanziKey(part.target.hanzi), fontSize = 22.sp) })
+                                }
+                            }
+                            if (complete && separators.last().isNotEmpty()) Text(separators.last(), fontSize = 22.sp)
+                        }
+                    }
+                    if (complete) {
+                        Card(Modifier.fillMaxWidth().testTag("sentence.steps.feedback"),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                question.phrase?.let { phrase ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(tr("Фраза", "Phrase"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                                        OutlinedButton(onClick = { pronounce(phrase.content) }) { Text(tr("Повторить фразу", "Repeat sentence")) }
+                                    }
+                                    Text(phrase.content)
+                                    if (phrase.pinyin.isNotBlank()) Text(phrase.pinyin, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text(question.phrase?.translation?.takeIf { it.isNotBlank() } ?: question.question,
+                                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("sentence.steps.translation"))
+                            }
+                        }
+                    }
+                }
+                detail?.let { Text("${it.hanzi} - ${it.pinyin} - ${it.translation}") }
+                if (failed && !solved) Text(tr("Неверно. Попробуйте ещё раз.", "Incorrect. Try again."),
+                    color = MaterialTheme.colorScheme.error)
+                if (saveFailed) Text(tr("Не удалось сохранить ответ. Попробуйте ещё раз.", "Could not save your answer. Try again."),
+                    color = MaterialTheme.colorScheme.error)
+            }
+            if (!complete) {
+                Spacer(Modifier.height(6.dp))
+                Column(Modifier.fillMaxWidth().weight(1f).testTag("training.choice.options"),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    step.options.forEachIndexed { optionIndex, option ->
+                        val correct = option.id == step.target.id
+                        val background = if (solved && correct) Color(0xFFB9E7C3) else MaterialTheme.colorScheme.surfaceVariant
+                        fun choose(primary: Boolean) {
+                            readingPart = optionIndex to primary
+                            if (saving || solved) return
+                            saving = true
+                            saveFailed = false
+                            scope.launch {
+                                try {
+                                    if (onAttempt(step.target, option)) {
+                                        if (correct) {
+                                            solved = true
+                                            if (index == steps.lastIndex) {
+                                                detail = null
+                                                onFinished()
+                                            }
+                                        } else failed = true
+                                    } else saveFailed = true
+                                } catch (cancelled: CancellationException) { throw cancelled
+                                } catch (_: Exception) { saveFailed = true
+                                } finally { saving = false }
+                            }
+                        }
+                        ElevatedButton(onClick = { choose(true) },
+                            modifier = Modifier.fillMaxWidth().weight(1f).testTag("sentence.steps.option.${option.id}"),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            colors = ButtonDefaults.elevatedButtonColors(containerColor = background)) {
+                            ChoiceScrollableText(option.hanzi, readingPart == (optionIndex to true),
+                                TextStyle(fontSize = 36.sp, lineHeight = 43.2.sp, fontWeight = FontWeight.Medium),
+                                null, Modifier.weight(1f).fillMaxHeight(), onClick = { choose(true) }, minimumFontSize = 18f)
+                            if (solved) {
+                                Spacer(Modifier.width(10.dp))
+                                ChoiceScrollableText("${option.pinyin} · ${option.translation}", readingPart == (optionIndex to false),
+                                    TextStyle(fontSize = 15.sp, lineHeight = 19.sp), null,
+                                    Modifier.weight(1f).fillMaxHeight(), onClick = { choose(false) }, minimumFontSize = 13f)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

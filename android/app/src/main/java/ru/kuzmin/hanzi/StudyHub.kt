@@ -64,7 +64,7 @@ internal fun StudyHub(db: HanziDatabase,set: CardSet,settings: TrainingSettings,
                 val choices = listOf(ExerciseType.HANZI_TO_TONES,ExerciseType.HANZI_TO_TRANSLATION,ExerciseType.HANZI_TO_PINYIN,
                     ExerciseType.TRANSLATION_TO_HANZI,ExerciseType.TRANSLATION_TO_PINYIN,ExerciseType.PINYIN_TO_HANZI,
                     ExerciseType.PINYIN_TO_TRANSLATION,ExerciseType.AUDIO_TO_HANZI,ExerciseType.AUDIO_TO_TRANSLATION,
-                    ExerciseType.WRITE_HANZI,ExerciseType.WORD_MATCH,ExerciseType.WORD_PINYIN_MATCH,ExerciseType.SENTENCE_ORDER)
+                    ExerciseType.WRITE_HANZI,ExerciseType.WORD_ASSEMBLY,ExerciseType.WORD_MATCH,ExerciseType.WORD_PINYIN_MATCH,ExerciseType.SENTENCE_ORDER)
                 LazyColumn(Modifier.weight(1f)) { items(choices) { type -> Row {
                     Checkbox(checked=type in selectedTypes,onCheckedChange={ selectedTypes=if(it) selectedTypes+type else selectedTypes-type })
                     TextButton(onClick={ selectedTypes=if(type in selectedTypes) selectedTypes-type else selectedTypes+type }) { Text(type.title) }

@@ -119,7 +119,7 @@ internal fun FixedWordChoiceBody(question: TrainingQuestion, checked: String?, f
 
 /** Both halves have independent scroll states; tapping a hint cannot move the primary text. */
 @Composable
-private fun ChoiceScrollableText(text: String, reading: Boolean, style: TextStyle, family: FontFamily?,
+internal fun ChoiceScrollableText(text: String, reading: Boolean, style: TextStyle, family: FontFamily?,
     modifier: Modifier, onClick: () -> Unit, minimumFontSize: Float = 14f) {
     val scroll = rememberScrollState()
     val measurer = rememberTextMeasurer()

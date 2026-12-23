@@ -3,9 +3,18 @@ package ru.kuzmin.hanzi
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Locale
+import ru.kuzmin.hanzi.data.CardSet
+import ru.kuzmin.hanzi.data.StudyDictionary
 
 class DictionaryNameComparatorTest {
     private val comparator = DictionaryNameComparator()
+
+    @Test fun homeUsesSavedOrderIncludesDisabledAndKeepsGeneralLast() {
+        val sets = listOf(CardSet(1,"HSK-1","",0), CardSet(2,"Пользовательский","",1),
+            CardSet(3,"Extra","",2), CardSet(4,"Общий китайский","",3))
+        val order = listOf(StudyDictionary(2,"Пользовательский",false), StudyDictionary(1,"HSK-1"))
+        assertEquals(listOf(2L,1L,3L), orderedHomeDictionaries(sets,order).map { it.id })
+    }
 
     @Test fun extraAlwaysFollowsChineseLatinCyrillicAndOtherNames() {
         val expected=listOf("中文","HSK-2","HSK-2.","HSK-2.bbb","Язык","123","Extra")

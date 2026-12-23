@@ -5,6 +5,26 @@ import org.junit.Test
 import ru.kuzmin.hanzi.data.HanziCard
 
 class PhraseMatchingTest {
+    @Test fun correctSharedPhrasePreservesFutureTimerButCreditsActiveAndDueCards() {
+        val scheduler = CardScheduler()
+        val now = 1_000L
+        val learned = ScheduledCard(1, CardStatus.REVIEW_WAITING, nextReviewAt = now + 50_000,
+            reviewIntervalMillis = 50_000, successfulReviewCycles = 5, cycleCorrect = 0)
+        val mastered = ScheduledCard(2, CardStatus.MASTERED)
+        fun credit(card: ScheduledCard) = scheduler.answerSharedPhraseWord(card, now) {
+            scheduler.answer(it, true, now)
+        }
+        assertEquals(learned, credit(learned))
+        assertEquals(mastered, credit(mastered))
+        val due = learned.copy(cardId = 3, nextReviewAt = now)
+        val dueAfter = credit(due)
+        assertEquals(due.totalCorrect + 1, dueAfter.totalCorrect)
+        assertTrue(dueAfter.status == CardStatus.LEARNING || dueAfter.nextReviewAt > now)
+        val learning = ScheduledCard(4, CardStatus.LEARNING, cycleCorrect = 1)
+        assertEquals(2, credit(learning).cycleCorrect)
+        assertEquals(1, credit(ScheduledCard(5)).cycleCorrect)
+    }
+
     @Test fun oneWordGraduatingRemovesAllCompletedPhrasesAndPreservesOthersInOrder() {
         val words = mapOf(10L to listOf(1L, 2L), 20L to listOf(2L, 3L),
             30L to listOf(2L, 4L), 40L to listOf(1L, 2L))

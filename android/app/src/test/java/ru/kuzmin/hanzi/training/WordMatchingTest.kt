@@ -6,6 +6,32 @@ import ru.kuzmin.hanzi.data.HanziCard
 import kotlin.random.Random
 
 class WordMatchingTest {
+    @Test fun matchingBalanceIncludesCorrectPairsAndBothResetCounters() {
+        val ids = (1L..8L).toList()
+        var board = WordMatchingBoard(ids, ids.reversed())
+        assertEquals(0, board.balance)
+        board = board.answerWithBalance(1, 2, mapOf(1L to 3, 2L to 2))
+        assertEquals(-5, board.balance)
+        assertEquals(3, board.balanceEvents.single().leftLost)
+        assertEquals(2, board.balanceEvents.single().rightLost)
+        for (id in 3L..8L) board = board.answerWithBalance(id, id, emptyMap())
+        assertEquals(1, board.balance)
+        board = board.answerWithBalance(1, 1, emptyMap()).answerWithBalance(2, 2, emptyMap())
+        assertEquals(3, board.balance)
+        assertTrue(board.complete)
+        assertEquals(8, board.balanceEvents.count { it.correct })
+        assertEquals(1, board.balanceEvents.count { !it.correct })
+    }
+
+    @Test fun balanceHistoryRemapsWithTheBoard() {
+        val board = WordMatchingBoard(listOf(1, 2), listOf(2, 1))
+            .answerWithBalance(1, 2, mapOf(1L to 3, 2L to 2)).answerWithBalance(1, 1, emptyMap())
+        val restored = checkNotNull(board.remap { it + 10 })
+        assertEquals(-4, restored.balance)
+        assertEquals(listOf(11L to 12L, 11L to 11L), restored.balanceEvents.map { it.left to it.right })
+        assertNull(board.remap { if (it == 2L) null else it })
+    }
+
     @Test fun expiredReviewBadgeShowsStartingCreditBeforeTheFirstPairButNeverAfterAnError() {
         val due = ScheduledCard(1, CardStatus.REVIEW_WAITING, nextReviewAt = 100)
         assertEquals(3, matchingCycleCorrectCounts(listOf(due), 5, 100)[1L])
@@ -36,6 +62,21 @@ class WordMatchingTest {
         assertEquals(listOf(1L, 4L, 5L, 6L, 7L, 8L), pool.map { it.id })
         // An eligible general pool must not pad six stack words to seven.
         assertEquals(6, wordMatchingCandidates(pool).size)
+    }
+
+    @Test fun matchingRequiresEightEligibleCardsAndAnEligibleAnchor() {
+        val cards = (1L..9L).map { id ->
+            HanziCard(id, (0x4e00 + id.toInt()).toChar().toString(), "reading$id", "meaning$id")
+        }
+        val states = cards.associate { it.id to ScheduledCard(it.id, CardStatus.LEARNING) }
+        val stack = cards.map { it.id }
+        val seven = standaloneMatchingCards(cards, states, stack, (1L..7L).toSet())
+        val eight = standaloneMatchingCards(cards, states, stack, (1L..8L).toSet())
+        for (pinyinMode in listOf(false, true)) {
+            assertFalse(standaloneMatchingAvailable(seven, 8L, pinyinMode))
+            assertFalse(standaloneMatchingAvailable(eight, 9L, pinyinMode))
+            assertTrue(standaloneMatchingAvailable(eight, 8L, pinyinMode))
+        }
     }
 
     @Test fun badgeUsesCycleCreditNotHistoricalStreakAndShowsCompletedThreshold() {

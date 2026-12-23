@@ -27,6 +27,11 @@ fun phraseAssemblyWordsForCard(phrase: DictionaryPhrase,vocabulary: PhraseVocabu
     return if(target in words) words else vocabulary.wordsContaining(phrase.content,target)
 }
 
+/** A phrase session requires both a readable phrase and a usable token for this card. */
+fun phraseAssemblyAvailableForCard(phrase: DictionaryPhrase, vocabulary: PhraseVocabulary, card: HanziCard): Boolean =
+    phraseAssemblyWords(phrase, vocabulary).orEmpty().size >= 2 &&
+        phraseAssemblyWordsForCard(phrase, vocabulary, card).orEmpty().size >= 2
+
 /** Links are candidates, not a list of compulsory words: they can contain unused compounds. */
 class PhraseWordResolver(private val vocabulary: PhraseVocabulary, knownCards: List<HanziCard>,
     linkedCards: List<HanziCard>, private val learnedIds: Set<Long>) {

@@ -30,7 +30,7 @@ class SharedWritingProgressInstrumentedTest {
             db.writableDatabase.version = 46
             db.close()
             db = HanziDatabase(context, clock)
-            assertEquals(51, db.readableDatabase.version)
+            assertEquals(58, db.readableDatabase.version)
             assertEquals(4, db.getWritingProgress("木").requiredTailStrokes)
             assertEquals(db.getWritingProgress(first, "木"), db.getWritingProgress(second, "木"))
             db.recordWritingResult(first, "木", 4, false)
@@ -39,7 +39,7 @@ class SharedWritingProgressInstrumentedTest {
             clock.advanceBy(1)
             db.recordWritingResult(second, "木", 4, true)
             val snapshot = db.exportProgressSnapshot()
-            assertEquals(22, JSONObject(snapshot).getInt("version"))
+            assertEquals(28, JSONObject(snapshot).getInt("version"))
             db.recordWritingResult("木", 4, false)
             db.importProgressSnapshot(snapshot)
             assertEquals(4, db.getWritingProgress("木").requiredTailStrokes)

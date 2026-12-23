@@ -5,13 +5,55 @@ import ru.kuzmin.hanzi.data.ExerciseType
 /** A repeat is identified by both the card and the exercise that failed. */
 data class DeferredDrillItem(val cardId: Long, val exerciseType: ExerciseType)
 
+/** Ordinary training waits for two other answers before checking a matching error. */
+data class OrdinaryMatchingRetry(val cardId: Long, val remainingAnswers: Int = 2)
+
+fun shouldStartMatchingDrill(isPhraseTraining: Boolean, enabled: Boolean) = isPhraseTraining && enabled
+
+/** Reserve at most one place for the oldest ready retry, without resetting displaced cards. */
+fun prioritizeMatchingRetryStack(stack: List<ScheduledCard>, candidates: Collection<ScheduledCard>,
+    retries: List<OrdinaryMatchingRetry>, capacity: Int): List<ScheduledCard> {
+    val states = candidates.associateBy { it.cardId }
+    val ready = retries.firstOrNull { (it.remainingAnswers == 0 || stack.isEmpty()) &&
+        states[it.cardId]?.status == CardStatus.LEARNING } ?: return stack
+    if (stack.any { it.cardId == ready.cardId }) return stack
+    val result = stack.toMutableList()
+    if (result.size >= capacity) {
+        val protected = retries.mapTo(mutableSetOf()) { it.cardId }
+        val victim = result.indexOfLast { it.cardId !in protected }
+        if (victim < 0) return stack
+        result.removeAt(victim)
+    }
+    result.add(states.getValue(ready.cardId))
+    return result
+}
+
 /** Errors recorded during a series are reserved for a later series. */
 data class DeferredDrillQueue(
     val pending: List<DeferredDrillItem> = emptyList(),
     val active: List<DeferredDrillItem> = emptyList(),
     val seriesIds: List<Long>? = null,
     val seriesTotal: Int? = null,
+    val ordinary: List<OrdinaryMatchingRetry> = emptyList(),
 ) {
+    fun recordOrdinaryMatchingFailure(cardId: Long): DeferredDrillQueue {
+        val existing = ordinary.indexOfFirst { it.cardId == cardId }
+        val retry = OrdinaryMatchingRetry(cardId)
+        return if (existing < 0) copy(ordinary = ordinary + retry)
+        else copy(ordinary = ordinary.mapIndexed { index, item -> if (index == existing) retry else item })
+    }
+
+    fun afterOrdinaryAnswer(cardId: Long, type: ExerciseType, correct: Boolean,
+        learnedIds: Set<Long> = emptySet(), allowEarly: Boolean = false): DeferredDrillQueue {
+        val retry = ordinary.firstOrNull { it.cardId == cardId && (it.remainingAnswers == 0 || allowEarly) &&
+            type == ExerciseType.HANZI_TO_TRANSLATION }
+        val remaining = ordinary.filterNot { it.cardId in learnedIds || it == retry }.map {
+            it.copy(remainingAnswers = (it.remainingAnswers - 1).coerceAtLeast(0))
+        }
+        return copy(ordinary = if (retry != null && !correct && cardId !in learnedIds)
+            remaining + OrdinaryMatchingRetry(cardId) else remaining)
+    }
+
     fun recordFailure(item: DeferredDrillItem): DeferredDrillQueue =
         if (item in pending) this else copy(pending = pending + item)
 

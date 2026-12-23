@@ -47,6 +47,20 @@ class CardSchedulerTest {
     private val config = SchedulerConfig(workingStackSize = 4, studyShare = 0.5, correctAnswersPerCycle = 3, queueLevels = 3, initialIntervalMillis = hour, minIntervalMillis = hour, maxReviewIntervalMillis = 8 * hour, reviewStartingCorrectAnswers = 0)
     private val scheduler = CardScheduler(config)
 
+    @Test fun `each error halves the accumulated timer and it survives the repair cycle`() {
+        val longer = CardScheduler(config.copy(maxReviewIntervalMillis = 128 * hour))
+        var card = longer.beginCycle(ScheduledCard(9,CardStatus.REVIEW_WAITING,repeatLevel=3,
+            reviewIntervalMillis=64*hour,nextReviewAt=now))
+        card=longer.answer(card,false,now)
+        assertEquals(32*hour,card.reviewIntervalMillis)
+        card=longer.answer(card,false,now)
+        assertEquals(16*hour,card.reviewIntervalMillis)
+        repeat(3) { card=longer.answer(card,true,now) }
+        assertEquals(CardStatus.REVIEW_WAITING,card.status)
+        assertEquals(16*hour,card.reviewIntervalMillis)
+        assertEquals(now+16*hour,card.nextReviewAt)
+    }
+
     @Test fun `new cards fill an empty working stack without duplicates`() {
         val stack = scheduler.buildWorkingStack((1L..8L).map { ScheduledCard(it) }, now)
         assertEquals(4, stack.size)
@@ -143,12 +157,12 @@ class CardSchedulerTest {
         assertEquals(2 * hour, card.reviewIntervalMillis)
     }
 
-    @Test fun `errors return a card to Q1 and reduce interval no lower than minimum`() {
+    @Test fun `errors halve the interval no lower than minimum`() {
         var card = scheduler.beginCycle(ScheduledCard(1, CardStatus.REVIEW_WAITING, 3, reviewIntervalMillis = 4 * hour, nextReviewAt = now))
         card = scheduler.answer(card, false, now)
         repeat(3) { card = scheduler.answer(card, true, now) }
-        assertEquals(1, card.repeatLevel)
-        assertEquals(hour, card.reviewIntervalMillis)
+        assertEquals(2, card.repeatLevel)
+        assertEquals(2 * hour, card.reviewIntervalMillis)
 
         card = scheduler.beginCycle(card.copy(status = CardStatus.REVIEW_WAITING, reviewIntervalMillis = hour))
         repeat(2) { card = scheduler.answer(card, false, now) }

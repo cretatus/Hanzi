@@ -86,14 +86,15 @@ class SentenceTranslationUiInstrumentedTest {
             db.saveTrainingSession(TrainingSession(ExerciseType.SENTENCE_TRANSLATION, listOf(ids[0]), 0))
             mount()
             waitForTranslation()
+            repeat(5) { rule.onNodeWithTag("training.order.token.${wordCount + it}").assertExists() }
             rule.onNodeWithText(translation).assertDoesNotExist()
             submit(true)
             val resultBounds = rule.onNodeWithTag("training.result").fetchSemanticsNode().boundsInRoot
             rule.onNodeWithTag("training.content").performTouchInput { swipeDown() }
             assertEquals(resultBounds, rule.onNodeWithTag("training.result").fetchSemanticsNode().boundsInRoot)
             rule.onNodeWithTag("training.next").performClick()
-            rule.waitUntil(20_000) { db.getSentenceTranslationLevel(phrase) == 1 }
-            // A committed level precedes asynchronous preparation of the next
+            rule.waitUntil(20_000) { db.getSentenceTranslationSuccessTimes()[phraseContentKey(words.take(3).joinToString("") + "。")] == now }
+            // A committed success precedes asynchronous preparation of the next
             // question. Wait for the UI advance before replacing its session.
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.next").fetchSemanticsNodes().isEmpty() }
             ids.take(3).forEach { id -> assertEquals(originalCards.getValue(id).correctAnswers + 1, db.getCardsByIds(listOf(id)).single().correctAnswers) }
@@ -112,13 +113,13 @@ class SentenceTranslationUiInstrumentedTest {
             db.saveTrainingSession(TrainingSession(ExerciseType.SENTENCE_TRANSLATION, listOf(ids[0]), 0))
             mount()
             waitForTranslation()
-            rule.onNodeWithTag("training.order.token.$wordCount").assertExists() // One distractor after success.
+            repeat(5) { rule.onNodeWithTag("training.order.token.${wordCount + it}").assertExists() }
             val beforeError = db.getScheduledCardsByIds(ids).associateBy { it.cardId }
             submit(false)
             rule.onNodeWithTag("training.next").performClick()
             rule.waitUntil(20_000) { boardIds().size == 7 }
             assertEquals(beforeError, db.getScheduledCardsByIds(ids).associateBy { it.cardId })
-            assertEquals(0, db.getSentenceTranslationLevel(phrase))
+            assertEquals(now, db.getSentenceTranslationSuccessTimes().getValue(phraseContentKey(words.take(3).joinToString("") + "。")))
             val shown = boardIds()
             assertTrue(shown.containsAll(ids.take(3)))
             shown.take(3).forEach { id ->
@@ -135,11 +136,11 @@ class SentenceTranslationUiInstrumentedTest {
             }
             rule.onNodeWithTag("matching.next").performClick()
             waitForTranslation()
-            rule.onNodeWithTag("training.order.token.$wordCount").assertDoesNotExist()
+            repeat(5) { rule.onNodeWithTag("training.order.token.${wordCount + it}").assertExists() }
             val beforeRetry = db.getCardsByIds(ids.take(3)).associateBy { it.id }
             submit(true)
             rule.onNodeWithTag("training.next").performClick()
-            rule.waitUntil(20_000) { db.getSentenceTranslationLevel(phrase) == 1 }
+            rule.waitUntil(20_000) { db.getSentenceTranslationSuccessTimes()[phraseContentKey(words.take(3).joinToString("") + "。")] == clock.nowMillis() }
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.next").fetchSemanticsNodes().isEmpty() }
             ids.take(3).forEach { id -> assertEquals(beforeRetry.getValue(id).correctAnswers + 1, db.getCardsByIds(listOf(id)).single().correctAnswers) }
             assertTrue(boardIds().isEmpty())

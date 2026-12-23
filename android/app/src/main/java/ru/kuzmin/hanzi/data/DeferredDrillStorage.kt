@@ -15,6 +15,9 @@ internal fun deferredDrillJson(queue: DeferredDrillQueue): String {
         values.forEach { put(JSONObject().put("card", it.cardId).put("type", it.exerciseType.name)) }
     }
     val root = JSONObject().put("pending", items(queue.pending)).put("active", items(queue.active))
+    root.put("ordinary", JSONArray().apply { queue.ordinary.forEach {
+        put(JSONObject().put("card", it.cardId).put("wait", it.remainingAnswers))
+    } })
     queue.seriesIds?.let { root.put("series", JSONArray(it)) }
     queue.seriesTotal?.let { root.put("total",it) }
     return root.toString()
@@ -42,5 +45,9 @@ internal fun parseDeferredDrillQueue(json: String): DeferredDrillQueue {
         }
     }
     val series = root.optJSONArray("series")?.let { array -> List(array.length()) { array.getLong(it) } }
-    return DeferredDrillQueue(items("pending"), items("active"), series,if(root.has("total")) root.getInt("total") else null)
+    val ordinary = root.optJSONArray("ordinary")?.let { array -> List(array.length()) { index ->
+        val item = array.getJSONObject(index)
+        ru.kuzmin.hanzi.training.OrdinaryMatchingRetry(item.getLong("card"), item.optInt("wait", 2).coerceAtLeast(0))
+    }.distinctBy { it.cardId } }.orEmpty()
+    return DeferredDrillQueue(items("pending"), items("active"), series,if(root.has("total")) root.getInt("total") else null, ordinary)
 }

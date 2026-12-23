@@ -208,7 +208,7 @@ class DashboardStatisticsInstrumentedTest {
             db.writableDatabase.version = 50
             db.close()
             db = HanziDatabase(context, clock)
-        assertEquals(57, db.readableDatabase.version)
+        assertEquals(58, db.readableDatabase.version)
             assertEquals(beforeUpgrade, db.getScheduledCardsByIds(ids))
             assertEquals(1, db.getDashboardStats().today.exercises)
             clock.advanceBy(60_000)
@@ -241,7 +241,7 @@ class DashboardStatisticsInstrumentedTest {
             assertEquals(2, db.getDetailedLearningStats().today.correct)
             val snapshot = db.exportProgressSnapshot()
             assertTrue(snapshot.length < 200_000)
-        assertEquals(25, JSONObject(snapshot).getInt("version"))
+        assertEquals(28, JSONObject(snapshot).getInt("version"))
             val states = db.getScheduledCardsByIds(ids).map { it.copy(cardId = 0) }
             db.importProgressSnapshot(snapshot)
             assertEquals(stats, db.getDashboardStats())

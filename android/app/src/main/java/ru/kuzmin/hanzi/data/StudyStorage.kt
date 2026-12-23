@@ -129,8 +129,7 @@ fun HanziDatabase.recordStudyUnit(key: String, correct: Boolean) {
 fun StudySession.remap(card: (Long) -> Long?, phrase: (Long) -> Long?): StudySession {
     fun ids(values: Collection<Long>) = values.mapNotNull(card).distinct()
     val roots = program.roots.mapNotNull(card)
-    val mappedBoard = board?.let { b -> WordMatchingBoard(ids(b.wordOrder), ids(b.translationOrder), ids(b.matched).toSet()) }
-        ?.takeIf { it.valid() && it.wordOrder.size == board?.wordOrder?.size }
+    val mappedBoard = board?.remap(card)
     val mappedPhrase = phraseId.takeIf { it > 0 }?.let(phrase) ?: 0
     val missingTask = board != null && mappedBoard == null || phase == "phrase" && mappedPhrase == 0L
     return copy(program = StudyProgram(roots, program.roots.take(program.rootIndex).mapNotNull(card).size,

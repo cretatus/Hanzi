@@ -6,7 +6,7 @@ import ru.kuzmin.hanzi.data.*
 
 class ExerciseCommentTest {
     @Test fun translationCopyHidesTheOrderedAnswerAndAiDescribesRussianTokensWithSpaces() {
-        val task = makeTranslationTask("Я читаю книгу.", 0, emptyList(), { emptyList() })
+        val task = makeTranslationTask("Я читаю книгу.", emptyList(), { emptyList() })
         val phrase = DictionaryPhrase(1, 1, "", 1, "我看书。", "wǒ kàn shū", "Я читаю книгу.", "")
         val question = TrainingQuestion(HanziCard(1, "书", "shū", "книга"), ExerciseType.SENTENCE_TRANSLATION,
             phrase.content, task.words.joinToString(" "), emptyList(), phrase = phrase,

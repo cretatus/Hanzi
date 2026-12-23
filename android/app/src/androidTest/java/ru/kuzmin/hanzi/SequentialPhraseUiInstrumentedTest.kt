@@ -1,0 +1,61 @@
+package ru.kuzmin.hanzi
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import ru.kuzmin.hanzi.data.*
+
+class SequentialPhraseUiInstrumentedTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun wrongChoiceCanBeRetriedAndTranslationsAppearAfterSuccess() {
+        val first = HanziCard(1,"我","wǒ","я")
+        val second = HanziCard(2,"你","nǐ","ты")
+        val question = TrainingQuestion(first,ExerciseType.SENTENCE_STEPS,"Я и ты","我你",emptyList(),
+            sequentialSteps=listOf(SequentialPhraseStep(first,listOf(first,second)),SequentialPhraseStep(second,listOf(second,first))))
+        val attempts = mutableListOf<Pair<Long,Long>>()
+        var finished = false
+        rule.setContent { MaterialTheme {
+            val navigation = remember(question) { SequentialPhraseNavigation() }
+            Column(Modifier.fillMaxSize()) {
+                SequentialPhraseContent(question, {}, { target, selected ->
+                    attempts += target.id to selected.id; true
+                }, { finished = true }, modifier = Modifier.weight(1f).fillMaxWidth(), navigation = navigation)
+                if (navigation.solved.value && navigation.index.intValue < question.sequentialSteps.lastIndex) {
+                    Button(onClick = navigation::next,
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("sentence.steps.next")) { Text("Далее") }
+                }
+            }
+        } }
+        rule.onNodeWithTag("sentence.steps.translation").assertDoesNotExist()
+        rule.onNodeWithTag("sentence.steps.option.2").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Неверно. Попробуйте ещё раз.").assertExists()
+        rule.onNodeWithTag("sentence.steps.option.1").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("wǒ · я").assertExists()
+        rule.onNodeWithTag("sentence.steps.built.0").assertExists()
+        rule.onNodeWithTag("sentence.steps.translation").assertDoesNotExist()
+        rule.onNodeWithTag("sentence.steps.next").performClick()
+        rule.onNodeWithTag("sentence.steps.option.2").performClick()
+        rule.waitForIdle()
+        assertTrue(finished)
+        rule.onNodeWithTag("sentence.steps.translation").assertExists()
+        rule.onNodeWithTag("sentence.steps.option.1").assertDoesNotExist()
+        rule.onNodeWithTag("sentence.steps.option.2").assertDoesNotExist()
+        assertEquals(listOf(1L to 2L,1L to 1L,2L to 2L),attempts)
+    }
+}

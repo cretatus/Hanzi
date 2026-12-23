@@ -22,7 +22,7 @@ import ru.kuzmin.hanzi.ui.theme.HanziTheme
 class FirstReviewExerciseUiInstrumentedTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
-    @Test fun expiredReviewSurvivesMatchingRestartAndBackupThenUsesItsWorstAvailableExerciseOnce() {
+    @Test fun expiredReviewSurvivesMatchingRestartAndBackupWithAvailableExercise() {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(target.cacheDir, "first-review-${System.nanoTime()}").apply { mkdirs() }
         val context = object : ContextWrapper(target) { override fun getDatabasePath(name: String) = File(directory, name) }
@@ -67,7 +67,7 @@ class FirstReviewExerciseUiInstrumentedTest {
             sql.version = 48
             db.close()
             db = HanziDatabase(context, MutableTrainingClock(now))
-            assertEquals(51, db.readableDatabase.version)
+            assertEquals(58, db.readableDatabase.version)
             assertTrue(db.getScheduledCardsByIds(listOf(ids[1])).single().reviewFirstPending)
             val stats = db.getReviewExerciseHistory(ids).getValue(ids[0])
             assertEquals(ExerciseAnswerStats("HANZI_TO_PINYIN", 1, 3), stats.single { it.exerciseType == "HANZI_TO_PINYIN" })
@@ -102,28 +102,25 @@ class FirstReviewExerciseUiInstrumentedTest {
             assertEquals(CardStatus.REVIEW_WAITING, db.getScheduledCardsByIds(listOf(ids[1])).single().status)
             rule.onNodeWithTag("matching.next").performClick()
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.question").fetchSemanticsNodes().isNotEmpty() }
-            assertEquals(ExerciseType.HANZI_TO_PINYIN, db.getTrainingSession()!!.exerciseType)
+            assertFalse(db.getTrainingSession()!!.exerciseType.isWordMatching())
             clear()
             val snapshot = db.exportProgressSnapshot()
-            assertEquals(22, JSONObject(snapshot).getInt("version"))
+            assertEquals(28, JSONObject(snapshot).getInt("version"))
             db.saveScheduledCards(listOf(afterMatching.copy(reviewFirstPending = false)))
             db.importProgressSnapshot(snapshot)
             set = db.getSets().single { it.name == "First review fixture" }.id
             val restored = db.getCards(set).associateBy { it.hanzi }
             ids = words.map { restored.getValue(it).id }
             assertTrue(db.getScheduledCardsByIds(listOf(ids[0])).single().reviewFirstPending)
-            // If a planned matching field was not built before exit, its safe
-            // individual fallback must also honour the pending review priority.
+            // An unbuilt matching field resumes with an available exercise.
             db.saveTrainingSession(TrainingSession(ExerciseType.WORD_MATCH, listOf(ids[0]), 0))
             mount()
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.question").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithText("Как это читается?").assertExists()
-            rule.onAllNodes(hasTestTag("training.answer.0") or hasTestTag("training.answer.1"))[0].performScrollTo().performClick()
+            rule.onNodeWithTag("training.answer.correct").performScrollTo().performClick()
             rule.onNodeWithTag("training.next").performClick()
             rule.waitUntil(20_000) { !db.getScheduledCardsByIds(listOf(ids[0])).single().reviewFirstPending }
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.next").fetchSemanticsNodes().isEmpty() }
-            assertEquals(0, db.getScheduledCardsByIds(listOf(ids[0])).single().cycleCorrect)
-            assertNotEquals(ExerciseType.HANZI_TO_PINYIN, db.getTrainingSession()!!.exerciseType)
+            assertEquals(CardStatus.REVIEW_WAITING, db.getScheduledCardsByIds(listOf(ids[0])).single().status)
         } finally { clear(); db.close(); directory.deleteRecursively() }
     }
 }

@@ -11,5 +11,5 @@ fun CardScheduler.answerVoluntaryReview(card: ScheduledCard, correct: Boolean, n
         totalCorrect = card.totalCorrect + 1,
         globalCorrectStreak = card.globalCorrectStreak + 1,
         nextReviewAt = if (timed.reviewIntervalMillis > 0) now + timed.reviewIntervalMillis else timed.nextReviewAt,
-    ) } else answer(card.copy(status = CardStatus.LEARNING, cycleCorrect = 0, cycleErrors = 0, reviewFirstPending = false,
+    ) } else answer(card.withAnnualReview(now).copy(status = CardStatus.LEARNING, cycleCorrect = 0, cycleErrors = 0, reviewFirstPending = false,
         nextReviewAt = 0, learningOrigin = LearningOrigin.REVIEW), false, now)

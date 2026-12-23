@@ -37,7 +37,7 @@ class CompletedConsolidationInstrumentedTest {
             db.writableDatabase.version=55
             db.close()
             db=HanziDatabase(context,clock)
-            assertEquals(57,db.readableDatabase.version)
+            assertEquals(58,db.readableDatabase.version)
             fun assertRecovered() {
                 val saved=db.getScheduledCardsByIds(ids).associateBy { it.cardId }
                 ids.take(2).forEach { id ->

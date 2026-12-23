@@ -120,9 +120,11 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
                 globalCorrectStreak = 0,
                 cleanCycles = 0,
                 consolidationStep = 0,
-                reviewIntervalMillis = 0,
+                reviewIntervalMillis = if (card.reviewIntervalMillis > 0)
+                    (card.reviewIntervalMillis / config.errorDivider).toLong().coerceIn(minOf(card.reviewIntervalMillis, config.minIntervalMillis), config.maxReviewIntervalMillis)
+                else 0,
                 nextReviewAt = 0,
-                repeatLevel = 0,
+                repeatLevel = (card.repeatLevel - 1).coerceAtLeast(0),
             )
         }
         return when {
@@ -292,15 +294,13 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
     private fun finishCycle(card: ScheduledCard, now: Long): ScheduledCard {
         val firstCycle = card.reviewIntervalMillis <= 0L
         val errorFree = card.cycleErrors == 0
-        val holding = errorFree && card.cleanCycles >= 3 && card.practicePending
         val level = if (errorFree) {
-            if (firstCycle) 1 else if (holding) card.repeatLevel else minOf(card.repeatLevel + 1, config.queueLevels)
-        } else 1
+            if (firstCycle) 1 else minOf(card.repeatLevel + 1, config.queueLevels)
+        } else if (firstCycle) 1 else card.repeatLevel.coerceAtLeast(1)
         val interval = when {
             firstCycle -> config.initialIntervalMillis
-            holding -> card.reviewIntervalMillis
             errorFree -> (card.reviewIntervalMillis * config.intervalMultiplier).toLong()
-            else -> config.minIntervalMillis
+            else -> card.reviewIntervalMillis
         }.coerceIn(1,config.maxReviewIntervalMillis)
         return card.copy(
             status = CardStatus.REVIEW_WAITING,

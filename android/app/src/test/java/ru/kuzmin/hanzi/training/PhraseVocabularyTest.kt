@@ -3,11 +3,25 @@ package ru.kuzmin.hanzi.training
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import kotlin.random.Random
 import ru.kuzmin.hanzi.data.*
 
 class PhraseVocabularyTest {
+    @Test fun phraseAvailabilityRequiresKnownWordsAndAUsableCardToken() {
+        val card = HanziCard(1, "茶", "chá", "чай")
+        val phrase = DictionaryPhrase(setId=1,textKey="available",number=1,content="我喝茶。",
+            pinyin="",translation="",construction="")
+        assertFalse(phraseAssemblyAvailableForCard(phrase, PhraseVocabulary(listOf("我", "茶")), card))
+        assertTrue(phraseAssemblyAvailableForCard(phrase, PhraseVocabulary(listOf("我", "喝", "茶")), card))
+        assertFalse(phraseAssemblyAvailableForCard(phrase, PhraseVocabulary(listOf("我", "喝", "茶")),
+            HanziCard(2, "水", "shuǐ", "вода")))
+        val single = phrase.copy(content="茶。")
+        assertFalse(phraseAssemblyAvailableForCard(single, PhraseVocabulary(listOf("茶")), card))
+    }
+
     @Test fun importedBoundariesRescueKnownWordsWhenGreedySplitReachesUnknownSuffix() {
         val vocabulary=PhraseVocabulary(listOf("心寒","的","话语","的话"))
         val phrase=DictionaryPhrase(setId=1,textKey="boundary",number=1,content="心寒的话语。",pinyin="",translation="",construction="",

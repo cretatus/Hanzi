@@ -30,6 +30,37 @@ private fun MatchingTestScreen(content: @Composable () -> Unit) {
 }
 
 class WordMatchingUiInstrumentedTest {
+    @Test fun balanceUpdatesForEachPairWithoutRevealingTheRightAnswer() {
+        val words = listOf("我", "你", "他", "好", "喝", "茶", "水", "猫")
+        val cards = words.mapIndexed { i, hanzi -> HanziCard(i + 1L, hanzi, "pin$i", "перевод$i") }
+        val ids = cards.map { it.id }
+        val board = mutableStateOf(WordMatchingBoard(ids, ids))
+        val counts = mutableStateMapOf<Long, Int>().apply { ids.forEach { put(it, 0) }; put(1, 3); put(2, 2) }
+        rule.runOnUiThread { rule.activity.setContent { MatchingTestScreen {
+            WordMatchingExercise(cards, null, board.value, false, {}, {}, {}, {},
+                onPair = { left, right, after ->
+                    if (left != right) { counts[left] = 0; counts[right] = 0 }
+                    board.value = after
+                    true
+                }, onNext = {}, onUnavailable = {}, correctCounts = counts.toMap())
+        } } }
+        rule.onNodeWithTag("exercise.status").assertTextContains("+0", substring = true)
+        rule.onNodeWithTag("matching.word.1").performClick()
+        rule.onNodeWithTag("matching.translation.2").performClick()
+        rule.waitUntil(20_000) { board.value.balance == -5 }
+        rule.onNodeWithTag("exercise.status").assertTextContains("-5", substring = true)
+        rule.onNodeWithTag("exercise.status").performClick()
+        val details = rule.onNodeWithTag("exercise.progress.details").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
+        assertTrue(details.contains("我 — перевод1"))
+        assertFalse(details.contains("你"))
+        rule.onNodeWithText("Закрыть").performClick()
+        rule.onNodeWithTag("matching.word.1").performClick()
+        rule.onNodeWithTag("matching.translation.1").performClick()
+        rule.waitUntil(20_000) { board.value.balance == -4 }
+        rule.onNodeWithTag("exercise.status").assertTextContains("-4", substring = true)
+    }
+
     @Test fun delayedPairSaveShowsFeedbackWithoutBlockingAndFailureRollsBack() {
         val cards = listOf("我", "你", "他", "好", "喝", "茶", "水", "猫").mapIndexed { i, hanzi ->
             HanziCard(i + 1L, hanzi, "pinyin$i", "перевод$i")

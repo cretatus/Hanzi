@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import ru.kuzmin.hanzi.training.WordMatchingBoard
 import ru.kuzmin.hanzi.training.PhraseMatchingQueue
+import ru.kuzmin.hanzi.training.MatchingBalanceEvent
 
 internal fun matchingBoardJson(board: WordMatchingBoard?, queue: PhraseMatchingQueue? = null, retryPhraseId: Long? = null,stackIds: List<Long>?=null): String {
     if (board == null && queue == null && retryPhraseId == null && stackIds==null) return ""
@@ -11,7 +12,11 @@ internal fun matchingBoardJson(board: WordMatchingBoard?, queue: PhraseMatchingQ
     stackIds?.let { root.put("stackIds",JSONArray(it.distinct())) }
     retryPhraseId?.let { root.put("retryPhrase", it) }
     board?.let { root.put("words", JSONArray(it.wordOrder)).put("translations", JSONArray(it.translationOrder))
-        .put("matched", JSONArray(it.matched.toList())) }
+        .put("matched", JSONArray(it.matched.toList()))
+        .put("balanceEvents", JSONArray().apply { it.balanceEvents.forEach { event ->
+            put(JSONObject().put("left", event.left).put("right", event.right)
+                .put("leftLost", event.leftLost).put("rightLost", event.rightLost).put("correct", event.correct))
+        } }).put("balanceHistoryIncomplete", it.balanceHistoryIncomplete) }
     queue?.let { root.put("phraseWords", JSONArray(it.wordIds)).put("remaining", JSONArray(it.remainingIds))
         .put("shown", JSONArray(it.shownIds)).put("required", JSONArray(it.requiredIds))
         it.drillRemainingIds?.let { drill -> root.put("drillRemaining", JSONArray(drill)) }
@@ -44,5 +49,14 @@ internal fun parsePhraseMatchingQueue(json: String): PhraseMatchingQueue? = runC
 internal fun parseMatchingBoard(json: String): WordMatchingBoard? = runCatching {
     val root = JSONObject(json)
     fun ids(key: String) = root.getJSONArray(key).let { array -> List(array.length()) { array.getLong(it) } }
-    WordMatchingBoard(ids("words"), ids("translations"), ids("matched").toSet()).takeIf { it.valid() }
+    val matched = ids("matched").toSet()
+    val events = root.optJSONArray("balanceEvents")?.let { array -> (0 until array.length()).map { i ->
+        val item = array.getJSONObject(i)
+        val left = item.getLong("left")
+        val right = item.getLong("right")
+        MatchingBalanceEvent(left, right, item.optInt("leftLost"), item.optInt("rightLost"),
+            item.optBoolean("correct", left == right))
+    } }.orEmpty()
+    WordMatchingBoard(ids("words"), ids("translations"), matched, events,
+        root.optBoolean("balanceHistoryIncomplete", !root.has("balanceEvents"))).takeIf { it.valid() }
 }.getOrNull()

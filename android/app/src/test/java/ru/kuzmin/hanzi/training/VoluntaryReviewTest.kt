@@ -23,7 +23,7 @@ class VoluntaryReviewTest {
         assertEquals(1, failed.cycleErrors)
         assertEquals(3, failed.totalErrors)
         assertEquals(LearningOrigin.REVIEW, failed.learningOrigin)
-        assertEquals(0L, failed.reviewIntervalMillis)
+        assertEquals(200L, failed.reviewIntervalMillis)
         assertEquals(1, scheduler.answer(failed, true, 101).cycleCorrect)
     }
 

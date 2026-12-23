@@ -134,6 +134,12 @@ private fun mergeCardRows(db: SQLiteDatabase, keep: Long, old: Long) {
         put("correct_answers", progress.sumOf { it.getAsLong("correct_answers") })
         put("wrong_answers", progress.sumOf { it.getAsLong("wrong_answers") })
         put("last_practiced_at", progress.maxOf { it.getAsLong("last_practiced_at") })
+        // The newest drawing outcome belongs to the merged card too.
+        progress.filter { it.containsKey("last_writing_result") && it.getAsInteger("last_writing_result") >= 0 }
+            .maxByOrNull { it.getAsLong("last_writing_at") }?.let { latest ->
+                put("last_writing_result", latest.getAsInteger("last_writing_result"))
+                put("last_writing_at", latest.getAsLong("last_writing_at"))
+            }
     }, SQLiteDatabase.CONFLICT_REPLACE)
     for (table in listOf("training_answers", "successful_review_events")) {
         db.update(table, ContentValues().apply { put("card_id", keep) }, "card_id=?", arrayOf(old.toString()))
@@ -176,7 +182,8 @@ private fun remapMergedTrainingSession(db: SQLiteDatabase, replacements: Map<Lon
             fun mappedItems(items: List<ru.kuzmin.hanzi.training.DeferredDrillItem>) =
                 items.map { it.copy(cardId = mapped(it.cardId)) }
             val updated = queue.copy(pending = mappedItems(queue.pending).distinct(), active = mappedItems(queue.active),
-                seriesIds = queue.seriesIds?.map(::mapped))
+                seriesIds = queue.seriesIds?.map(::mapped),
+                ordinary = queue.ordinary.map { it.copy(cardId = mapped(it.cardId)) }.distinctBy { it.cardId })
             db.update("application_settings", ContentValues().apply { put("value", deferredDrillJson(updated)) },
                 "key=?", arrayOf(DEFERRED_DRILL_KEY))
         }
@@ -188,6 +195,12 @@ private fun remapMergedTrainingSession(db: SQLiteDatabase, replacements: Map<Lon
         if (state != null) {
             for (key in listOf("words", "translations", "matched", "phraseWords", "remaining", "shown", "required", "drillRemaining", "stackIds")) {
                 state.optJSONArray(key)?.let { a -> state.put(key, if (key == "drillRemaining") JSONArray((0 until a.length()).map { replacements[a.getLong(it)] ?: a.getLong(it) }) else ids(a)) }
+            }
+            state.optJSONArray("balanceEvents")?.let { events ->
+                for (i in 0 until events.length()) {
+                    val event = events.getJSONObject(i)
+                    for (key in listOf("left", "right")) event.put(key, replacements[event.getLong(key)] ?: event.getLong(key))
+                }
             }
             val shown = state.optJSONArray("shown")?.let { a -> (0 until a.length()).map { a.getLong(it) }.toSet() }.orEmpty()
             state.optJSONArray("remaining")?.let { a -> state.put("remaining", JSONArray((0 until a.length()).map { a.getLong(it) }.filter { it !in shown })) }

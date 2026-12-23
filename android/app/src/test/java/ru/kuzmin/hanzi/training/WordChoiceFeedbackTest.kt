@@ -13,7 +13,7 @@ class WordChoiceFeedbackTest {
         assertEquals(3, after.cycleCorrect)
         assertEquals(0, after.globalCorrectStreak)
         assertEquals(3, after.totalErrors)
-        assertEquals(0L, after.reviewIntervalMillis)
+        assertEquals(1000L, after.reviewIntervalMillis)
         assertEquals(0, confusedChoiceResult(original.copy(cycleCorrect = 0), config, 100).cycleCorrect)
     }
     @Test fun learnedDistractorStartsConfiguredReviewIncludingMastered() {

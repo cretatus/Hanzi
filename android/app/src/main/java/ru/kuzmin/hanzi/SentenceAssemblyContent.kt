@@ -21,7 +21,9 @@ internal fun SentenceAssemblyContent(question: TrainingQuestion,slots: SentenceS
     onChange: (SentenceSlots)->Unit,pronounce: (String)->Unit) {
     val task=question.sentenceOrderTask ?: return
     val extras=(question.orderingTokens.size-task.answerSize).coerceAtLeast(0)
-    if(extras>0) Text(tr("Лишних слов: $extras","Extra words: $extras"),style=MaterialTheme.typography.bodySmall)
+    if(extras>0) Text(if (question.type == ExerciseType.WORD_ASSEMBLY)
+        tr("Лишних иероглифов: $extras", "Extra characters: $extras") else tr("Лишних слов: $extras","Extra words: $extras"),
+        style=MaterialTheme.typography.bodySmall)
     if(!task.isFullAssembly) Text(tr("Заполните пропуски, нажимая на слова","Fill the gaps by tapping words"),color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(selected==null || (!task.isFullAssembly && question.type != ExerciseType.SENTENCE_TRANSLATION))
         SentenceSlotEditor(task,slots,onChange,pronounce,question.type != ExerciseType.SENTENCE_TRANSLATION,editable=selected==null)

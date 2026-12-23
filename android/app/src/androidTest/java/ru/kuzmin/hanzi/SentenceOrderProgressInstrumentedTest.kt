@@ -90,7 +90,7 @@ class SentenceOrderProgressInstrumentedTest {
             assertFalse(phraseId in database.getFullAssemblyPhraseIds())
             assertTrue(database.getLearnedPhraseIds(listOf(phraseId)).isEmpty())
             val partial = database.exportProgressSnapshot()
-            assertEquals(22, JSONObject(partial).getInt("version"))
+            assertEquals(28, JSONObject(partial).getInt("version"))
             database.recordSentenceOrderAnswer(phraseId, true, fullAssembly = true)
             // A full assembly needs no shared streak, but all its words must be learned.
             database.recordPhraseAnswer(phraseId, false)

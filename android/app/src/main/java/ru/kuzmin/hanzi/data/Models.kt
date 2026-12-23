@@ -118,9 +118,11 @@ enum class ExerciseType(val title: String, val prompt: String) {
     WRITE_HANZI("Написать иероглиф", "Напишите иероглиф пальцем."),
     WORD_MATCH("Сопоставление слов", "Сопоставьте слова и переводы."),
     WORD_PINYIN_MATCH("Сопоставление с пиньинем", "Сопоставьте иероглифы и пиньинь."),
+    WORD_ASSEMBLY("Сборка слова", "Соберите слово из иероглифов."),
     SENTENCE_GAP("Слово в пропуске", "Выберите слово, которое подходит в пропуск."),
     SENTENCE_ORDER("Сборка предложения", "Расположите фрагменты в правильном порядке."),
     SENTENCE_TRANSLATION("Перевод фразы", "Соберите перевод в исходном порядке."),
+    SENTENCE_STEPS("Фраза по словам", "Выбирайте слова по порядку."),
     SENTENCE_MATCH("Соотнесение частей", "Выберите подходящее окончание фразы."),
     MINI_TEXT("Мини-текст", "Прочитайте текст и выберите верное утверждение."),
     COLLOCATION("Словосочетание", "Выберите подходящее слово в выражении."),
@@ -150,7 +152,10 @@ data class TrainingQuestion(
     val sentenceOrderTask: ru.kuzmin.hanzi.training.SentenceOrderTask? = null,
     /** Exact source of each ordinary choice, including fallback distractors. */
     val optionCards: Map<String, HanziCard> = emptyMap(),
+    val sequentialSteps: List<SequentialPhraseStep> = emptyList(),
 )
+
+data class SequentialPhraseStep(val target: HanziCard, val options: List<HanziCard>)
 
 data class TrainingSummary(
     val total: Int,
@@ -270,6 +275,7 @@ data class TrainingSettings(
     val hanziFontMode: ru.kuzmin.hanzi.training.HanziFontMode = ru.kuzmin.hanzi.training.HanziFontMode.MIXED,
     val aiPromptTemplates: ru.kuzmin.hanzi.training.AiPromptTemplates = ru.kuzmin.hanzi.training.AiPromptTemplates(),
     val dailyCorrectGoal: Int = 200,
+    val includeUserPhrasesInMainTraining: Boolean = false,
 ) {
     // Kept for old callers/backups; dictionary order now determines the programme.
     val firstLearningHskLevel: Int get() = 1

@@ -58,6 +58,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
     }
     fun available(card: HanziCard, sound: Boolean): List<ExerciseType> = ExerciseType.entries.filter { type -> when(type) {
         ExerciseType.HANZI_TO_TONES -> canBuildToneExercise(card.pinyin)
+        ExerciseType.WORD_ASSEMBLY -> type in requested && canAssembleWord(cardHanziKey(card.hanzi))
         ExerciseType.WRITE_HANZI -> card.hanzi.any { it.toString() in writing }
         ExerciseType.AUDIO_TO_HANZI, ExerciseType.AUDIO_TO_TRANSLATION -> sound
         ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH -> pool.any {
@@ -119,9 +120,6 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
                 if(retry!=null) { session=session.copy(phase="phrase",phraseId=retry); return@repeat }
                 val state = db.getScheduledCardsByIds(listOf(card.id)).single()
                 if(state.isAvailableForVoluntaryReview(System.currentTimeMillis())) {
-                    if(repair.hadErrors) db.saveScheduledCards(listOf(state.copy(status=CardStatus.REVIEW_WAITING,
-                        repeatLevel=1, reviewIntervalMillis=settings.minReviewIntervalMillis,
-                        nextReviewAt=System.currentTimeMillis()+settings.minReviewIntervalMillis, reviewFirstPending=false)))
                     session=session.copy(program=session.program.finishRepair(),rotatePending=true); return@repeat
                 }
                 val extra=available(card,sound).filter { repairAnswerKind(it).isNotEmpty() }.minByOrNull {
@@ -231,7 +229,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
         val wasRepair = session.program.repairs.isNotEmpty()
         atomic {
             if(q.type==ExerciseType.WRITE_HANZI && writingCredit<0) {
-                q.writingHanzi?.let { db.recordWritingResult(it,writing.getValue(it).strokes.size,false) }
+                q.writingHanzi?.let { db.recordWritingResult(q.card.id,it,writing.getValue(it).strokes.size,false) }
                 if(writingCredit == -1) {
                     db.saveScheduledCards(listOf(writingHintResult(before.getValue(q.card.id))))
                     session=session.copy(rotatePending=true)
@@ -271,7 +269,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
                     session=session.copy(phase=if(balanced.isEmpty()) "card" else "followup",remainingWords=balanced.map { it.id },shownWords=emptyList(),board=null)
                 } else { advanceBase(correct,errors); session=session.copy(phase="card") }
             } else {
-                if(q.type==ExerciseType.WRITE_HANZI) q.writingHanzi?.let { db.recordWritingResult(it,writing.getValue(it).strokes.size,correct) }
+                if(q.type==ExerciseType.WRITE_HANZI) q.writingHanzi?.let { db.recordWritingResult(q.card.id,it,writing.getValue(it).strokes.size,correct) }
                 db.recordStudyAnswer(q.card.id,correct,q.type,scheduler,System.currentTimeMillis(),presentationKey,
                     diagnostic=mode=="repair" && session.program.repairs.isEmpty())
                 val confused = if(correct) null else q.optionCards[selectedLabel]?.takeIf { it.id!=q.card.id }

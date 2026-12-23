@@ -32,7 +32,7 @@ class DeferredDrillUiInstrumentedTest {
                 rule.activity.setContent { HanziTheme {
                     Training(db.getCards(set), states, 1, null, set, "Drawing deferred", LocalTrainingMode.WORDS,
                         false, emptyList(), PhraseVocabulary(), SchedulerConfig(), 3, false, "ru",
-                        db, SystemTrainingClock, {}, {})
+                        db, SystemTrainingClock, {}, {}, wordDrillIds = listOf(id))
                 } }
             }
             rule.waitUntil(20_000) { rule.onAllNodesWithText("Подсказать").fetchSemanticsNodes().isNotEmpty() }
@@ -46,7 +46,7 @@ class DeferredDrillUiInstrumentedTest {
         }
     }
 
-    @Test fun matchingErrorAddsBothCardsToTheFollowingSeries() {
+    @Test fun matchingErrorQueuesBothCardsForOrdinaryTrainingWithoutExtraSeries() {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(target.cacheDir, "matching-deferred-${System.nanoTime()}").apply { mkdirs() }
         val context = object : ContextWrapper(target) { override fun getDatabasePath(name: String) = File(directory, name) }
@@ -71,8 +71,8 @@ class DeferredDrillUiInstrumentedTest {
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("matching.word.${board.first()}").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("matching.word.${board[0]}").performClick()
             rule.onNodeWithTag("matching.translation.${board[1]}").performClick()
-            val expected = board.take(2).map { DeferredDrillItem(it, ExerciseType.HANZI_TO_TRANSLATION) }
-            rule.waitUntil(20_000) { db.loadDeferredDrillQueue().pending.containsAll(expected) }
+            val expected = board.take(2).map { OrdinaryMatchingRetry(it) }
+            rule.waitUntil(20_000) { db.loadDeferredDrillQueue().ordinary.containsAll(expected) }
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("matching.saving").fetchSemanticsNodes().isEmpty() }
             for (id in board) {
                 rule.onNodeWithTag("matching.word.$id").performClick()
@@ -80,9 +80,10 @@ class DeferredDrillUiInstrumentedTest {
                 rule.waitUntil(20_000) { rule.onAllNodesWithTag("matching.saving").fetchSemanticsNodes().isEmpty() }
             }
             rule.onNodeWithTag("matching.next").performClick()
-            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.wordDrill").fetchSemanticsNodes().isNotEmpty() }
-            assertEquals(expected, db.loadDeferredDrillQueue().active)
-            assertEquals(6, db.loadDeferredDrillQueue().seriesIds?.size)
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.header").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("training.wordDrill").assertDoesNotExist()
+            assertEquals(expected, db.loadDeferredDrillQueue().ordinary)
+            assertNull(db.loadDeferredDrillQueue().seriesIds)
         } finally {
             rule.runOnUiThread { rule.activity.setContent {} }
             rule.waitForIdle()
@@ -113,7 +114,7 @@ class DeferredDrillUiInstrumentedTest {
                     rule.activity.setContent { HanziTheme {
                         Training(cards, states, 1, null, set, "Deferred UI", LocalTrainingMode.WORDS,
                             false, emptyList(), PhraseVocabulary(), SchedulerConfig(), 3, false, "ru",
-                            database, SystemTrainingClock, {}, {})
+                            database, SystemTrainingClock, {}, {}, wordDrillIds = listOf(a,b))
                     } }
                 }
             }
