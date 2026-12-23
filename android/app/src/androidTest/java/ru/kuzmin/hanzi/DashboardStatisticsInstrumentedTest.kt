@@ -12,6 +12,61 @@ import ru.kuzmin.hanzi.data.*
 import ru.kuzmin.hanzi.training.*
 
 class DashboardStatisticsInstrumentedTest {
+    @Test fun todayReviewCountsExpiredAndRemainingTimersWithinLocalCalendarDay() {
+        val previousZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"))
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(target.cacheDir, "dashboard-review-${System.nanoTime()}").apply { mkdirs() }
+        val context = object : ContextWrapper(target) { override fun getDatabasePath(name: String) = File(directory, name) }
+        // A 25-hour calendar day: the end must be local midnight, not start + 24 hours.
+        val clock = MutableTrainingClock(Instant.parse("2026-10-25T10:00:00Z").toEpochMilli())
+        val db = HanziDatabase(context, clock)
+        try {
+            val now = clock.nowMillis()
+            val days = StatisticsPeriods(now)
+            val start = days.start(1)
+            val end = days.today.plusDays(1).atStartOfDay(days.zone).toInstant().toEpochMilli()
+            assertEquals(25*60*60*1000L,end-start)
+            val set = db.createSet("Today's review timers", "")
+            val cards = (0..9).map { db.addCard(set,(0x9F80+it).toChar().toString().repeat(2),"review$it","word$it","") }
+            val sql = db.writableDatabase
+            fun timer(index: Int, due: Long) {
+                sql.execSQL("UPDATE card_scheduler SET status='REVIEW_WAITING',next_review_at=? WHERE card_id=?",arrayOf(due,cards[index]))
+                sql.execSQL("INSERT INTO card_timer_history(card_id,due_at,started_at,was_learned) VALUES(?,?,?,1)",arrayOf(cards[index],due,start-10000))
+            }
+            timer(0,start)
+            timer(1,now)
+            timer(2,start-1)
+            timer(3,now+1)
+            timer(4,end-1)
+            timer(5,end)
+            timer(6,end+1000)
+            timer(7,now-1000)
+            sql.execSQL("UPDATE card_timer_history SET cancelled_at=due_at-1 WHERE card_id=?",arrayOf(cards[7]))
+            sql.execSQL("UPDATE card_scheduler SET status='LEARNING',next_review_at=0 WHERE card_id=?",arrayOf(cards[7]))
+            timer(8,now+5000)
+            sql.execSQL("UPDATE card_timer_history SET cancelled_at=? WHERE card_id=?",arrayOf(now,cards[8]))
+            sql.execSQL("UPDATE card_scheduler SET status='LEARNING',next_review_at=0 WHERE card_id=?",arrayOf(cards[8]))
+            timer(9,now+10000)
+            // A rescheduled timer's old deadline must not inflate the forecast.
+            sql.execSQL("UPDATE card_timer_history SET cancelled_at=? WHERE card_id=?",arrayOf(now,cards[9]))
+            sql.execSQL("UPDATE card_scheduler SET next_review_at=? WHERE card_id=?",arrayOf(end+2000,cards[9]))
+            db.linkExistingCard(db.createSet("Shared membership", ""),cards[4])
+            fun check(expired: Int, remaining: Int) {
+                val stats = db.getDashboardStats()
+                assertEquals(expired,stats.todayTimersExpired)
+                assertEquals(remaining,stats.todayTimersRemaining)
+            }
+            check(2,2)
+            clock.advanceBy(1)
+            check(3,1)
+            clock.advanceBy(end-1-clock.nowMillis())
+            check(4,0)
+            clock.advanceBy(1)
+            check(1,2) // At midnight the expired count starts anew.
+        } finally { db.close(); directory.deleteRecursively(); TimeZone.setDefault(previousZone) }
+    }
+
     @Test fun hskSummaryUsesCurrentTimersStrictThresholdAndEnabledLevels() {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(target.cacheDir, "dashboard-hsk-${System.nanoTime()}").apply { mkdirs() }

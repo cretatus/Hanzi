@@ -1205,7 +1205,7 @@ private fun DashboardPanels(stats: DashboardStats, onOpen: () -> Unit) {
         DashboardPanel(tr("Сегодня", "Today"), Modifier.weight(1f).testTag("home.stats.today"), onOpen) {
             Text(tr("Ответов: ${stats.todayCorrect}/${stats.today.exercises}", "Answers: ${stats.todayCorrect}/${stats.today.exercises}"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("home.stats.today.answers"))
             Text(tr("Выучено: ${stats.todayTimersStarted}", "Learned: ${stats.todayTimersStarted}"), style = MaterialTheme.typography.labelSmall)
-            Text(tr("Повторить: ${stats.todayTimersExpired}", "To review: ${stats.todayTimersExpired}"), style = MaterialTheme.typography.labelSmall)
+            Text(tr("Повтор: ${stats.todayTimersExpired}/${stats.todayTimersRemaining}", "Review: ${stats.todayTimersExpired}/${stats.todayTimersRemaining}"), style = MaterialTheme.typography.labelSmall)
         }
         DashboardPanel(tr("30 дней", "30 days"), Modifier.weight(1f).testTag("home.stats.month"), onOpen) {
             val growth = stats.monthTimersStarted - stats.monthTimersExpired

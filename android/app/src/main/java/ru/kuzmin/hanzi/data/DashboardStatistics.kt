@@ -31,6 +31,10 @@ internal fun HanziDatabase.calculateDashboardStats(now: Long): DashboardStats {
         WHERE due_at>0 AND due_at BETWEEN $start AND $now AND (cancelled_at=0 OR cancelled_at>=due_at)""", null).use { it.moveToFirst(); it.getInt(0) }
     val timersStarted = startedSince(today)
     val timersExpired = expiredSince(today)
+    val tomorrow = days.today.plusDays(1).atStartOfDay(days.zone).toInstant().toEpochMilli()
+    val timersRemaining = sql.rawQuery("""SELECT COUNT(*) FROM card_scheduler
+        WHERE status='REVIEW_WAITING' AND next_review_at>$now AND next_review_at<$tomorrow""", null)
+        .use { it.moveToFirst(); it.getInt(0) }
     val activeDays = sql.rawQuery("SELECT answered_at FROM training_attempts WHERE answered_at >= CAST(? AS INTEGER) AND answered_at <= $now",
         arrayOf(month.toString())).use { cursor -> buildSet { while (cursor.moveToNext()) add(days.date(cursor.getLong(0))) }.size }
     val states = sql.rawQuery("""SELECT
@@ -77,5 +81,5 @@ internal fun HanziDatabase.calculateDashboardStats(now: Long): DashboardStats {
         LearningMetrics(answers[1], introduced[1], learned[1]), 30,
         LearningMetrics(answers[2], introduced[2], learned[2]), answers[3], activeDays, states[0], states[1], states[2],
         timersStarted, timersExpired, startedSince(month), expiredSince(month), newLearned, completed, available.size,
-        hskLevel, hskLearned, hskTotal)
+        hskLevel, hskLearned, hskTotal, todayTimersRemaining=timersRemaining)
 }

@@ -206,6 +206,7 @@ data class DashboardStats(
     val hskLevel: Int = 1,
     val hskLearned: Int = 0,
     val hskTotal: Int = 0,
+    val todayTimersRemaining: Int = 0,
 )
 
 data class PeriodLearningStats(
