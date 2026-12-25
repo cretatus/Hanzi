@@ -1,0 +1,102 @@
+package ru.kuzmin.hanzi
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import ru.kuzmin.hanzi.data.ExerciseType
+import ru.kuzmin.hanzi.data.HanziCard
+import ru.kuzmin.hanzi.data.TrainingQuestion
+import ru.kuzmin.hanzi.training.SentenceOrderTask
+import ru.kuzmin.hanzi.training.SentenceSlots
+import ru.kuzmin.hanzi.training.makeWordAssemblyTask
+
+/** Input forms are the same composables used by ordinary and educational practice. */
+class ExerciseInputRegressionUiTest {
+    @get:Rule val rule = createComposeRule()
+    private val card = HanziCard(1, "你好", "nǐ hǎo", "здравствуйте")
+
+    @Test fun keyboardHanziAcceptsAnAnswerAndShowsFeedback() {
+        keyboard(ExerciseType.KEYBOARD_HANZI, card.hanzi, card.hanzi)
+    }
+
+    @Test fun keyboardPinyinAcceptsMarkedTones() {
+        keyboard(ExerciseType.KEYBOARD_PINYIN, card.pinyin, card.pinyin)
+    }
+
+    private fun keyboard(type: ExerciseType, expected: String, entered: String) {
+        val question = TrainingQuestion(card, type, card.translation, expected, emptyList())
+        var result: String? = null
+        rule.setContent {
+            MaterialTheme {
+                var checked by remember { mutableStateOf<String?>(null) }
+                KeyboardAnswerField(question, checked) { answer -> result = answer; checked = answer }
+            }
+        }
+        rule.onNodeWithText("Проверить").assertIsNotEnabled()
+        rule.onNode(hasSetTextAction()).performTextInput(entered)
+        rule.onNodeWithText("Проверить").performClick()
+        rule.runOnIdle { assertEquals(expected, result) }
+        rule.onNodeWithText("Правильный ответ: $expected").assertExists()
+    }
+
+    @Test fun multiSyllableToneGridChecksSelectedTones() {
+        val question = TrainingQuestion(card, ExerciseType.HANZI_TO_TONE_GRID, card.hanzi, card.pinyin, emptyList())
+        var result: String? = null
+        rule.setContent {
+            MaterialTheme {
+                Column(Modifier.fillMaxSize()) {
+                    var checked by remember { mutableStateOf<String?>(null) }
+                    ToneGridAnswerField(question, checked, false, { answer -> result = answer; checked = answer }, {}, Modifier.weight(1f))
+                }
+            }
+        }
+        rule.onNodeWithText("Проверить").assertIsNotEnabled()
+        rule.onNodeWithText("nǐ").performClick()
+        rule.onNodeWithText("Проверить").assertIsNotEnabled()
+        rule.onNodeWithText("hǎo").performClick()
+        rule.onNodeWithText("Проверить").performClick()
+        rule.runOnIdle { assertEquals(card.pinyin, result) }
+        rule.onNodeWithText("${card.pinyin}\n${card.translation}").assertExists()
+    }
+
+    @Test fun keyboardPhraseFillsTwoGaps() {
+        val task = SentenceOrderTask(listOf("我", "喜欢", "茶"), setOf(0, 2), emptyList(), "我喜欢茶")
+        val question = TrainingQuestion(card, ExerciseType.KEYBOARD_PHRASE, "Я люблю чай", "我喜欢茶", emptyList(), sentenceOrderTask = task)
+        var result: String? = null
+        rule.setContent { MaterialTheme { KeyboardAnswerField(question, null) { result = it } } }
+        rule.onAllNodes(hasSetTextAction()).assertCountEquals(2)
+        rule.onAllNodes(hasSetTextAction())[0].performTextInput("我")
+        rule.onNodeWithText("Проверить").assertIsNotEnabled()
+        rule.onAllNodes(hasSetTextAction())[1].performTextInput("茶")
+        rule.onNodeWithText("Проверить").performClick()
+        rule.runOnIdle { assertEquals(question.correctAnswer, result) }
+    }
+
+    @Test fun wordAssemblyUsesTenDistractorsAndSupportsUndo() {
+        val task = makeWordAssemblyTask(card.hanzi, emptyList(), kotlin.random.Random(1))
+        val question = TrainingQuestion(card, ExerciseType.WORD_ASSEMBLY, card.translation, card.hanzi, emptyList(),
+            orderingTokens = task.tokens, orderingAnswerSize = task.answerSize, sentenceOrderTask = task)
+        var result: String? = null
+        rule.setContent { MaterialTheme { Column {
+            var slots by remember { mutableStateOf(SentenceSlots()) }
+            var checked by remember { mutableStateOf<String?>(null) }
+            SentenceAssemblyContent(question, slots, checked, { slots = it }, {})
+            ExerciseAssemblyFooter(question, checked, slots, { slots = it }) { result = it; checked = it }
+        } } }
+        rule.onNodeWithText("Лишних иероглифов: 10").assertExists()
+        rule.onNodeWithTag("training.order.check").assertIsNotEnabled()
+        rule.onNodeWithTag("training.order.token.0").performClick()
+        rule.onNodeWithTag("training.order.undo").performClick()
+        rule.onNodeWithTag("training.order.token.0").performClick()
+        rule.onNodeWithTag("training.order.token.1").performClick()
+        rule.onNodeWithTag("training.order.check").performClick()
+        rule.runOnIdle { assertEquals(card.hanzi, result) }
+    }
+}

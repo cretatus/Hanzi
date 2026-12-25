@@ -31,10 +31,14 @@ val DEFAULT_AI_MEMORY_TEMPLATE = """Помоги запомнить китайс
 
 Слово:
 {expressions}"""
-data class AiPromptTemplates(val explain: String = DEFAULT_AI_EXPLAIN_TEMPLATE, val check: String = DEFAULT_AI_CHECK_TEMPLATE,
-    val error: String = DEFAULT_AI_ERROR_TEMPLATE, val memory: String = DEFAULT_AI_MEMORY_TEMPLATE)
+data class CustomAiPrompt(val title: String, val template: String)
 
-data class AiAnswerContext(val hanzi: String = "", val answer: String = "", val cardOnly: Boolean = false)
+data class AiPromptTemplates(val explain: String = DEFAULT_AI_EXPLAIN_TEMPLATE, val check: String = DEFAULT_AI_CHECK_TEMPLATE,
+    val error: String = DEFAULT_AI_ERROR_TEMPLATE, val memory: String = DEFAULT_AI_MEMORY_TEMPLATE,
+    val custom: List<CustomAiPrompt> = emptyList())
+
+data class AiAnswerContext(val hanzi: String = "", val answer: String = "", val cardOnly: Boolean = false,
+    val tags: Map<String, String> = emptyMap())
 
 fun aiAnswerContext(question: TrainingQuestion, selected: String?, chosen: List<String> = emptyList(),writingCredit: Int? = null): AiAnswerContext {
     val task = question.sentenceOrderTask
@@ -53,11 +57,26 @@ fun aiAnswerContext(question: TrainingQuestion, selected: String?, chosen: List<
             "Материал:\n${aiExerciseExpressions(question)}\nВарианты ответа: ${question.options.joinToString(" | ")}\n" +
             "Ответ пользователя: $userAnswer\nПравильный ответ: ${question.correctAnswer}\n" +
             "Результат проверки: ${if(question.type==ru.kuzmin.hanzi.data.ExerciseType.WRITE_HANZI && writingCredit!=null && writingCredit<0) "с подсказкой / пропущено" else if(selected==question.correctAnswer) "верно" else "неверно"}",
-        question.phrase==null)
+        question.phrase==null, mapOf("hanzi" to cardHanziKey(question.card.hanzi), "pinyin" to question.card.pinyin,
+            "translation" to question.card.translation, "phrase" to question.phrase?.content.orEmpty(),
+            "phrase_pinyin" to question.phrase?.pinyin.orEmpty(), "phrase_translation" to question.phrase?.translation.orEmpty(),
+            "exercise" to question.type.title, "question" to question.question, "options" to question.options.joinToString(" | "),
+            "user_answer" to userAnswer, "correct_answer" to question.correctAnswer))
 }
 
-fun renderAiPrompt(template: String, expressions: String): String =
-    if (AI_EXPRESSIONS_PLACEHOLDER in template) template.replace(AI_EXPRESSIONS_PLACEHOLDER, expressions)
+fun renderCustomAiPrompt(template: String, expressions: String, context: AiAnswerContext?): String {
+    val tags = mapOf("expressions" to expressions, "hanzi" to context?.hanzi.orEmpty(),
+        "answer_context" to context?.answer.orEmpty(), "pinyin" to "", "translation" to "", "phrase" to "",
+        "phrase_pinyin" to "", "phrase_translation" to "", "exercise" to "", "question" to "", "options" to "",
+        "user_answer" to "", "correct_answer" to "") + context?.tags.orEmpty()
+    return Regex("\\{([a-z_]+)\\}").replace(template) { match -> tags[match.groupValues[1]] ?: match.value }
+}
+
+fun renderAiPrompt(template: String, expressions: String): String = renderAiPrompt(template,expressions,null)
+
+fun renderAiPrompt(template: String, expressions: String, context: AiAnswerContext?): String =
+    if (AI_EXPRESSIONS_PLACEHOLDER in template || (context?.tags.orEmpty().keys + "answer_context").any { "{$it}" in template })
+        renderCustomAiPrompt(template, expressions, context)
     else "$template\n\nВыражения:\n$expressions"
 
 private fun expressionRows(rows: List<CardListRow>): String = rows.joinToString("\n") { row ->

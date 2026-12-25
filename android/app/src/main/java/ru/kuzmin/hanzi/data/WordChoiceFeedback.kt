@@ -18,6 +18,7 @@ fun HanziDatabase.recordConfusedChoice(cardId: Long, config: SchedulerConfig, no
     sql.beginTransaction()
     try {
         val before = getScheduledCardsByIds(listOf(cardId)).singleOrNull() ?: return null
+        if (before.difficultUntil > 0) { sql.setTransactionSuccessful(); return before }
         val after = confusedChoiceResult(before, config, now)
         if (after != before) {
             saveScheduledCards(listOf(after))

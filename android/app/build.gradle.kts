@@ -76,4 +76,7 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    // The isolated build has its own dependency configuration. Compose tests
+    // using createComposeRule need the test host activity in that APK as well.
+    add("uiTestImplementation", libs.androidx.compose.ui.test.manifest)
 }

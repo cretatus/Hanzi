@@ -47,7 +47,8 @@ class SentenceTranslationUiInstrumentedTest {
                 if (i == 2) CardStatus.REVIEW_WAITING else CardStatus.LEARNING,
                 cycleCorrect = if (i == 2) 0 else 2, globalCorrectStreak = 4,
                 reviewIntervalMillis = 200_000, nextReviewAt = if (i == 2) now + 200_000 else 0) })
-            val translation = "Сегодня я решил спокойно прочитать эту новую интересную книгу и затем подробно рассказать обо всём моему старому другу после обеда."
+            // Only phrases with 5–10 Russian words are eligible for translation.
+            val translation = "Сегодня я решил прочитать эту новую интересную книгу."
             val phrase = db.savePhrase(DictionaryPhrase(setId = set, textKey = "translation", number = 1,
                 content = words.take(3).joinToString("") + "。", pinyin = "", translation = translation, construction = ""), ids.take(3))
             db.savePhrase(DictionaryPhrase(setId = set, textKey = "donor", number = 1,

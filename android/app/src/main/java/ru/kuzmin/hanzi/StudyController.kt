@@ -56,12 +56,15 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
         phrases = db.applyStudyGrammar(db.getContextTrainingPhrases(set.id))
         eligiblePhrases.clear()
     }
-    fun available(card: HanziCard, sound: Boolean): List<ExerciseType> = ExerciseType.entries.filter { type -> when(type) {
-        ExerciseType.HANZI_TO_TONES -> canBuildToneExercise(card.pinyin)
-        ExerciseType.WORD_ASSEMBLY -> type in requested && canAssembleWord(cardHanziKey(card.hanzi))
-        ExerciseType.WRITE_HANZI -> card.hanzi.any { it.toString() in writing }
-        ExerciseType.AUDIO_TO_HANZI, ExerciseType.AUDIO_TO_TRANSLATION -> sound
-        ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH -> pool.any {
+    fun available(card: HanziCard, sound: Boolean): List<ExerciseType> = ExerciseType.entries.filter { type ->
+        structurallyAvailable(type,card,sound,writing.keys) && when(type) {
+        ExerciseType.HANZI_TO_TONES -> true
+        ExerciseType.HANZI_TO_TONE_GRID -> canBuildToneGrid(card,db.consolidationContext)
+        ExerciseType.WORD_ASSEMBLY -> type in requested
+        ExerciseType.WRITE_HANZI -> true
+        ExerciseType.AUDIO_TO_HANZI, ExerciseType.AUDIO_TO_TRANSLATION -> true
+        ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH -> (matchingTargetPairCount(settings.matchingDistractorPairs)==1 &&
+            (type!=ExerciseType.WORD_PINYIN_MATCH || card.pinyin.isNotBlank())) || pool.any {
             it.id!=card.id && cardHanziKey(it.hanzi)!=cardHanziKey(card.hanzi) &&
                 (mode!="family" || it.hanzi.contains(family)) &&
                 !matchingGlossesOverlap(card.translation,it.translation) &&
@@ -134,14 +137,21 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
                 if(session.board==null) {
                     val eligible = if(mode=="family") pool.filter { it.hanzi.contains(family) } else pool
                     val now=System.currentTimeMillis()
-                    val others = similarWords(card,eligible,7,type==ExerciseType.WORD_PINYIN_MATCH,
+                    val targetCount=matchingTargetPairCount(settings.matchingDistractorPairs)
+                    val others = similarWords(card,eligible,targetCount-1,type==ExerciseType.WORD_PINYIN_MATCH,
                         matchingWeight=if(mode=="repair") { candidate -> matchingVariety.weight(candidate.id,now) } else null)
                     val candidates = if(type==ExerciseType.WORD_PINYIN_MATCH) {
-                        val ids = wordMatchingCandidates(matchingSelectionCards(listOf(card)+others,true),card.id).map { it.id }.toSet()
+                        val ids = wordMatchingCandidates(matchingSelectionCards(listOf(card)+others,true),card.id,targetCount).map { it.id }.toSet()
                         (listOf(card)+others).filter { it.id in ids }
                     } else listOf(card)+others
-                    session=session.copy(board=makeWordMatchingBoard(candidates),exerciseFailed=false,boardType=type,lastExercise=type,lastCardId=card.id)
-                    recordMatchingBoard(candidates); save()
+                    val built=db.addMatchingDistractors(makeWordMatchingBoard(candidates),candidates+pool,type==ExerciseType.WORD_PINYIN_MATCH,settings.matchingDistractorPairs)
+                    if(built.leftOrder.size != WORD_MATCHING_PAIR_COUNT || built.distractorCount != settings.matchingDistractorPairs) {
+                        session=if(mode=="repair") session.copy(program=session.program.success(),rotatePending=true)
+                            else session.copy(typeStep=session.typeStep+1)
+                        save(); return@repeat
+                    }
+                    session=session.copy(board=built,exerciseFailed=false,boardType=type,lastExercise=type,lastCardId=card.id)
+                    recordMatchingBoard(db.getCardsByIds(session.board?.wordOrder.orEmpty())); save()
                 }
                 return null
             }
@@ -180,7 +190,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
         }
         error("Не удалось подготовить доступное задание")
     }
-    fun boardCards(): List<HanziCard> = db.getCardsByIds(session.board?.wordOrder.orEmpty())
+    fun boardCards(): List<HanziCard> = db.getCardsByIds(session.board?.displayIds.orEmpty())
     fun boardPinyin(): Boolean = session.boardType==ExerciseType.WORD_PINYIN_MATCH
     private fun matchingFillers(): List<HanziCard> {
         if(mode!="repair") return pool
@@ -197,13 +207,19 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
         if(required.isEmpty()) { session=session.copy(phase="card",shownWords=emptyList(),rotatePending=true); return }
         val seen = db.getCardsByIds(session.shownWords)
         val fillers = unusedPhraseMatchingFillers(matchingFillers(), seen+required)
-        val chosen = phraseMatchingCandidates(required,fillers)
+        val chosen = phraseMatchingCandidates(required,fillers,matchingTargetPairCount(settings.matchingDistractorPairs))
         check(chosen.isNotEmpty())
-        val names = chosen.map { cardHanziKey(it.hanzi) }.toSet()
-        session=session.copy(board=makeWordMatchingBoard(chosen),boardType=ExerciseType.WORD_MATCH,
+        val built=db.addMatchingDistractors(makeWordMatchingBoard(chosen),chosen+pool,false,settings.matchingDistractorPairs)
+        if(built.leftOrder.size != WORD_MATCHING_PAIR_COUNT || built.distractorCount != settings.matchingDistractorPairs) {
+            session=session.copy(phase="card",remainingWords=emptyList(),shownWords=emptyList(),rotatePending=true)
+            save(); return
+        }
+        val actual=db.getCardsByIds(built.wordOrder)
+        val names = actual.map { cardHanziKey(it.hanzi) }.toSet()
+        session=session.copy(board=built,boardType=ExerciseType.WORD_MATCH,
             remainingWords=required.filterNot { cardHanziKey(it.hanzi) in names }.map { it.id },
-            shownWords=(session.shownWords+chosen.map { it.id }).distinct(),exerciseFailed=false,lastExercise=ExerciseType.WORD_MATCH)
-        recordMatchingBoard(chosen); save()
+            shownWords=(session.shownWords+built.wordOrder).distinct(),exerciseFailed=false,lastExercise=ExerciseType.WORD_MATCH)
+        recordMatchingBoard(actual); save()
     }
     private fun afterBase(card: HanziCard) {
         if(mode!="repair" || session.program.repairs.isEmpty()) { session=session.copy(phase="card"); return }

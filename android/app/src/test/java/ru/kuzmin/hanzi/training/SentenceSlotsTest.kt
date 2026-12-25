@@ -26,6 +26,21 @@ class SentenceSlotsTest {
     }
     private val task = SentenceOrderTask(listOf("我", "想", "喝", "茶"), setOf(0, 1, 2, 3),
         listOf("0|我", "1|想", "2|喝", "3|茶"), "我想喝茶。")
+    @Test fun returnedTokensGoToEndInReturnOrderIncludingUndoAndRepeatedReturns() {
+        var state = SentenceSlots().insert("0|我", task).insert("1|想", task)
+        assertEquals(listOf("2|喝", "3|茶"), state.availableTokens(task.tokens))
+        state = state.select(0, task).undo()
+        assertEquals(listOf("2|喝", "3|茶", "0|我", "1|想"), state.availableTokens(task.tokens))
+        state = state.insert("0|我", task).undo()
+        assertEquals(listOf("2|喝", "3|茶", "1|想", "0|我"), state.availableTokens(task.tokens))
+    }
+    @Test fun returningRepeatedCharactersAndDistractorsPreservesDistinctTokenIds() {
+        val repeated = SentenceOrderTask(listOf("看", "看"), setOf(0, 1),
+            listOf("0|看", "1|看", "x0|见"), "看看")
+        val state = SentenceSlots().insert("0|看", repeated).insert("x0|见", repeated)
+            .select(0, repeated).select(1, repeated)
+        assertEquals(listOf("1|看", "0|看", "x0|见"), state.availableTokens(repeated.tokens))
+    }
     @Test fun outOfOrderPlacementAndUndoFollowInsertionNotSentenceOrder() {
         var state = SentenceSlots().select(3, task).insert("3|茶", task)
         assertNull(state.active)

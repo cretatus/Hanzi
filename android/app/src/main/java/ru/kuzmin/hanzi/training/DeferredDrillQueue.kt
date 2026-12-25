@@ -8,6 +8,11 @@ data class DeferredDrillItem(val cardId: Long, val exerciseType: ExerciseType)
 /** Ordinary training waits for two other answers before checking a matching error. */
 data class OrdinaryMatchingRetry(val cardId: Long, val remainingAnswers: Int = 2)
 
+/** A card must pass a scored correction before any unscored guided practice. */
+data class CardCorrection(val cardId: Long, val exerciseType: ExerciseType, val guided: Boolean = false)
+
+fun correctionExercise(type: ExerciseType): ExerciseType = type.descriptor.correction
+
 fun shouldStartMatchingDrill(isPhraseTraining: Boolean, enabled: Boolean) = isPhraseTraining && enabled
 
 /** Reserve at most one place for the oldest ready retry, without resetting displaced cards. */
@@ -15,7 +20,7 @@ fun prioritizeMatchingRetryStack(stack: List<ScheduledCard>, candidates: Collect
     retries: List<OrdinaryMatchingRetry>, capacity: Int): List<ScheduledCard> {
     val states = candidates.associateBy { it.cardId }
     val ready = retries.firstOrNull { (it.remainingAnswers == 0 || stack.isEmpty()) &&
-        states[it.cardId]?.status == CardStatus.LEARNING } ?: return stack
+        states[it.cardId]?.let { card -> card.status == CardStatus.LEARNING && card.difficultUntil == 0L } == true } ?: return stack
     if (stack.any { it.cardId == ready.cardId }) return stack
     val result = stack.toMutableList()
     if (result.size >= capacity) {
@@ -35,7 +40,19 @@ data class DeferredDrillQueue(
     val seriesIds: List<Long>? = null,
     val seriesTotal: Int? = null,
     val ordinary: List<OrdinaryMatchingRetry> = emptyList(),
+    val corrections: List<CardCorrection> = emptyList(),
 ) {
+    fun recordCorrection(cardId: Long, type: ExerciseType): DeferredDrillQueue =
+        if(corrections.any { it.cardId==cardId }) this else copy(corrections=corrections+CardCorrection(cardId,correctionExercise(type)))
+
+    fun correctionAnswered(cardId: Long, correct: Boolean, needsGuided: Boolean): DeferredDrillQueue {
+        if(corrections.firstOrNull()?.cardId!=cardId || !correct) return this
+        return if(needsGuided) copy(corrections=listOf(corrections.first().copy(guided=true))+corrections.drop(1))
+        else finishCorrection(cardId)
+    }
+
+    fun finishCorrection(cardId: Long): DeferredDrillQueue = copy(corrections=corrections.filterNot { it.cardId==cardId },
+        ordinary=ordinary.filterNot { it.cardId==cardId })
     fun recordOrdinaryMatchingFailure(cardId: Long): DeferredDrillQueue {
         val existing = ordinary.indexOfFirst { it.cardId == cardId }
         val retry = OrdinaryMatchingRetry(cardId)

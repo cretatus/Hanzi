@@ -53,7 +53,10 @@ internal fun HanziDatabase.cardMastery(cardId: Long, pendingAnswer: Pair<Exercis
         ExerciseType.AUDIO_TO_HANZI, ExerciseType.AUDIO_TO_TRANSLATION,
         ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH,
     )
-    if (canBuildToneExercise(card.pinyin)) types += ExerciseType.HANZI_TO_TONES
+    if (canBuildToneExercise(card.pinyin)) {
+        types += ExerciseType.HANZI_TO_TONES
+        if (toneGridUnlocked(cardId) && ru.kuzmin.hanzi.canBuildToneGrid(card,consolidationContext)) types += ExerciseType.HANZI_TO_TONE_GRID
+    }
     if (ru.kuzmin.hanzi.training.canAssembleWord(cardHanziKey(card.hanzi))) types += ExerciseType.WORD_ASSEMBLY
     if (writing.isNotEmpty()) types += ExerciseType.WRITE_HANZI
     if (phrases.isNotEmpty()) types += setOf(ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_STEPS)
@@ -62,6 +65,7 @@ internal fun HanziDatabase.cardMastery(cardId: Long, pendingAnswer: Pair<Exercis
         val prepared = phrase.exerciseData.keys + phrase.cardExerciseData[phraseAssemblyCardKey(card)].orEmpty().keys
         types += prepared.intersect(phrase.exerciseTypes)
     }
+    types += consolidationCache.masteryTypes[cardId].orEmpty().intersect(ru.kuzmin.hanzi.training.keyboardTypes + ExerciseType.HANZI_COMPONENTS)
     val results = readableDatabase.rawQuery("""
         SELECT a.exercise_type, a.is_correct FROM training_answers a
         JOIN (SELECT MAX(id) id FROM training_answers WHERE card_id=? GROUP BY exercise_type) last ON last.id=a.id

@@ -1,0 +1,54 @@
+package ru.kuzmin.hanzi.training
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class KeyboardAndDifficultQueueTest {
+    @Test fun correctionsAlternateScoredAndGuidedPerCard() {
+        val type=ru.kuzmin.hanzi.data.ExerciseType.WORD_MATCH
+        var q=DeferredDrillQueue().recordCorrection(1,type).recordCorrection(2,type).recordCorrection(1,type)
+        assertEquals(listOf(1L,2L),q.corrections.map { it.cardId })
+        assertFalse(q.corrections.first().guided)
+        q=q.correctionAnswered(1,false,true)
+        assertFalse(q.corrections.first().guided)
+        q=q.correctionAnswered(1,true,true)
+        assertTrue(q.corrections.first().guided)
+        q=q.finishCorrection(1)
+        assertEquals(2L,q.corrections.first().cardId)
+        assertFalse(q.corrections.first().guided)
+        q=q.correctionAnswered(2,true,false)
+        assertTrue(q.corrections.isEmpty())
+    }
+    @Test fun gridUnlockRequiresThreeConsecutiveSimpleToneAnswers() {
+        assertFalse(toneGridUnlocked(listOf(true,true)))
+        assertFalse(toneGridUnlocked(listOf(true,false,true,true)))
+        assertTrue(toneGridUnlocked(listOf(true,true,true)))
+        assertTrue(toneGridUnlocked(listOf(false,true,true,true)))
+    }
+    @Test fun keyboardAnswersKeepToneAndUmlaut() {
+        assertEquals(keyboardAnswerKey("nǐ hǎo",true), keyboardAnswerKey("nǐhǎo",true))
+        assertNotEquals(keyboardAnswerKey("lǜ",true), keyboardAnswerKey("lù",true))
+        assertNotEquals(keyboardAnswerKey("mā",true), keyboardAnswerKey("má",true))
+    }
+
+    @Test fun missingWordsIncreaseAndDecreaseWithinLimits() {
+        assertEquals(2,nextKeyboardGapCount(1,3,true))
+        assertEquals(3,nextKeyboardGapCount(3,3,true))
+        assertEquals(1,nextKeyboardGapCount(1,3,false))
+        assertEquals(2,nextKeyboardGapCount(3,3,false))
+    }
+
+    @Test fun difficultCardIsNotServedEarlyAndResumesWithPreservedHistory() {
+        val paused = ScheduledCard(1,status=CardStatus.LEARNING,cycleErrors=5,
+            totalErrors=12,reviewIntervalMillis=7_200_000,difficultUntil=1000)
+        val new = ScheduledCard(2)
+        val scheduler = CardScheduler(SchedulerConfig(workingStackSize=1))
+        assertEquals(listOf(2L),scheduler.buildWorkingStack(listOf(paused,new),999).map { it.cardId })
+        val returned = scheduler.buildWorkingStack(listOf(paused,new),1000,currentActiveIds=emptySet()).single()
+        assertEquals(1L,returned.cardId)
+        assertEquals(0,returned.cycleErrors)
+        assertEquals(12,returned.totalErrors)
+        assertEquals(7_200_000L,returned.reviewIntervalMillis)
+        assertEquals(0L,returned.difficultUntil)
+    }
+}

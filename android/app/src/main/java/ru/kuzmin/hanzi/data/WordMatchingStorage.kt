@@ -13,6 +13,7 @@ internal fun matchingBoardJson(board: WordMatchingBoard?, queue: PhraseMatchingQ
     retryPhraseId?.let { root.put("retryPhrase", it) }
     board?.let { root.put("words", JSONArray(it.wordOrder)).put("translations", JSONArray(it.translationOrder))
         .put("matched", JSONArray(it.matched.toList()))
+        .put("leftLayout",JSONArray(it.leftLayout)).put("rightLayout",JSONArray(it.rightLayout))
         .put("balanceEvents", JSONArray().apply { it.balanceEvents.forEach { event ->
             put(JSONObject().put("left", event.left).put("right", event.right)
                 .put("leftLost", event.leftLost).put("rightLost", event.rightLost).put("correct", event.correct))
@@ -58,5 +59,7 @@ internal fun parseMatchingBoard(json: String): WordMatchingBoard? = runCatching 
             item.optBoolean("correct", left == right))
     } }.orEmpty()
     WordMatchingBoard(ids("words"), ids("translations"), matched, events,
-        root.optBoolean("balanceHistoryIncomplete", !root.has("balanceEvents"))).takeIf { it.valid() }
+        root.optBoolean("balanceHistoryIncomplete", !root.has("balanceEvents")),
+        if(root.has("leftLayout")) ids("leftLayout") else emptyList(),
+        if(root.has("rightLayout")) ids("rightLayout") else emptyList()).takeIf { it.valid() }
 }.getOrNull()

@@ -110,9 +110,8 @@ fun HanziDatabase.recordStudyAnswer(id: Long, correct: Boolean, type: ExerciseTy
     val stored = getScheduledCardsByIds(listOf(id)).single()
     require(stored.status != CardStatus.NEW || allowNewPhraseWord) { "Новые карточки не вводятся этой тренировкой" }
     val old = prepareConsolidation(if(stored.status == CardStatus.NEW) scheduler.beginCycle(stored) else stored)
-    val next = if(diagnostic && old.isAvailableForVoluntaryReview(now)) scheduler.answerVoluntaryReview(old, correct, now)
-        else if(old.status == CardStatus.LEARNING && individual) answerIndividual(scheduler,old,correct,now,type)
-        else scheduler.answerPhraseMatching(old, correct, now)
+    val next = calculateCardAnswer(scheduler,old,correct,now,type,
+        mode=if(diagnostic) CardAnswerMode.DIAGNOSTIC else CardAnswerMode.STUDY,individual=individual)
     saveScheduledCards(listOf(next)); recordAnswer(id, correct, exerciseType=type.name, attemptKey=key)
     return next
 }

@@ -44,9 +44,12 @@ class SentenceSlotsUiInstrumentedTest {
         val spoken=mutableListOf<String>()
         val credits=mutableListOf<Int>()
         rule.runOnUiThread { rule.activity.setContent { HanziTheme { Column {
-            StudyWritingExercise(q,char,revision,true,{ spoken+=it },onCompleted={ credits+=it })
+            key(revision) {
+                ExerciseAnswerBody(q,null,SentenceSlots(),{},onAnswer={},pronounce={ spoken+=it },
+                    soundEnabled=true,writingCharacter=char,onWritingCompleted={ credits+=it })
+            }
         } } } }
-        rule.onNodeWithTag("study.writing.replay").performClick()
+        rule.onNodeWithTag("training.prompt.replay").performClick()
         rule.runOnIdle { assertEquals(listOf("甲乙"),spoken) }
         rule.onNodeWithText("Пропустить").performClick().assertDoesNotExist()
         rule.runOnIdle { assertEquals(listOf(-2),credits); revision++ }

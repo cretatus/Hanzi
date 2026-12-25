@@ -2,6 +2,52 @@ package ru.kuzmin.hanzi.training
 
 import kotlin.random.Random
 
+internal data class ToneSyllable(val plain: String, val correctTone: Int) {
+    fun marked(tone: Int): String {
+        if (tone == 0) return plain
+        val index = plain.indexOf('a').takeIf { it >= 0 } ?: plain.indexOf('e').takeIf { it >= 0 }
+            ?: plain.indexOf("ou").takeIf { it >= 0 } ?: plain.indexOfLast { it in "aeiouü" }
+        return if (index >= 0) plain.replaceRange(index,index+1,renderTone(plain[index],tone)) else plain
+    }
+}
+
+/** Tone keys act on the preceding syllable, not on all text in the field. */
+internal fun applyKeyboardTone(text: String, tone: Int): String {
+    val end = text.length
+    val start = text.indexOfLast { it.isWhitespace() || it == '\'' || it == '’' } + 1
+    val syllable = text.substring(start,end).lowercase().replace('v','ü').replace("u:","ü")
+    if(syllable.none { plainPinyinLetter(it) in "aeiouü" }) return text
+    return text.take(start) + ToneSyllable(syllable.map(::plainPinyinLetter).joinToString(""),0).marked(tone)
+}
+
+/** Use the catalogue's real syllables to split compact pinyin; ambiguous parses fall back to choices. */
+internal fun toneGridSyllables(pinyin: String, characterCount: Int, readings: Collection<String>): List<ToneSyllable>? {
+    fun normalized(text: String) = java.text.Normalizer.normalize(text.lowercase().trim(), java.text.Normalizer.Form.NFC)
+    fun parse(text: String): ToneSyllable? {
+        val marks = text.mapNotNull(::toneOf).filter { it > 0 }
+        val plain = text.map(::plainPinyinLetter).joinToString("")
+        if (marks.size > 1 || plain.none { it in "aeiouü" } || plain.any { it !in 'a'..'z' && it != 'ü' }) return null
+        return ToneSyllable(plain, marks.singleOrNull() ?: 0)
+    }
+    val syllables = readings.mapNotNull { parse(normalized(it))?.plain }.toSet()
+    val parts = normalized(pinyin).split(Regex("[\\s'’]+")).filter(String::isNotBlank)
+    if (parts.size == characterCount) return parts.map { parse(it)?.takeIf { part -> part.plain in syllables } ?: return null }
+    if (parts.size != 1 || characterCount !in 1..12) return null
+    val text = parts.single()
+    val solutions = mutableListOf<List<ToneSyllable>>()
+    fun split(offset: Int, result: List<ToneSyllable>) {
+        if (solutions.size > 1) return
+        if (offset == text.length) { if (result.size == characterCount) solutions += result; return }
+        if (result.size >= characterCount) return
+        for (end in offset+1..minOf(text.length,offset+6)) {
+            val syllable = parse(text.substring(offset,end)) ?: continue
+            if (syllable.plain in syllables) split(end,result+syllable)
+        }
+    }
+    split(0,emptyList())
+    return solutions.singleOrNull()
+}
+
 /** Repair deliberately compares tone patterns across one or several syllables. */
 internal fun repairToneOptions(pinyin: String,random: Random=Random.Default): List<String> {
     val correct=pinyin.trim()
@@ -51,6 +97,9 @@ internal fun canBuildToneExercise(pinyin: String): Boolean =
         plainPinyinLetter(character) in setOf('a', 'e', 'i', 'o', 'u', 'ü') &&
             toneOf(character) in 1..4
     } && toneOptions(pinyin).size == 5
+
+/** Only consecutive successful single-syllable tone choices unlock the grid. */
+internal fun toneGridUnlocked(history: List<Boolean>): Boolean = history.windowed(3).any { it.all { correct -> correct } }
 
 /** Number of tone-mark positions that differ, or null if the spelling changed. */
 internal fun toneDifferenceCount(first: String, second: String): Int? {

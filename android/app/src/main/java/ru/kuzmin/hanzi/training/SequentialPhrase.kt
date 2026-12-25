@@ -8,7 +8,10 @@ import ru.kuzmin.hanzi.data.cardReadingKey
 
 /** Record each choice, including repeated words and both counters lost on an error. */
 fun sequentialPhraseBalanceEvent(target: Long, choice: Long, counts: Map<Long, Int>): MatchingBalanceEvent =
-    if (target == choice) MatchingBalanceEvent(target, choice)
+    sequentialPhraseBalanceEvent(target,choice,counts,emptySet())
+
+fun sequentialPhraseBalanceEvent(target: Long, choice: Long, counts: Map<Long, Int>, learned: Set<Long>): MatchingBalanceEvent =
+    if (target == choice) MatchingBalanceEvent(target, choice, correctCredit = if (target in learned) 0 else 1)
     else MatchingBalanceEvent(target, choice, counts[target]?.coerceAtLeast(0) ?: 0,
         counts[choice]?.coerceAtLeast(0) ?: 0)
 

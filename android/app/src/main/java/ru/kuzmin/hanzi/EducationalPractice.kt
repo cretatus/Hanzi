@@ -1,0 +1,109 @@
+package ru.kuzmin.hanzi
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import ru.kuzmin.hanzi.data.*
+import ru.kuzmin.hanzi.training.*
+import ru.kuzmin.hanzi.ui.tr
+import ru.kuzmin.hanzi.ui.HandwrittenHanziFont
+import kotlin.random.Random
+
+internal fun componentAssemblyQuestion(card: HanziCard, parts: Map<String,HanziParts>): TrainingQuestion? {
+    val entry = card.hanzi.mapNotNull { parts[it.toString()] }.filter { it.reliable && it.leaves.size >= 2 }.randomOrNull() ?: return null
+    val extras = (parts.values.flatMap { it.leaves } + ('\u31c0'..'\u31e3').map(Char::toString))
+        .distinct().filterNot { it in entry.leaves }.shuffled().take(10)
+    val task = SentenceOrderTask(entry.leaves,entry.leaves.indices.toSet(),
+        (entry.leaves.mapIndexed { i,s -> "$i|$s" } + extras.mapIndexed { i,s -> "x$i|$s" }).shuffled(),entry.decomposition)
+    return TrainingQuestion(card,ExerciseType.HANZI_COMPONENTS,entry.hanzi,entry.hanzi,emptyList(),
+        orderingTokens=task.tokens,orderingAnswerSize=task.answerSize,sentenceOrderTask=task)
+}
+
+@Composable
+internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, writing: WritingCharacter?,
+    soundEnabled: Boolean, pronounce: (String)->Unit, onDone: ()->Unit, onBack: ()->Unit,
+    hanziFontMode: HanziFontMode = HanziFontMode.MIXED) {
+    // The question and all input controls are the same as in ordinary training.
+    // Only the result policy differs: practice never grants or removes points.
+    val writingPrompt = tr("Перевод: ${card.translation}", "Translation: ${card.translation}") + "\n" + card.pinyin
+    val wordPrompt = tr("Перевод: ${question?.question.orEmpty()}", "Translation: ${question?.question.orEmpty()}")
+    val exercise = remember(card, question, writing, writingPrompt, wordPrompt) {
+        if (writing != null) TrainingQuestion(
+            card, ExerciseType.WRITE_HANZI,
+            writingPrompt,
+            card.hanzi, emptyList(), WritingPromptSource.TRANSLATION,
+            writingHanzi = writing.hanzi,
+            writingCharacterIndex = card.hanzi.indexOf(writing.hanzi),
+            writingCharacterTotal = cardHanziKey(card.hanzi).length,
+            writingRequiredTailStrokes = writing.strokes.size,
+        ) else if (question?.type == ExerciseType.WORD_ASSEMBLY) question.copy(
+            question = wordPrompt)
+        else question
+    }
+    var revision by remember(card.id, exercise) { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        PracticeHeader(tr("Обучающее упражнение", "Guided practice"), onBack)
+        if (exercise == null) {
+            Spacer(Modifier.weight(1f))
+            OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(tr("Пропустить", "Skip")) }
+        } else key(exercise, revision) {
+            var selected by remember { mutableStateOf<String?>(null) }
+            var slots by remember { mutableStateOf(SentenceSlots()) }
+            var writingCredit by remember { mutableIntStateOf(0) }
+            val correct = selected == exercise.correctAnswer
+            val wordFontAllowed = exercise.type !in setOf(ExerciseType.WRITE_HANZI, ExerciseType.SENTENCE_ORDER)
+            val handwritten = remember(hanziFontMode) {
+                wordFontAllowed && handwrittenHanzi(hanziFontMode,
+                    hanziFontMode != HanziFontMode.MIXED || card.correctAnswers > 0, Random.nextBoolean())
+            }
+            val wordFont = if (!wordFontAllowed) null else if (handwritten) HandwrittenHanziFont else FontFamily.Default
+            if (exercise.type != ExerciseType.WRITE_HANZI && exercise.type != ExerciseType.WORD_ASSEMBLY) {
+                Text(tr("Перевод: ${card.translation}", "Translation: ${card.translation}"),
+                    style = MaterialTheme.typography.titleLarge)
+            }
+            val answer: (String) -> Unit = { value ->
+                if (selected == null) {
+                    selected = value
+                    if (soundEnabled && exercise.type == ExerciseType.HANZI_TO_TONE_GRID) pronounce(card.hanzi)
+                }
+            }
+            ExerciseAnswerBody(
+                exercise, selected, slots, { slots = it },
+                onAnswer = answer, pronounce = pronounce, soundEnabled = soundEnabled,
+                wordFont = wordFont, handwrittenWord = handwritten, wordFontAllowed = wordFontAllowed,
+                writingCharacter = writing, guided = true,
+                onWritingCompleted = { credit ->
+                    writingCredit = credit
+                    if (credit == -2) onDone()
+                    else answer(if (credit != 0) exercise.correctAnswer else "__writing_failed__")
+                },
+            )
+            ExerciseResultLine(exercise, selected, writingCredit, guided = true)
+            ExerciseAssemblyFooter(exercise, selected, slots, { slots = it }, answer)
+            if (selected != null) {
+                if (correct) Button(onClick = onDone,
+                    modifier = Modifier.fillMaxWidth().testTag("training.educational.next")) { Text(tr("Далее", "Next")) }
+                else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onDone, modifier = Modifier.weight(1f)) { Text(tr("Пропустить", "Skip")) }
+                    Button(onClick = { revision++ }, modifier = Modifier.weight(1f)) { Text(tr("Повторить", "Retry")) }
+                }
+            } else if (writing == null) OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
+                Text(tr("Пропустить", "Skip"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PracticeHeader(title: String,onBack: ()->Unit) {
+    Row(Modifier.fillMaxWidth().height(40.dp),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        ExerciseBackButton(onBack,Modifier.width(64.dp).testTag("training.back"),compact=true)
+        Text(title,style=MaterialTheme.typography.titleSmall,modifier=Modifier.weight(1f))
+    }
+}

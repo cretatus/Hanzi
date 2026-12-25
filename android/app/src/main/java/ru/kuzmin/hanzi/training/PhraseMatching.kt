@@ -116,12 +116,15 @@ private fun matchingCardsConflict(first: HanziCard, second: HanziCard) =
 
 /** Add padding once, distribute it evenly across fields, then shuffle each field. */
 fun balancedPhraseMatchingCards(required: List<HanziCard>, fillers: List<HanziCard>,
-    random: Random = Random.Default): List<HanziCard> {
+    random: Random = Random.Default): List<HanziCard> = balancedPhraseMatchingCards(required,fillers,random,WORD_MATCHING_PAIR_COUNT)
+
+fun balancedPhraseMatchingCards(required: List<HanziCard>, fillers: List<HanziCard>,
+    random: Random = Random.Default, pairCount: Int): List<HanziCard> {
     val words = required.distinctBy(::phraseMatchingWordKey)
     if (words.isEmpty()) return emptyList()
-    val fieldCount = (words.size + WORD_MATCHING_PAIR_COUNT - 1) / WORD_MATCHING_PAIR_COUNT
+    val fieldCount = (words.size + pairCount - 1) / pairCount
     val padding = mutableListOf<HanziCard>()
-    val missing = fieldCount * WORD_MATCHING_PAIR_COUNT - words.size
+    val missing = fieldCount * pairCount - words.size
     fillers.distinctBy { it.id }.forEach { card ->
         if (padding.size < missing && card.id !in words.map { it.id } && card.translation.isNotBlank() &&
             (words + padding).none { matchingCardsConflict(it, card) }) padding += card
@@ -130,7 +133,7 @@ fun balancedPhraseMatchingCards(required: List<HanziCard>, fillers: List<HanziCa
     val order = fields.indices.shuffled(random)
     padding.shuffled(random).forEachIndexed { index, card -> fields[order[index % fieldCount]] += card }
     val shuffledWords = words.shuffled(random).iterator()
-    fields.forEach { field -> while (field.size < WORD_MATCHING_PAIR_COUNT && shuffledWords.hasNext()) field += shuffledWords.next() }
+    fields.forEach { field -> while (field.size < pairCount && shuffledWords.hasNext()) field += shuffledWords.next() }
     return fields.flatMap { it.shuffled(random) }
 }
 

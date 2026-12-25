@@ -9,6 +9,34 @@ import ru.kuzmin.hanzi.training.*
 import java.security.MessageDigest
 
 class WordMatchingInstrumentedTest {
+    @Test fun distractorsAreLearnedCardsAndLoseBothCardsProgress() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            val set = db.createSet("Distractors ${System.nanoTime()}", "")
+            val ids = (0..13).map { db.addCard(set, (0x4e00+it).toChar().toString(), "test$it", "unique $it", "") }
+            val now = System.currentTimeMillis()
+            db.saveScheduledCards(db.getScheduledCardsByIds(ids).map { card ->
+                if(card.cardId in ids.drop(6).take(4)) card.copy(status=CardStatus.REVIEW_WAITING,nextReviewAt=now+3600000,reviewIntervalMillis=3600000)
+                else card.copy(status=CardStatus.LEARNING,cycleCorrect=3,globalCorrectStreak=3)
+            })
+            val cards = db.getCardsByIds(ids)
+            val board = db.addMatchingDistractors(makeWordMatchingBoard(cards.filter { it.id in ids.take(6) }),cards,false,2)
+            assertEquals(8,board.leftOrder.size)
+            val learned = learnedMatchingWordIds(db.getScheduledCardsByIds(board.displayIds),now)
+            assertTrue(learned.containsAll(board.displayIds.toSet()-board.wordOrder.toSet()))
+            val left = board.leftOrder.first { it !in board.wordOrder }
+            val right = board.rightOrder.first { it !in board.wordOrder }
+            for(type in listOf(ExerciseType.WORD_MATCH,ExerciseType.WORD_PINYIN_MATCH)) {
+                db.saveScheduledCards(db.getScheduledCardsByIds(listOf(left,right)).map { it.copy(cycleCorrect=3,globalCorrectStreak=3) })
+                val changed = db.recordWordMatchingPair(left,right,CardScheduler(),now,exerciseType=type)
+                assertEquals(2,changed.size)
+                assertTrue(changed.all { it.cycleCorrect==0 && it.globalCorrectStreak==0 })
+                assertTrue(listOf(left,right).all { id -> db.getCardLearningDetails(id).exerciseStats.any { it.exerciseType==type.name && it.errors==1 } })
+            }
+        } finally { sql.endTransaction(); db.close() }
+    }
     @Test fun matchingBalanceAndLegacyFieldsSurviveSerializationAndRemapping() {
         val initial = WordMatchingBoard(listOf(1L, 2L), listOf(2L, 1L))
             .answerWithBalance(1, 2, mapOf(1L to 3, 2L to 2))

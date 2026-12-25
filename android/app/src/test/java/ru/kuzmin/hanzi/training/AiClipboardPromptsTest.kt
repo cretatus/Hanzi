@@ -29,6 +29,8 @@ class AiClipboardPromptsTest {
     @Test fun customTemplatesReplaceEveryMarkerOrAppendExpressions() {
         assertEquals("A茶B茶", renderAiPrompt("A{expressions}B{expressions}", "茶"))
         assertEquals("Объясни\n\nВыражения:\n茶", renderAiPrompt("Объясни", "茶"))
+        val context = AiAnswerContext(tags = mapOf("translation" to "чай"))
+        assertEquals("чай / {unknown} / 茶", renderCustomAiPrompt("{translation} / {unknown} / {expressions}", "茶", context))
     }
     @Test fun wordsAndShownOptionsAreQuotedImportCompatibleRowsWithoutDuplicates() {
         val card = HanziCard(1, "茶", "chá", "чай; «чай» и \"tea\"")

@@ -332,9 +332,16 @@ class ConsolidationInstrumentedTest {
         assertEquals(0,returned.todayTimersRemaining)
         assertEquals(initial.monthTimersExpired+2,returned.monthTimersExpired)
         assertEquals(setOf(a,b),db.getDailyWordProgress(now).expired)
+        // Simulate records created before explicit loss markers existed.
+        db.writableDatabase.execSQL("DELETE FROM card_timer_history WHERE started_at=0 AND due_at=?",arrayOf(now))
+        assertEquals(returned.todayTimersExpired,db.getDashboardStats().todayTimersExpired)
+        assertEquals(returned.monthTimersExpired,db.getDashboardStats().monthTimersExpired)
+        assertEquals(setOf(a,b),db.getDailyWordProgress(now).expired)
         // A second error while already yellow and a manual deferral do not add losses.
         val yellow = db.getScheduledCardsByIds(listOf(a)).single()
         db.saveScheduledCards(listOf(scheduler.answer(yellow,false,now),green(c,tomorrow+3000)))
+        // Even a nearby incorrect answer is not evidence of a loss if a timer was rescheduled.
+        db.recordAnswer(c,false,exerciseType=ExerciseType.HANZI_TO_TRANSLATION.name)
         assertEquals(setOf(a,b),db.getDailyWordProgress(now).expired)
         clock.advanceBy(2000)
         assertEquals(returned.todayTimersExpired,db.getDashboardStats().todayTimersExpired)

@@ -131,7 +131,14 @@ class LearningSimulationTest {
         val report = simulation.run(days = 730, answersPerSession = 90)
         println("HSK-1 two-year baseline: states=${report.statusCounts}; allMasteredDay=${report.allCardsMasteredAtMillis?.div(24L * hour)}")
 
-        assertTrue(report.statusCounts.getValue(CardStatus.MASTERED) > 0)
+        // MASTERED is a legacy import state. Long-term mastery now keeps an annual timer.
+        val finalCards = simulation.cardStates()
+        assertEquals(0, report.statusCounts.getValue(CardStatus.MASTERED))
+        assertTrue(finalCards.any { it.status == CardStatus.REVIEW_WAITING &&
+            it.reviewIntervalMillis == ANNUAL_REVIEW_INTERVAL_MILLIS })
+        assertTrue(finalCards.all { it.reviewIntervalMillis <= ANNUAL_REVIEW_INTERVAL_MILLIS })
+        assertTrue(report.events.any { it.wasDueReview && it.answeredAtMillis >
+            checkNotNull(report.allCardsCompletedInitialCycleAtMillis) })
         assertTrue(report.statusCounts.getValue(CardStatus.REVIEW_WAITING) > 0)
         assertEquals(300, report.statusCounts.values.sum())
     }

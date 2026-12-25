@@ -6,6 +6,29 @@ import ru.kuzmin.hanzi.training.rotationOrdinals
 
 internal data class RotationHistory(val answers: List<RotationAnswer>, val currentOrdinal: Long)
 
+internal fun HanziDatabase.toneGridUnlocked(cardId: Long): Boolean = readableDatabase.rawQuery(
+    "SELECT is_correct FROM training_answers WHERE card_id=? AND exercise_type='HANZI_TO_TONES' ORDER BY id DESC",
+    arrayOf(cardId.toString()),
+).use { cursor -> ru.kuzmin.hanzi.training.toneGridUnlocked(buildList { while(cursor.moveToNext()) add(cursor.getInt(0)!=0) }) }
+
+/** A success belongs to a single card cycle; content keys survive dictionary ID changes. */
+internal fun HanziDatabase.assemblyCycleSuccesses(card: HanziCard, cycle: Long): Set<String> {
+    val value = studyValue("assembly-cycle:" + rotationAnchorKey(card)) ?: return emptySet()
+    return runCatching {
+        val json = org.json.JSONObject(value)
+        if (json.optLong("cycle", -1L) != cycle) emptySet() else {
+            val phrases = json.getJSONArray("phrases")
+            (0 until phrases.length()).mapTo(mutableSetOf()) { phrases.getString(it) }
+        }
+    }.getOrDefault(emptySet())
+}
+
+internal fun HanziDatabase.recordAssemblyCycleSuccess(card: HanziCard, cycle: Long, phrase: DictionaryPhrase) {
+    val phrases = assemblyCycleSuccesses(card, cycle) + phraseContentKey(phrase.content)
+    saveStudyValue("assembly-cycle:" + rotationAnchorKey(card), org.json.JSONObject()
+        .put("cycle", cycle).put("phrases", org.json.JSONArray(phrases.toList())).toString())
+}
+
 /** Stable across backup imports that assign a different numeric card ID. */
 internal fun rotationAnchorKey(card: HanziCard): String = java.util.Base64.getUrlEncoder().withoutPadding()
     .encodeToString((cardHanziKey(card.hanzi) + "\u0000" + cardReadingKey(card.pinyin)).toByteArray(Charsets.UTF_8))

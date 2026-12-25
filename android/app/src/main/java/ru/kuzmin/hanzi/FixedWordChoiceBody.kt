@@ -34,11 +34,13 @@ import ru.kuzmin.hanzi.ui.*
 internal fun FixedWordChoiceBody(question: TrainingQuestion, checked: String?, feedback: HanziCard,
     wordFont: FontFamily?, handwritten: Boolean, soundEnabled: Boolean,
     onAnswer: (String) -> Unit, pronounce: (String) -> Unit, modifier: Modifier = Modifier) {
+    if (question.type == ExerciseType.HANZI_TO_TONE_GRID &&
+        ToneGridAnswerField(question, checked, soundEnabled, onAnswer, pronounce, modifier)) return
     var readingPart by remember(question) { mutableStateOf<Pair<Int, Boolean>?>(null) }
     var readingPrompt by remember(question) { mutableStateOf(false) }
     var readingFeedback by remember(question) { mutableStateOf<String?>(null) }
     val audio = question.type in setOf(ExerciseType.AUDIO_TO_HANZI, ExerciseType.AUDIO_TO_TRANSLATION)
-    val hanziPrompt = question.type in setOf(ExerciseType.HANZI_TO_TRANSLATION, ExerciseType.HANZI_TO_PINYIN, ExerciseType.HANZI_TO_TONES)
+    val hanziPrompt = question.type in setOf(ExerciseType.HANZI_TO_TRANSLATION, ExerciseType.HANZI_TO_PINYIN, ExerciseType.HANZI_TO_TONES, ExerciseType.HANZI_TO_TONE_GRID)
     BoxWithConstraints(modifier) {
         val minimumChoices = (48 * question.options.size + 6 * (question.options.size - 1).coerceAtLeast(0)).dp
         val upperHeight = (maxHeight - minimumChoices - 6.dp).coerceAtLeast(0.dp).coerceAtMost(224.dp)

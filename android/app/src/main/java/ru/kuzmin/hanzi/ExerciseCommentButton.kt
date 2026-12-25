@@ -3,6 +3,7 @@ package ru.kuzmin.hanzi
 import android.widget.Toast
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
@@ -17,12 +18,14 @@ import ru.kuzmin.hanzi.ui.tr
 import ru.kuzmin.hanzi.training.AiPromptTemplates
 import ru.kuzmin.hanzi.training.renderAiPrompt
 import ru.kuzmin.hanzi.training.AiAnswerContext
+import ru.kuzmin.hanzi.training.renderCustomAiPrompt
 
 @Composable
 internal fun ExerciseCommentButton(templates: AiPromptTemplates = AiPromptTemplates(),
     answerContext: (() -> AiAnswerContext)? = null, expressions: () -> String) {
     val context = LocalContext.current
     val copiedMessage = tr("Промпт скопирован", "Prompt copied")
+    val copyErrorMessage = tr("Не удалось скопировать промпт", "Could not copy prompt")
     var expanded by remember { mutableStateOf(false) }
     fun copyText(value: String) {
         expanded = false
@@ -30,7 +33,14 @@ internal fun ExerciseCommentButton(templates: AiPromptTemplates = AiPromptTempla
             .setPrimaryClip(ClipData.newPlainText("Hanzi", value))
         Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
     }
-    fun copy(template: String) = copyText(renderAiPrompt(template, expressions()))
+    fun copySafely(prompt: () -> String) {
+        try { copyText(prompt()) } catch (error: Exception) {
+            expanded = false
+            Log.e("HanziAiPrompt", "Could not prepare or copy prompt", error)
+            Toast.makeText(context, copyErrorMessage, Toast.LENGTH_LONG).show()
+        }
+    }
+    fun copy(template: String) = copySafely { renderAiPrompt(template, expressions(), answerContext?.invoke()) }
     Box {
         OutlinedButton(onClick = { expanded = true }, modifier = Modifier.size(34.dp).testTag("training.ai"),
             shape = CircleShape, contentPadding = PaddingValues(0.dp)) { Text("AI") }
@@ -42,11 +52,16 @@ internal fun ExerciseCommentButton(templates: AiPromptTemplates = AiPromptTempla
             answerContext?.let { provider ->
                 val info = provider()
                 DropdownMenuItem(text={ Text("В чём ошибка") },modifier=Modifier.testTag("training.ai.error"),
-                    onClick={ copyText(renderAiPrompt(templates.error,provider().answer)) })
+                    onClick={ copySafely { provider().let { renderAiPrompt(templates.error,it.answer,it) } } })
                 if(info.cardOnly) DropdownMenuItem(text={ Text("Как запомнить") },modifier=Modifier.testTag("training.ai.memory"),
-                    onClick={ copyText(renderAiPrompt(templates.memory,provider().hanzi)) })
+                    onClick={ copySafely { provider().let { renderAiPrompt(templates.memory,it.hanzi,it) } } })
                 if(info.hanzi.isNotBlank()) DropdownMenuItem(text={ Text("Только иероглифы") },modifier=Modifier.testTag("training.ai.hanzi"),
-                    onClick={ copyText(provider().hanzi) })
+                    onClick={ copySafely { provider().hanzi } })
+            }
+            templates.custom.filter { it.title.isNotBlank() && it.template.isNotBlank() }.forEach { item ->
+                DropdownMenuItem(text = { Text(item.title) }, onClick = {
+                    copySafely { renderCustomAiPrompt(item.template, expressions(), answerContext?.invoke()) }
+                })
             }
         }
     }

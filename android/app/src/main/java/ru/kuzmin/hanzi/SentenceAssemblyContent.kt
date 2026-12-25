@@ -33,7 +33,7 @@ internal fun SentenceAssemblyContent(question: TrainingQuestion,slots: SentenceS
         modifier=Modifier.fillMaxWidth().padding(vertical=8.dp).testTag("training.order.template"),
         style=MaterialTheme.typography.titleLarge.copy(fontSize=22.sp,textAlign=TextAlign.Center))
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()) {
-        question.orderingTokens.filterNot { it in slots.chosen }.forEach { token ->
+        slots.availableTokens(question.orderingTokens).forEach { token ->
             OutlinedButton(onClick={ onChange(slots.insert(token,task)); if(question.type!=ExerciseType.SENTENCE_TRANSLATION) pronounce(token.substringAfter('|')) },
                 enabled=selected==null,modifier=Modifier.testTag("training.order.token.${token.substringBefore('|')}")) {
                 Text(token.substringAfter('|'),fontSize=20.sp)

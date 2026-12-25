@@ -35,7 +35,8 @@ class HanziUiScenarioTest {
 
     @Test fun learningModeCanBeOpenedAndCancelled() {
         composeRule.onNodeWithTag("home.learningMode").performClick()
-        nodeWithAnyText("Порядок изучения", "Study order").assertIsDisplayed()
+        nodeWithAnyText("Режим обучения", "Learning mode").assertIsDisplayed()
+        composeRule.onNodeWithTag("mode.studyShare").assertExists()
         composeRule.onNodeWithTag("mode.cancel").performScrollTo().performClick()
         nodeWithAnyText("Словари", "Dictionaries").assertIsDisplayed()
     }
@@ -85,20 +86,20 @@ class HanziUiScenarioTest {
         composeRule.onNodeWithTag("dialog.set.create").performClick()
         nodeWithAnyText(dictionaryName).assertIsDisplayed()
 
-        composeRule.onNodeWithTag("set.addCard").performClick()
-        composeRule.onNodeWithTag("dialog.card.hanzi").performTextInput("UI-card-${System.currentTimeMillis()}")
+        composeRule.onNodeWithTag("set.addCard").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dialog.card.hanzi").performTextInput("测试")
         composeRule.onNodeWithTag("dialog.card.pinyin").performTextInput("cè")
         composeRule.onNodeWithTag("dialog.card.translation").performTextInput("тест")
         composeRule.onNodeWithTag("dialog.card.save").performClick()
         // Saving returns to the dictionary page; subsequent import controls
         // prove that the dialog was closed and the page remained usable.
 
-        composeRule.onNodeWithTag("set.importList").performClick()
+        composeRule.onNodeWithTag("set.importList").performScrollTo().performClick()
         composeRule.onNodeWithTag("dialog.importList.cancel").performClick()
-        composeRule.onNodeWithTag("set.importText").performClick()
+        composeRule.onNodeWithTag("set.importText").performScrollTo().performClick()
         composeRule.onNodeWithTag("dialog.importText.close").performClick()
 
-        composeRule.onNodeWithTag("set.delete").performClick()
+        composeRule.onNodeWithTag("set.delete").performScrollTo().performClick()
         composeRule.onNodeWithTag("dialog.delete.confirm").performClick()
         nodeWithAnyText("Словари", "Dictionaries").assertIsDisplayed()
     }

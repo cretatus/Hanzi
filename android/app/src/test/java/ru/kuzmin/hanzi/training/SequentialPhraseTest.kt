@@ -8,6 +8,11 @@ import ru.kuzmin.hanzi.data.SequentialPhraseStep
 import ru.kuzmin.hanzi.data.cardHanziKey
 
 class SequentialPhraseTest {
+    @Test fun learnedCorrectAnswersDoNotIncreaseBalance() {
+        assertEquals(0,sequentialPhraseBalanceEvent(1,1,mapOf(1L to 5),setOf(1L)).change)
+        assertEquals(1,sequentialPhraseBalanceEvent(2,2,mapOf(2L to 3),setOf(1L)).change)
+        assertEquals(-8,sequentialPhraseBalanceEvent(1,2,mapOf(1L to 5,2L to 3),setOf(1L)).change)
+    }
     @Test fun optimizedSelectionPreservesSimilarityAndAvailability() {
         val pool = (0 until 150).map { i ->
             HanziCard((i + 1).toLong(), "学${(0x4e00 + i).toChar()}", "xué $i", "слово $i")

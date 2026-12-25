@@ -1,8 +1,14 @@
 package ru.kuzmin.hanzi
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import ru.kuzmin.hanzi.training.speechPlaybackPlan
+import java.util.Locale
 
 /** Both parts are queued together, so a newer QUEUE_FLUSH cancels the entire old request. */
 internal fun speakChinese(engine: TextToSpeech, text: String, warmupEnabled: Boolean, utteranceId: String): Boolean {
@@ -18,4 +24,65 @@ internal fun speakChinese(engine: TextToSpeech, text: String, warmupEnabled: Boo
         }
     }
     return true
+}
+
+/** One lifecycle and playback implementation for settings, training and reference dialogs. */
+internal class ChineseSpeechSession {
+    var engine by mutableStateOf<TextToSpeech?>(null)
+        internal set
+    var initialized by mutableStateOf(false)
+        internal set
+    var pending by mutableStateOf(false)
+        private set
+    private var activeId: String? = null
+
+    fun speak(text: String, warmup: Boolean): Boolean {
+        val current = engine ?: return false
+        val id = "hanzi-${System.nanoTime()}"
+        activeId = id
+        pending = true
+        return speakChinese(current,text,warmup,id).also { if(!it) finish(id) }
+    }
+
+    internal fun finish(id: String) {
+        if(id == activeId || id == "warmup-$activeId" && activeId != null) {
+            activeId = null
+            pending = false
+        }
+    }
+
+    internal fun dispose() { activeId=null; pending=false; engine=null }
+}
+
+@Composable
+internal fun rememberChineseSpeech(): ChineseSpeechSession {
+    val context = LocalContext.current.applicationContext
+    val voice = remember(context) { ChineseSpeechSession() }
+    DisposableEffect(context) {
+        val main = Handler(Looper.getMainLooper())
+        var disposed = false
+        var candidate: TextToSpeech? = null
+        candidate = TextToSpeech(context) { status ->
+            main.post {
+                if (!disposed) {
+                    val language = if(status==TextToSpeech.SUCCESS) candidate?.setLanguage(Locale.SIMPLIFIED_CHINESE) else null
+                    if(language!=null && language>=0) voice.engine=candidate
+                    voice.initialized=true
+                }
+            }
+        }
+        candidate?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+            override fun onDone(utteranceId: String?) {
+                // Warm-up is followed by audible playback; only the real utterance completes it.
+                if(utteranceId!=null && !utteranceId.startsWith("warmup-")) main.post { if(!disposed) voice.finish(utteranceId) }
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                if(utteranceId!=null) main.post { if(!disposed) voice.finish(utteranceId) }
+            }
+        })
+        onDispose { disposed=true; voice.dispose(); candidate?.stop(); candidate?.shutdown() }
+    }
+    return voice
 }

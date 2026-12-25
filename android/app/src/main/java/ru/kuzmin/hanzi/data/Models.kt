@@ -127,7 +127,12 @@ enum class ExerciseType(val title: String, val prompt: String) {
     MINI_TEXT("Мини-текст", "Прочитайте текст и выберите верное утверждение."),
     COLLOCATION("Словосочетание", "Выберите подходящее слово в выражении."),
     CONFUSABLE_WORDS("Похожие слова", "Выберите слово, которое подходит по смыслу."),
-    SENTENCE_ERROR("Поиск ошибки", "Выберите грамматически правильное предложение.");
+    SENTENCE_ERROR("Поиск ошибки", "Выберите грамматически правильное предложение."),
+    KEYBOARD_HANZI("Перевод → ввод иероглифов", "Введите китайское слово."),
+    KEYBOARD_PINYIN("Иероглиф → ввод пиньиня", "Введите пиньинь с тонами."),
+    KEYBOARD_PHRASE("Фраза → ввод пропусков", "Введите пропущенные слова."),
+    HANZI_COMPONENTS("Сборка иероглифа", "Соберите иероглиф из частей."),
+    HANZI_TO_TONE_GRID("Иероглиф → все тоны", "Выберите тоны всех слогов.");
 }
 
 enum class WritingPromptSource { PINYIN, TRANSLATION, AUDIO }
@@ -276,6 +281,10 @@ data class TrainingSettings(
     val aiPromptTemplates: ru.kuzmin.hanzi.training.AiPromptTemplates = ru.kuzmin.hanzi.training.AiPromptTemplates(),
     val dailyCorrectGoal: Int = 200,
     val includeUserPhrasesInMainTraining: Boolean = false,
+    val keyboardExercisesEnabled: Boolean = false,
+    val difficultErrorLimit: Int = 5,
+    val difficultDelayHours: Int = 1,
+    val matchingDistractorPairs: Int = 2,
 ) {
     // Kept for old callers/backups; dictionary order now determines the programme.
     val firstLearningHskLevel: Int get() = 1

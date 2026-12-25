@@ -21,10 +21,16 @@ import ru.kuzmin.hanzi.training.*
 import ru.kuzmin.hanzi.ui.HanziFontComparison
 import java.util.zip.GZIPInputStream
 
-internal data class HanziParts(val hanzi: String,val radical: String,val decomposition: String,val definition: String) {
-    val leaves: List<String> get() = decomposition.filter { it in '\u3400'..'\u9fff' || it in '\u2e80'..'\u2fdf' }.map(Char::toString)
+internal data class HanziParts(val hanzi: String,val radical: String,val decomposition: String,val definition: String,
+    val pinyin: List<String> = emptyList()) {
+    val leaves: List<String> get() = decomposition.filter { it in '\u3400'..'\u9fff' || it in '\u2e80'..'\u2fdf' || it in '\u31c0'..'\u31ef' }.map(Char::toString)
     val reliable: Boolean get() = decomposition.isNotEmpty() && decomposition.all {
-        it in '\u3400'..'\u9fff' || it in '\u2e80'..'\u2fff' } && leaves.isNotEmpty()
+        it in '\u3400'..'\u9fff' || it in '\u2e80'..'\u2fff' || it in '\u31c0'..'\u31ef' } && leaves.isNotEmpty()
+}
+internal fun componentSimilarity(first: HanziParts?, second: HanziParts?): Int {
+    if (first == null || second == null) return 0
+    return first.leaves.toSet().intersect(second.leaves.toSet()).size * 10 +
+        (if (first.radical.isNotBlank() && first.radical == second.radical) 5 else 0)
 }
 internal object ComponentData {
     @Volatile private var cached: Map<String,HanziParts>? = null
@@ -34,7 +40,10 @@ internal object ComponentData {
                 GZIPInputStream(context.assets.open("hanzi_components.json.gz")) }
             val root = JSONObject(input.bufferedReader().use { it.readText() })
             root.keys().asSequence().associateWith { key -> root.getJSONObject(key).let {
-                HanziParts(key,it.optString("radical"),it.optString("decomposition"),it.optString("definition").takeUnless { v -> v=="null" }.orEmpty())
+                val readings = it.optJSONArray("pinyin")?.let { values ->
+                    List(values.length()) { index -> values.optString(index) }
+                }.orEmpty()
+                HanziParts(key,it.optString("radical"),it.optString("decomposition"),it.optString("definition").takeUnless { v -> v=="null" }.orEmpty(),readings)
             } }.also { cached=it }
         }
     }
@@ -75,8 +84,11 @@ internal fun ComponentStudy(db: HanziDatabase,set: CardSet,onBack: () -> Unit) {
             correct to ((donors.filter { it.isNotBlank() && it!=correct && (kind!="component" || it !in entry.leaves) }.distinct().shuffled().take(4))+correct).shuffled()
         }
     }
-    val task = remember(entry,version) { entry?.takeIf { it.reliable && it.leaves.size>=2 }?.let { e ->
-        SentenceOrderTask(e.leaves,e.leaves.indices.toSet(),e.leaves.mapIndexed { i,s -> "$i|$s" }.shuffled(),e.decomposition) } }
+    val task = remember(entry,version,kind,data) { entry?.takeIf { kind == "assemble" && it.reliable && it.leaves.size>=2 }?.let { e ->
+        val extras = (data.values.flatMap { it.leaves } + ('\u31c0'..'\u31e3').map(Char::toString))
+            .distinct().filterNot { it in e.leaves }.shuffled().take(10)
+        SentenceOrderTask(e.leaves,e.leaves.indices.toSet(),(e.leaves.mapIndexed { i,s -> "$i|$s" } +
+            extras.mapIndexed { i,s -> "x$i|$s" }).shuffled(),e.decomposition) } }
     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick={ if(kind!=null || focused!=null) { kind=null; focused=null; selected=null; slots=SentenceSlots() } else onBack() }) { Text("‹ Назад") }
         Text("Ключи и компоненты",style=MaterialTheme.typography.headlineSmall)
@@ -101,8 +113,8 @@ internal fun ComponentStudy(db: HanziDatabase,set: CardSet,onBack: () -> Unit) {
                         pronounce={},speakFixedWords=false)
                     else Text(entry.decomposition,fontSize=30.sp)
                     FlowRow {
-                        task.tokens.forEach { token ->
-                            OutlinedButton(onClick={ slots=slots.insert(token,task) },enabled=selected==null && token !in slots.chosen) {
+                        slots.availableTokens(task.tokens).forEach { token ->
+                            OutlinedButton(onClick={ slots=slots.insert(token,task) },enabled=selected==null) {
                                 Text(token.substringAfter('|'),fontSize=28.sp)
                             }
                         }

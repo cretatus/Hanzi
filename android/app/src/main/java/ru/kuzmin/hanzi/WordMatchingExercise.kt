@@ -27,8 +27,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import ru.kuzmin.hanzi.data.HanziCard
+import ru.kuzmin.hanzi.data.addMatchingDistractors
 import ru.kuzmin.hanzi.training.*
 import ru.kuzmin.hanzi.ui.tr
 import ru.kuzmin.hanzi.ui.HandwrittenHanziFont
@@ -59,14 +62,21 @@ internal fun WordMatchingExercise(
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val byId = remember(cards) { cards.associateBy { it.id } }
-    val selectionCards = remember(cards, pinyinMode) { matchingSelectionCards(cards, pinyinMode) }
-    val candidates = remember(selectionCards, anchorId, requiredIds) {
-        if (requiredIds == null) wordMatchingCandidates(selectionCards, anchorId, preserveInputOrder = true) else
-            phraseMatchingCandidates(requiredIds.mapNotNull(byId::get), cards.filter { it.id !in requiredIds })
+    val savedDecoys = remember(board?.displayIds?.toSet(),cards) {
+        val missing=board?.displayIds.orEmpty().filterNot { id -> cards.any { it.id==id } }
+        if(missing.isEmpty()) emptyList() else database?.getCardsByIds(missing,database.getApplicationLanguage().code).orEmpty()
     }
-    val minimum = if (requiredIds == null) WORD_MATCHING_PAIR_COUNT else 1
+    val byId = remember(cards,savedDecoys) { (cards+savedDecoys).associateBy { it.id } }
+    val distractorPairs = remember(database) { if(database==null) 0 else database.getTrainingSettings()?.matchingDistractorPairs ?: 2 }
+    val targetCount = matchingTargetPairCount(distractorPairs)
+    val selectionCards = remember(cards, pinyinMode) { matchingSelectionCards(cards, pinyinMode) }
+    val candidates = remember(selectionCards, anchorId, requiredIds,targetCount) {
+        if (requiredIds == null) wordMatchingCandidates(selectionCards, anchorId, limit=targetCount,preserveInputOrder = true) else
+            phraseMatchingCandidates(requiredIds.mapNotNull(byId::get), cards.filter { it.id !in requiredIds },targetCount)
+    }
+    val minimum = if (requiredIds == null) targetCount else 1
     BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp).testTag("matching.screen")) {
+        val screenHeight = maxHeight
         val wordWidth = (maxWidth - 8.dp) * 0.38f
         val wordTextWidth = with(density) { (wordWidth - 8.dp - 22.dp).roundToPx().coerceAtLeast(1) }
         fun written(card: HanziCard) = card.hanzi.replace(Regex("(?<=\\p{IsHan})\\d+$"), "")
@@ -80,23 +90,29 @@ internal fun WordMatchingExercise(
         val fullWidth = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
         val instructionHeight = with(density) { maxOf(48.dp, measurer.measure(instruction, TextStyle(fontSize = 18.sp), constraints = Constraints(maxWidth = fullWidth)).size.height.toDp()) }
         val visible = candidates.size
-        if (requiredIds == null && board != null && board.wordOrder.size < WORD_MATCHING_PAIR_COUNT) {
+        if (requiredIds == null && board != null && board.leftLayout.isEmpty() && board.wordOrder.size < targetCount) {
             LaunchedEffect(board.wordOrder, cards) {
-                val full = fillWordMatchingBoard(board, selectionCards)
+                val full = fillWordMatchingBoard(board, selectionCards,pairCount=targetCount)
                 if (full == null) onUnavailable() else onReady(full)
             }
             return@BoxWithConstraints
         }
         if (board == null) {
             LaunchedEffect(visible, candidates) {
-                if (visible < minimum) onUnavailable() else onReady(makeWordMatchingBoard(candidates.take(visible)))
+                if (visible < minimum) onUnavailable() else {
+                    val base=makeWordMatchingBoard(candidates.take(visible))
+                    val ready = withContext(Dispatchers.IO) { database?.addMatchingDistractors(base,cards,pinyinMode,
+                        distractorPairs) ?: base }
+                    if(database != null && (ready.leftOrder.size != WORD_MATCHING_PAIR_COUNT || ready.distractorCount != distractorPairs)) onUnavailable()
+                    else onReady(ready)
+                }
             }
             return@BoxWithConstraints
         }
-        val pool = board.wordOrder.mapNotNull(byId::get)
-        val meanings = remember(board.wordOrder.toSet()) { pool.associate { it.id to translationSense(it.translation) } }
+        val pool = board.displayIds.mapNotNull(byId::get)
+        val meanings = remember(board.displayIds.toSet()) { pool.associate { it.id to translationSense(it.translation) } }
         fun rightText(card: HanziCard) = if (pinyinMode) card.pinyin else meanings[card.id].orEmpty()
-        if (pool.size != board.wordOrder.size) {
+        if (pool.size != board.displayIds.size) {
             LaunchedEffect(board) { onUnavailable() }
             return@BoxWithConstraints
         }
@@ -116,7 +132,7 @@ internal fun WordMatchingExercise(
         val scope = rememberCoroutineScope()
         LaunchedEffect(feedbackRevision) { if (wrong != null) { delay(650); wrong = null } }
         fun select(id: Long, word: Boolean) {
-            if (savingPair != null || id in working.matched) return
+            if (savingPair != null || working.complete || id in working.matched) return
             if (word) {
                 left = if (left == id) null else id
             } else right = if (right == id) null else id
@@ -164,7 +180,7 @@ internal fun WordMatchingExercise(
                 appendLine(tr("Ошибочные пары: ${working.balanceEvents.count { !it.correct }}",
                     "Incorrect pairs: ${working.balanceEvents.count { !it.correct }}"))
                 appendLine(tr("За правильную пару: +1. При ошибке вычитаются очки двух выбранных карточек до обнуления.",
-                    "A correct pair adds 1. An error subtracts the two selected cards' points before reset."))
+                    "A correct pair adds 1. An error subtracts both selected cards' points before reset, including distractors."))
                 if (working.balanceHistoryIncomplete) appendLine(tr(
                     "Счётчик начат после обновления: предыдущие ответы этого упражнения не учтены.",
                     "The counter started after the update; earlier answers in this exercise are not included."))
@@ -200,12 +216,15 @@ internal fun WordMatchingExercise(
             Column(Modifier.weight(1f).fillMaxWidth().testTag("matching.content")) {
             heading?.let { Text(it,style=MaterialTheme.typography.titleSmall) }
             Spacer(Modifier.height(8.dp))
-            Text(instruction, style = TextStyle(fontSize = 18.sp), modifier = Modifier.height(instructionHeight))
+            Text(if(working.distractorCount>0) tr("Соберите "+working.wordOrder.size+" пар. Лишние карточки не сопоставляйте.", "Match "+working.wordOrder.size+" pairs. Leave the extra cards unmatched.")
+                else instruction, style = TextStyle(fontSize = 18.sp), modifier = Modifier.heightIn(min=instructionHeight))
             Spacer(Modifier.height(8.dp))
-            Column(Modifier.weight(1f).fillMaxWidth().testTag("matching.rows")) {
-            working.wordOrder.indices.forEach { index ->
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(true to working.wordOrder[index], false to working.translationOrder[index]).forEach { (word, id) ->
+            val scrollRows=working.leftOrder.size>WORD_MATCHING_PAIR_COUNT
+            val rowHeight=((screenHeight-196.dp)/working.leftOrder.size - 3.dp).coerceIn(44.dp,68.dp)
+            Column(Modifier.weight(1f).fillMaxWidth().then(if(scrollRows) Modifier.verticalScroll(rememberScrollState()) else Modifier).testTag("matching.rows")) {
+            working.leftOrder.indices.forEach { index ->
+                Row(Modifier.fillMaxWidth().then(if(scrollRows) Modifier.height(rowHeight) else Modifier.weight(1f)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(true to working.leftOrder[index], false to working.rightOrder[index]).forEach { (word, id) ->
                         key(word, id) {
                         val matched = id in working.matched
                         val selected = if (word) left == id else right == id
@@ -220,7 +239,7 @@ internal fun WordMatchingExercise(
                             if (soundEnabled && (word && !pinyinMode || !word && pinyinMode)) pronounce(byId.getValue(id).hanzi)
                             if (!matched) select(id, word)
                         },
-                            enabled = savingPair == null,
+                            enabled = savingPair == null && (!working.complete || matched),
                             modifier = Modifier.weight(if (word) 0.38f else 0.62f).fillMaxHeight().testTag("matching.${if (word) "word" else "translation"}.$id"),
                             shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = if (word) 4.dp else 8.dp, vertical = 4.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = background,
@@ -257,7 +276,7 @@ internal fun WordMatchingExercise(
                                             style = fittedStyle)
                                     }
                                 }
-                                Box(Modifier.align(Alignment.TopEnd).size(20.dp).testTag("matching.badge.$id").background(
+                                if(working.distractorCount == 0 || matched || working.complete) Box(Modifier.align(Alignment.TopEnd).size(20.dp).testTag("matching.badge.$id").background(
                                     if (id in learnedIds) Color(0xFFA5D6A7) else MaterialTheme.colorScheme.primaryContainer, CircleShape),
                                     contentAlignment = Alignment.Center) {
                                     val count = ru.kuzmin.hanzi.training.pendingMatchingCount(id, correctCounts, learnedIds, correctAnswersRequired, savingPair).toString()
@@ -277,7 +296,7 @@ internal fun WordMatchingExercise(
                         }
                     }
                 }
-                if (index < board.wordOrder.lastIndex) Spacer(Modifier.height(6.dp))
+                if (index < working.leftOrder.lastIndex) Spacer(Modifier.height(if(scrollRows) 3.dp else 6.dp))
             }
             }
             Spacer(Modifier.height(8.dp))
@@ -288,9 +307,9 @@ internal fun WordMatchingExercise(
             Box(Modifier.fillMaxWidth().height(4.dp)) {
                 if (savingPair != null) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("matching.saving"))
             }
-            Button(onClick = onNext, enabled = working.complete && savingPair == null, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("matching.next")) {
+            if(working.distractorCount==0 || working.complete) Button(onClick = onNext, enabled = working.complete && savingPair == null, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("matching.next")) {
                 Text(tr("Далее", "Next"))
-            }
+            } else Spacer(Modifier.height(56.dp))
         }
     }
 }

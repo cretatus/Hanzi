@@ -47,6 +47,8 @@ data class ScheduledCard(
     val writingComplete: Boolean = true,
     /** Derived from the current mastery requirements; older mastered cards remain unchanged. */
     val masteryComplete: Boolean = true,
+    val difficultUntil: Long = 0,
+    val repairPending: Boolean = false,
 )
 
 data class SchedulerConfig(
@@ -202,7 +204,8 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
         currentActiveIds: Set<Long>? = null,
     ): List<ScheduledCard> {
         val result = mutableListOf<ScheduledCard>()
-        cards.filter { it.status == CardStatus.LEARNING && (currentActiveIds==null || it.cardId in currentActiveIds) }.sortedBy { it.cardId }.forEach { card ->
+        val eligible = cards.filter { it.difficultUntil <= now }.map { resumeDifficultCard(it, now) }
+        eligible.filter { it.status == CardStatus.LEARNING && (currentActiveIds==null || it.cardId in currentActiveIds) }.sortedBy { it.cardId }.forEach { card ->
             if (result.size < config.workingStackSize && result.none { existing -> conflicts(card, existing) }) result += card
         }
         val used = result.mapTo(mutableSetOf()) { it.cardId }
@@ -216,7 +219,7 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
             card.learningOrigin==LearningOrigin.NONE && (card.reviewIntervalMillis>0 || card.successfulReviewCycles>0)
         val activeNew = result.count { if(currentActiveIds==null) it.learningOrigin==LearningOrigin.NEW else !isReview(it) }
         val activeReviews = result.count { if(currentActiveIds==null) it.learningOrigin==LearningOrigin.REVIEW else isReview(it) }
-        val pending=if(currentActiveIds==null) emptyList() else cards.filter { it.status==CardStatus.LEARNING && it.cardId !in used }
+        val pending=if(currentActiveIds==null) emptyList() else eligible.filter { it.status==CardStatus.LEARNING && it.cardId !in used }
 
         fun take(candidates: List<ScheduledCard>, count: Int) {
             var taken = 0
@@ -230,7 +233,9 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
             }
         }
 
-        val newCards = (cards.filter { it.status == CardStatus.NEW }+pending.filterNot(::isReview)).sortedWith(
+        val returning = cards.filter { it.difficultUntil in 1..now }.sortedBy { it.difficultUntil }.map { resumeDifficultCard(it,now) }
+        take(returning, config.workingStackSize - result.size)
+        val newCards = (eligible.filter { it.status == CardStatus.NEW }+pending.filterNot(::isReview)).sortedWith(
             // Normal curriculum cards keep their HSK/frequency ordering. Cards
             // explicitly returned from an exercise receive a timestamp and are
             // deliberately served only after all ordinary new cards.
@@ -239,7 +244,7 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
                 .thenBy { it.enqueuedAt }
                 .thenBy { it.cardId },
         )
-        val dueReviews = cards.filter { it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt <= now }+pending.filter(::isReview)
+        val dueReviews = eligible.filter { it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt <= now }+pending.filter(::isReview)
         val orderedReviews by lazy { selectReviews(dueReviews,dueReviews.size,reviewCardPriority) }
         fun takeReviews(count: Int) {
             if(count>0) take(orderedReviews,count)
@@ -273,7 +278,8 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
             .buildWorkingStack(shared.filter { it.status == CardStatus.REVIEW_WAITING }, now)
         remaining -= due.size
         val active = shared.asSequence()
-            .filter { it.status == CardStatus.LEARNING }
+            .filter { it.status == CardStatus.LEARNING && it.difficultUntil <= now }
+            .map { resumeDifficultCard(it, now) }
             .sortedWith(compareBy<ScheduledCard> { it.cardId !in currentActiveIds }.thenBy { it.cardId })
             .take(remaining)
             .toList()
@@ -353,3 +359,6 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
         return result
     }
 }
+
+internal fun resumeDifficultCard(card: ScheduledCard, now: Long): ScheduledCard =
+    if (card.difficultUntil in 1..now) card.copy(difficultUntil=0, repairPending=false, cycleErrors=0, cycleCorrect=0, enqueuedAt=now, consolidationStep=0) else card

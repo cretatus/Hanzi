@@ -13,10 +13,10 @@ fun HanziDatabase.replenishLearningStackAfterAnswer(
     val stored = if (localSetId != null) getLocalScheduledTrainingCards(localSetId)
         .filter { it.cardId in localIds.orEmpty() } else getScheduledTrainingCards(firstHskLevel, learningUserSetId)
     val actualIds=if(localSetId!=null) null else currentActiveIds ?: dbStackIds()
-    val active = stored.filter { it.status == CardStatus.LEARNING && (actualIds==null || it.cardId in actualIds) }
+    val active = stored.filter { it.status == CardStatus.LEARNING && it.difficultUntil <= now && (actualIds==null || it.cardId in actualIds) }
     if (active.size >= config.workingStackSize || stored.none {
         it.status == CardStatus.NEW || it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt<=now ||
-            actualIds!=null && it.status==CardStatus.LEARNING && it.cardId !in actualIds
+            it.status==CardStatus.LEARNING && it.difficultUntil in 1..now || actualIds!=null && it.status==CardStatus.LEARNING && it.difficultUntil<=now && it.cardId !in actualIds
     }) return emptyList()
     val priority = if(stored.none { it.status==CardStatus.NEW || it.status==CardStatus.LEARNING &&
         (it.learningOrigin==LearningOrigin.NEW || it.learningOrigin==LearningOrigin.NONE && it.reviewIntervalMillis<=0 && it.successfulReviewCycles==0)

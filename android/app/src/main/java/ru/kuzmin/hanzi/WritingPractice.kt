@@ -247,8 +247,9 @@ internal fun WritingAnswerField(
     modifier: Modifier = Modifier,
     onCompleted: (Int) -> Unit,
     onHint: () -> Unit = {},
+    startWithHint: Boolean = false,
 ) {
-    var guidedMode by remember(character.hanzi) { mutableStateOf(false) }
+    var guidedMode by remember(character.hanzi) { mutableStateOf(startWithHint) }
     var guidedVerification by remember(character.hanzi) { mutableStateOf(false) }
     var completed by remember(character.hanzi) { mutableStateOf(false) }
     var lines by remember(character.hanzi) { mutableStateOf(emptyList<List<Offset>>()) }
@@ -382,6 +383,11 @@ internal fun WritingAnswerField(
                     }
                 }
             }
+        }
+        if (!completed && (!guidedMode || guidedVerification)) {
+            val remaining = (targetMedians.size-lines.size).coerceAtLeast(0)
+            Text(tr("Осталось черт: $remaining из ${targetMedians.size}", "Strokes remaining: $remaining of ${targetMedians.size}"),
+                color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!completed && !guidedMode) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

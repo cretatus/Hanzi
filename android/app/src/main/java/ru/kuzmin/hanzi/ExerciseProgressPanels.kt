@@ -7,7 +7,8 @@ import ru.kuzmin.hanzi.data.*
 import ru.kuzmin.hanzi.training.*
 
 internal data class HeaderAnswer(val question: TrainingQuestion,val selected: String,val credit: Int=1,
-    val phraseOnly: Boolean=false,val voluntary: Boolean=false) {
+    val phraseOnly: Boolean=false,val voluntary: Boolean=false,
+    val mode: CardAnswerMode = if(voluntary) CardAnswerMode.VOLUNTARY else CardAnswerMode.ORDINARY) {
     val correct get()=selected==question.correctAnswer
 }
 
@@ -20,7 +21,8 @@ internal fun HanziDatabase.headerAnswerStates(answer: HeaderAnswer?,config: Sche
         if(q.type==ExerciseType.SENTENCE_ORDER) getSentenceOrderCreditedCardIds(q.phrase.id,checkNotNull(q.sentenceOrderTask).missingWords)
         else q.phrase.linkedCardIds
     } else listOf(q.card.id)
-    val confused=if(!answer.correct && q.phrase==null) q.optionCards[answer.selected]?.takeIf { it.id!=q.card.id } else null
+    val confused=if(!answer.correct && q.phrase==null && answer.mode!=CardAnswerMode.CORRECTION)
+        q.optionCards[answer.selected]?.takeIf { it.id!=q.card.id } else null
     val before=getScheduledCardsByIds((ids+listOfNotNull(confused?.id)).distinct()).associateBy { it.cardId }
     val scheduler=CardScheduler(config)
     val after=before.mapValues { (id,original) ->
@@ -30,6 +32,8 @@ internal fun HanziDatabase.headerAnswerStates(answer: HeaderAnswer?,config: Sche
             q.type==ExerciseType.WRITE_HANZI && answer.credit==-1 -> writingHintResult(state)
             answer.voluntary -> scheduler.answerVoluntaryReview(state,answer.correct,now)
             !answer.correct && (answer.phraseOnly || q.type==ExerciseType.SENTENCE_TRANSLATION) -> state
+            q.phrase==null && q.type!=ExerciseType.WRITE_HANZI ->
+                calculateCardAnswer(scheduler,state,answer.correct,now,q.type,answer.credit,answer.mode)
             else -> scheduler.answerPhraseMatching(state,answer.correct,now)
         }
     }
@@ -85,8 +89,8 @@ internal fun rememberDailyProgressPanel(db: HanziDatabase,revision: Any?,now: Lo
                 val (before,baseAfter)=db.headerAnswerStates(answer,config,now)
                 val q=answer.question
                 val original=before[q.card.id]
-                val after=if(q.phrase==null && original?.status==CardStatus.LEARNING) {
-                    baseAfter + (q.card.id to db.answerIndividual(CardScheduler(config),original,true,now,q.type,answer.credit))
+                val after=if(q.type==ExerciseType.WRITE_HANZI && original?.status==CardStatus.LEARNING) {
+                    baseAfter + (q.card.id to db.calculateCardAnswer(CardScheduler(config),original,true,now,q.type,answer.credit,answer.mode))
                 } else baseAfter
                 val completed=after.filter { (id,state) ->
                     before[id]?.let { headerWordGroup(it,now)!=0 }==true && headerWordGroup(state,now)==0

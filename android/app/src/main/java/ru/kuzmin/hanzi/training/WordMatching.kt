@@ -6,10 +6,12 @@ import java.text.Normalizer
 import kotlin.random.Random
 
 const val WORD_MATCHING_PAIR_COUNT = 8
+const val MAX_MATCHING_DISTRACTOR_PAIRS = 7
+fun matchingTargetPairCount(distractors: Int) = WORD_MATCHING_PAIR_COUNT - distractors.coerceIn(0,MAX_MATCHING_DISTRACTOR_PAIRS)
 
 data class MatchingBalanceEvent(val left: Long, val right: Long, val leftLost: Int = 0, val rightLost: Int = 0,
-    val correct: Boolean = left == right) {
-    val change get() = if (correct) 1 else -leftLost - rightLost
+    val correct: Boolean = left == right, val correctCredit: Int = 1) {
+    val change get() = if (correct) correctCredit else -leftLost - rightLost
 }
 
 data class WordMatchingBoard(
@@ -18,10 +20,16 @@ data class WordMatchingBoard(
     val matched: Set<Long> = emptySet(),
     val balanceEvents: List<MatchingBalanceEvent> = emptyList(),
     val balanceHistoryIncomplete: Boolean = false,
+    val leftLayout: List<Long> = emptyList(),
+    val rightLayout: List<Long> = emptyList(),
 ) {
+    val leftOrder get() = if(leftLayout.isEmpty()) wordOrder else matched.toList() + leftLayout.filterNot { it in matched }
+    val rightOrder get() = if(rightLayout.isEmpty()) translationOrder else matched.toList() + rightLayout.filterNot { it in matched }
+    val displayIds get() = (leftOrder + rightOrder).distinct()
+    val distractorCount get() = leftOrder.size - wordOrder.size
     val balance get() = balanceEvents.sumOf { it.change }
     val complete get() = wordOrder.all { it in matched }
-    fun accepts(left: Long, right: Long) = left in wordOrder && right in translationOrder && left !in matched && right !in matched
+    fun accepts(left: Long, right: Long) = !complete && left in leftOrder && right in rightOrder && left !in matched && right !in matched
     fun answer(left: Long, right: Long): WordMatchingBoard {
         require(accepts(left, right))
         if (left != right) return this
@@ -32,7 +40,8 @@ data class WordMatchingBoard(
     }
     fun answerWithBalance(left: Long, right: Long, counts: Map<Long, Int>): WordMatchingBoard {
         val event = if (left == right) MatchingBalanceEvent(left, right) else MatchingBalanceEvent(
-            left, right, counts[left]?.coerceAtLeast(0) ?: 0, counts[right]?.coerceAtLeast(0) ?: 0)
+            left, right, counts[left]?.coerceAtLeast(0) ?: 0,
+            counts[right]?.coerceAtLeast(0) ?: 0)
         return answer(left, right).let { it.copy(balanceEvents = balanceEvents + event) }
     }
     fun remap(mapId: (Long) -> Long?): WordMatchingBoard? {
@@ -44,14 +53,17 @@ data class WordMatchingBoard(
         }
         if (events.size != balanceEvents.size) return null
         return copy(wordOrder = ids(wordOrder), translationOrder = ids(translationOrder), matched = ids(matched).toSet(),
-            balanceEvents = events).takeIf { it.valid() && it.wordOrder.size == wordOrder.size }
+            balanceEvents = events, leftLayout=ids(leftLayout), rightLayout=ids(rightLayout)).takeIf { it.valid() && it.wordOrder.size == wordOrder.size && it.leftLayout.size==leftLayout.size && it.rightLayout.size==rightLayout.size }
     }
     fun valid() = wordOrder.size in 1..WORD_MATCHING_PAIR_COUNT && wordOrder.distinct().size == wordOrder.size &&
         wordOrder.toSet() == translationOrder.toSet() && translationOrder.distinct().size == wordOrder.size && matched.all { it in wordOrder } &&
-        balanceEvents.all { it.left in wordOrder && it.right in wordOrder && it.leftLost >= 0 && it.rightLost >= 0 }
+        leftOrder.size == rightOrder.size && leftOrder.size in wordOrder.size..WORD_MATCHING_PAIR_COUNT &&
+        leftOrder.distinct().size == leftOrder.size && rightOrder.distinct().size == rightOrder.size &&
+        leftOrder.toSet().intersect(rightOrder.toSet()) == wordOrder.toSet() &&
+        balanceEvents.all { it.left in leftOrder && it.right in rightOrder && it.leftLost >= 0 && it.rightLost >= 0 }
 }
 
-fun ExerciseType.isWordMatching() = this == ExerciseType.WORD_MATCH || this == ExerciseType.WORD_PINYIN_MATCH
+fun ExerciseType.isWordMatching() = descriptor.form == ExerciseForm.MATCHING
 
 /** Reuse unambiguous matching selection with the written reading as the right side. */
 fun matchingSelectionCards(cards: List<HanziCard>, pinyinMode: Boolean): List<HanziCard> =
@@ -71,10 +83,13 @@ fun standaloneMatchingCards(cards: List<HanziCard>, states: Map<Long, ScheduledC
 }
 
 /** Use the same eligible pool and ordering as the field builder, without a hypothetical anchor. */
-fun standaloneMatchingAvailable(cards: List<HanziCard>, anchorId: Long, pinyinMode: Boolean): Boolean {
+fun standaloneMatchingAvailable(cards: List<HanziCard>, anchorId: Long, pinyinMode: Boolean): Boolean =
+    standaloneMatchingAvailable(cards,anchorId,pinyinMode,WORD_MATCHING_PAIR_COUNT)
+
+fun standaloneMatchingAvailable(cards: List<HanziCard>, anchorId: Long, pinyinMode: Boolean, pairCount: Int): Boolean {
     val candidates = wordMatchingCandidates(matchingSelectionCards(cards, pinyinMode), anchorId,
-        preserveInputOrder = true)
-    return candidates.size == WORD_MATCHING_PAIR_COUNT && candidates.any { it.id == anchorId }
+        limit=pairCount, preserveInputOrder = true)
+    return candidates.size == pairCount && candidates.any { it.id == anchorId }
 }
 
 /** The scheduler clears cycleCorrect on graduation; keep the completed cycle visible. */
@@ -135,13 +150,39 @@ fun makeWordMatchingBoard(cards: List<HanziCard>, random: Random = Random.Defaul
 }
 
 /** Preserve already credited pairs when opening a smaller field from an older build. */
-fun fillWordMatchingBoard(board: WordMatchingBoard, cards: List<HanziCard>, random: Random = Random.Default): WordMatchingBoard? {
-    if (board.wordOrder.size == WORD_MATCHING_PAIR_COUNT) return board
+fun fillWordMatchingBoard(board: WordMatchingBoard, cards: List<HanziCard>, random: Random = Random.Default): WordMatchingBoard? =
+    fillWordMatchingBoard(board,cards,random,WORD_MATCHING_PAIR_COUNT)
+
+fun fillWordMatchingBoard(board: WordMatchingBoard, cards: List<HanziCard>, random: Random = Random.Default, pairCount: Int): WordMatchingBoard? {
+    if (board.wordOrder.size == pairCount) return board
+    if (board.wordOrder.size > pairCount || board.leftLayout.isNotEmpty()) return null
     val byId = cards.associateBy { it.id }
     val existing = board.wordOrder.mapNotNull(byId::get)
     if (existing.size != board.wordOrder.size) return null
-    val extra = phraseMatchingCandidates(existing, cards).map { it.id }.filter { it !in board.wordOrder }
-        .take(WORD_MATCHING_PAIR_COUNT - board.wordOrder.size)
-    if (board.wordOrder.size + extra.size != WORD_MATCHING_PAIR_COUNT) return null
+    val extra = phraseMatchingCandidates(existing, cards, pairCount).map { it.id }.filter { it !in board.wordOrder }
+        .take(pairCount - board.wordOrder.size)
+    if (board.wordOrder.size + extra.size != pairCount) return null
     return board.copy(wordOrder = board.wordOrder + extra, translationOrder = board.translationOrder + extra.shuffled(random))
+}
+
+/** The decoys are distinct on the two sides and cannot form another legitimate pair. */
+fun WordMatchingBoard.withDistractors(cards: List<HanziCard>, count: Int, random: Random = Random.Default): WordMatchingBoard {
+    if (leftLayout.isNotEmpty() || count <= 0) return this
+    val byId = cards.associateBy { it.id }
+    val targets = wordOrder.mapNotNull(byId::get)
+    if(targets.size != wordOrder.size) return this
+    fun key(card: HanziCard) = matchingText(card.hanzi).replace(Regex("\\d+$"), "")
+    val chosen = targets.toMutableList()
+    val limit = minOf(count.coerceIn(0,MAX_MATCHING_DISTRACTOR_PAIRS), WORD_MATCHING_PAIR_COUNT-wordOrder.size)*2
+    for(card in cards.distinctBy { it.id }) {
+        if(chosen.size >= targets.size + limit) break
+        if(card.hanzi.isBlank() || card.translation.isBlank() || chosen.any { it.id==card.id || key(it)==key(card) ||
+            matchingGlossesOverlap(it.translation,card.translation) }) continue
+        chosen += card
+    }
+    val extras = chosen.drop(targets.size).map { it.id }.shuffled(random)
+    val pairs = extras.size/2
+    if(pairs == 0) return this
+    return copy(leftLayout=(wordOrder + extras.take(pairs)).shuffled(random),
+        rightLayout=(translationOrder + extras.drop(pairs).take(pairs)).shuffled(random))
 }

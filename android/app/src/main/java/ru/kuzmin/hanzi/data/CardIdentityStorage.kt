@@ -183,7 +183,8 @@ private fun remapMergedTrainingSession(db: SQLiteDatabase, replacements: Map<Lon
                 items.map { it.copy(cardId = mapped(it.cardId)) }
             val updated = queue.copy(pending = mappedItems(queue.pending).distinct(), active = mappedItems(queue.active),
                 seriesIds = queue.seriesIds?.map(::mapped),
-                ordinary = queue.ordinary.map { it.copy(cardId = mapped(it.cardId)) }.distinctBy { it.cardId })
+                ordinary = queue.ordinary.map { it.copy(cardId = mapped(it.cardId)) }.distinctBy { it.cardId },
+                corrections = queue.corrections.map { it.copy(cardId=mapped(it.cardId)) }.distinctBy { it.cardId })
             db.update("application_settings", ContentValues().apply { put("value", deferredDrillJson(updated)) },
                 "key=?", arrayOf(DEFERRED_DRILL_KEY))
         }
@@ -193,7 +194,7 @@ private fun remapMergedTrainingSession(db: SQLiteDatabase, replacements: Map<Lon
         fun ids(array: JSONArray): JSONArray = JSONArray((0 until array.length()).map { replacements[array.getLong(it)] ?: array.getLong(it) }.distinct())
         val state = cursor.getString(1).takeIf { it.isNotBlank() }?.let(::JSONObject)
         if (state != null) {
-            for (key in listOf("words", "translations", "matched", "phraseWords", "remaining", "shown", "required", "drillRemaining", "stackIds")) {
+            for (key in listOf("words", "translations", "leftLayout", "rightLayout", "matched", "phraseWords", "remaining", "shown", "required", "drillRemaining", "stackIds")) {
                 state.optJSONArray(key)?.let { a -> state.put(key, if (key == "drillRemaining") JSONArray((0 until a.length()).map { replacements[a.getLong(it)] ?: a.getLong(it) }) else ids(a)) }
             }
             state.optJSONArray("balanceEvents")?.let { events ->

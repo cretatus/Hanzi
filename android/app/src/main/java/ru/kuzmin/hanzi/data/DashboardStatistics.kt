@@ -7,13 +7,7 @@ internal fun HanziDatabase.calculateDashboardStats(now: Long): DashboardStats {
     val days = StatisticsPeriods(now)
     val today = days.start(1)
     val month = days.start(30)
-    val answers = sql.rawQuery("""SELECT COUNT(*),
-        COALESCE(SUM(CASE WHEN answered_at >= $month THEN 1 ELSE 0 END),0),
-        COALESCE(SUM(CASE WHEN answered_at >= $today THEN 1 ELSE 0 END),0),
-        COALESCE(SUM(CASE WHEN answered_at >= $today AND is_correct=1 THEN 1 ELSE 0 END),0)
-        FROM training_attempts WHERE answered_at <= $now""", null).use {
-        it.moveToFirst(); List(4) { index -> it.getInt(index) }
-    }
+    val (allAnswers,monthAnswers,todayAnswers) = readAnswerCounts(listOf(Long.MIN_VALUE,month,today),now)
     fun milestones(type: String): List<Int> = sql.rawQuery("""SELECT COUNT(DISTINCT card_id),
         COUNT(DISTINCT CASE WHEN happened_at >= $month THEN card_id END),
         COUNT(DISTINCT CASE WHEN happened_at >= $today THEN card_id END)
@@ -22,16 +16,9 @@ internal fun HanziDatabase.calculateDashboardStats(now: Long): DashboardStats {
     }
     val introduced = milestones("NEW_WORD")
     val learned = milestones("LEARNED_WORD")
-    fun startedSince(start: Long) = sql.rawQuery("""SELECT COUNT(DISTINCT card_id) FROM (
-        SELECT card_id FROM card_timer_history WHERE was_learned=1 AND started_at BETWEEN $start AND $now
-        UNION SELECT card_id FROM learning_events WHERE event_type='LEARNED_WORD' AND happened_at BETWEEN $start AND $now
-        UNION SELECT card_id FROM successful_review_events WHERE happened_at BETWEEN $start AND $now)""", null)
-        .use { it.moveToFirst(); it.getInt(0) }
-    fun expiredSince(start: Long) = sql.rawQuery("""SELECT COUNT(DISTINCT card_id) FROM card_timer_history
-        WHERE due_at>0 AND due_at BETWEEN $start AND $now AND (cancelled_at=0 OR cancelled_at>=due_at)""", null).use { it.moveToFirst(); it.getInt(0) }
-    val timersStarted = startedSince(today)
-    val timersExpired = expiredSince(today)
-    val tomorrow = days.today.plusDays(1).atStartOfDay(days.zone).toInstant().toEpochMilli()
+    val todayProgress = readWordProgress(today,now)
+    val monthProgress = readWordProgress(month,now)
+    val tomorrow = days.tomorrowStart
     val timersRemaining = sql.rawQuery("""SELECT COUNT(*) FROM card_scheduler
         WHERE status='REVIEW_WAITING' AND next_review_at>$now AND next_review_at<$tomorrow""", null)
         .use { it.moveToFirst(); it.getInt(0) }
@@ -76,10 +63,10 @@ internal fun HanziDatabase.calculateDashboardStats(now: Long): DashboardStats {
             while (c.moveToNext()) add(phraseContentKey(c.getString(0)))
         } }.intersect(available).size
     return DashboardStats(
-        LearningMetrics(answers[0], totalWords("status!='NEW' OR total_presentations>0", "NEW_WORD"),
+        LearningMetrics(allAnswers.total, totalWords("status!='NEW' OR total_presentations>0", "NEW_WORD"),
             totalWords("successful_review_cycles>0", "LEARNED_WORD")),
-        LearningMetrics(answers[1], introduced[1], learned[1]), 30,
-        LearningMetrics(answers[2], introduced[2], learned[2]), answers[3], activeDays, states[0], states[1], states[2],
-        timersStarted, timersExpired, startedSince(month), expiredSince(month), newLearned, completed, available.size,
+        LearningMetrics(monthAnswers.total, introduced[1], learned[1]), 30,
+        LearningMetrics(todayAnswers.total, introduced[2], learned[2]), todayAnswers.correct, activeDays, states[0], states[1], states[2],
+        todayProgress.completedCount, todayProgress.lossCount, monthProgress.completedCount, monthProgress.lossCount, newLearned, completed, available.size,
         hskLevel, hskLearned, hskTotal, todayTimersRemaining=timersRemaining)
 }

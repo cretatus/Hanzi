@@ -8,6 +8,10 @@ class ExerciseProgressTest {
         val progress = DailyWordProgress(firstLearned = setOf(1), repeated = setOf(1, 2, 3), expired = setOf(2, 4, 5))
         assertEquals(-1, progress.balance)
         assertEquals(1, progress.newCount)
+        assertEquals(3,progress.completedCount)
+        assertEquals(2,progress.repeatedCount)
+        assertEquals(3,progress.lossCount)
+        assertEquals(progress.balance+progress.newCount,progress.netGrowth)
         val preview = progress.withCompletions(first = setOf(6), review = setOf(2, 7))
         assertEquals(0, preview.balance)
         assertEquals(2, preview.newCount)
@@ -54,5 +58,15 @@ class ExerciseProgressTest {
         assertEquals(1,headerWordGroup(ScheduledCard(1,CardStatus.REVIEW_WAITING,nextReviewAt=100),100))
         assertEquals(1,headerWordGroup(ScheduledCard(1,CardStatus.LEARNING),100))
         assertEquals(2,headerWordGroup(ScheduledCard(1),100))
+        assertEquals(0,headerWordGroup(ScheduledCard(1,CardStatus.MASTERED),100))
+    }
+
+    @Test fun periodTotalsDeduplicateFirstLearningAndReviewWithoutDroppingLoss() {
+        val progress = DailyWordProgress(setOf(1,2),setOf(2,3),setOf(2,3,4,5))
+        assertEquals(3,progress.completedCount)
+        assertEquals(4,progress.lossCount)
+        assertEquals(-1,progress.netGrowth)
+        assertEquals(-3,progress.balance)
+        assertEquals(progress.netGrowth,progress.balance+progress.newCount)
     }
 }

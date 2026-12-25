@@ -15,6 +15,10 @@ class StatisticsPeriodsTest {
     @Test fun calendarDaysHandleDaylightSavingTransitions() {
         val periods = StatisticsPeriods(Instant.parse("2026-03-09T12:00:00Z").toEpochMilli(), ZoneId.of("America/New_York"))
         assertEquals(23 * 60 * 60 * 1000L, periods.start(1) - periods.start(2))
+        val spring = StatisticsPeriods(Instant.parse("2026-03-08T12:00:00Z").toEpochMilli(),ZoneId.of("America/New_York"))
+        assertEquals(23 * 60 * 60 * 1000L,spring.tomorrowStart-spring.start(1))
+        val autumn = StatisticsPeriods(Instant.parse("2026-11-01T12:00:00Z").toEpochMilli(),ZoneId.of("America/New_York"))
+        assertEquals(25 * 60 * 60 * 1000L,autumn.tomorrowStart-autumn.start(1))
         assertEquals(2, periods.daysSince(periods.start(2)))
         assertEquals(1, periods.daysSince(periods.now + 86_400_000))
     }

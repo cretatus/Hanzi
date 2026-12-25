@@ -47,10 +47,18 @@ class DeferredDrillStorageInstrumentedTest {
             val writing = DeferredDrillItem(2, ExerciseType.WRITE_HANZI)
             val queue = DeferredDrillQueue().recordFailure(first).recordFailure(writing).beginSeries(listOf(3))
                 .finishSeriesAnswer(first.cardId, first.exerciseType, false).recordOrdinaryMatchingFailure(4)
+                .recordCorrection(5,ExerciseType.WORD_MATCH).recordCorrection(6,ExerciseType.WORD_PINYIN_MATCH)
+                .correctionAnswered(5,true,true)
             db.saveDeferredDrillQueue(queue)
+            val board=WordMatchingBoard(listOf(1L,2L),listOf(2L,1L)).answer(1,1)
+            val session=TrainingSession(ExerciseType.WORD_MATCH,listOf(3L,4L),7,board,
+                PhraseMatchingQueue(listOf(1L,2L),requiredIds=listOf(1L,2L)))
+            db.saveTrainingSession(session)
             db.close()
             db = HanziDatabase(context)
             assertEquals(queue, db.loadDeferredDrillQueue())
+            assertEquals(session,db.getTrainingSession())
+            assertEquals(listOf(6L),db.loadDeferredDrillQueue().finishCorrection(5).corrections.map { it.cardId })
             val sql = db.writableDatabase
             sql.beginTransaction()
             try {

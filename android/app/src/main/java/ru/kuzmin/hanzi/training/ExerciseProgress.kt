@@ -13,7 +13,11 @@ data class HeaderWordCounts(val learned: Int, val learning: Int, val fresh: Int,
 /** Daily milestones are unique per card, even when an exercise credits it more than once. */
 data class DailyWordProgress(val firstLearned: Set<Long> = emptySet(), val repeated: Set<Long> = emptySet(),
     val expired: Set<Long> = emptySet()) {
-    val balance: Int get() = (repeated - firstLearned).size - expired.size
+    val repeatedCount: Int get() = (repeated - firstLearned).size
+    val completedCount: Int get() = (firstLearned + repeated).size
+    val lossCount: Int get() = expired.size
+    val netGrowth: Int get() = completedCount - lossCount
+    val balance: Int get() = repeatedCount - lossCount
     val newCount: Int get() = firstLearned.size
 
     fun withCompletions(first: Set<Long>, review: Set<Long>): DailyWordProgress = copy(
@@ -30,7 +34,7 @@ data class DailyWordProgress(val firstLearned: Set<Long> = emptySet(), val repea
 }
 
 fun headerWordGroup(state: ScheduledCard, now: Long): Int = when {
-    state.status == CardStatus.REVIEW_WAITING && state.nextReviewAt > now -> 0
+    state.isAvailableForVoluntaryReview(now) -> 0
     state.status == CardStatus.LEARNING || state.status == CardStatus.REVIEW_WAITING -> 1
     else -> 2
 }

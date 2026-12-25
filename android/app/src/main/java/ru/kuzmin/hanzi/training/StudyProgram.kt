@@ -8,7 +8,7 @@ val REPAIR_EXERCISES = listOf(ExerciseType.HANZI_TO_TONES, ExerciseType.HANZI_TO
     ExerciseType.PINYIN_TO_TRANSLATION, ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH,ExerciseType.WRITE_HANZI)
 
 fun repairAnswerKind(type: ExerciseType?): String = when(type) {
-    ExerciseType.HANZI_TO_TONES,ExerciseType.HANZI_TO_PINYIN,ExerciseType.TRANSLATION_TO_PINYIN -> "pinyin"
+    ExerciseType.HANZI_TO_TONES,ExerciseType.HANZI_TO_TONE_GRID,ExerciseType.HANZI_TO_PINYIN,ExerciseType.TRANSLATION_TO_PINYIN -> "pinyin"
     ExerciseType.TRANSLATION_TO_HANZI,ExerciseType.PINYIN_TO_HANZI -> "hanzi"
     ExerciseType.HANZI_TO_TRANSLATION,ExerciseType.PINYIN_TO_TRANSLATION -> "translation"
     else -> ""

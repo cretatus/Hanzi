@@ -61,7 +61,7 @@ internal fun StudyHub(db: HanziDatabase,set: CardSet,settings: TrainingSettings,
             }
             1 -> {
                 Text("Только выбранные типы. Недоступные для карточки типы пропускаются. Автоматические цепочки после фраз отключены.")
-                val choices = listOf(ExerciseType.HANZI_TO_TONES,ExerciseType.HANZI_TO_TRANSLATION,ExerciseType.HANZI_TO_PINYIN,
+    val choices = listOf(ExerciseType.HANZI_TO_TONES,ExerciseType.HANZI_TO_TONE_GRID,ExerciseType.HANZI_TO_TRANSLATION,ExerciseType.HANZI_TO_PINYIN,
                     ExerciseType.TRANSLATION_TO_HANZI,ExerciseType.TRANSLATION_TO_PINYIN,ExerciseType.PINYIN_TO_HANZI,
                     ExerciseType.PINYIN_TO_TRANSLATION,ExerciseType.AUDIO_TO_HANZI,ExerciseType.AUDIO_TO_TRANSLATION,
                     ExerciseType.WRITE_HANZI,ExerciseType.WORD_ASSEMBLY,ExerciseType.WORD_MATCH,ExerciseType.WORD_PINYIN_MATCH,ExerciseType.SENTENCE_ORDER)

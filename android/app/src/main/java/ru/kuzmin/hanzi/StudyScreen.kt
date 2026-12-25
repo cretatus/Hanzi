@@ -1,6 +1,5 @@
 package ru.kuzmin.hanzi
 
-import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,28 +17,14 @@ import kotlinx.coroutines.withContext
 import ru.kuzmin.hanzi.data.*
 import ru.kuzmin.hanzi.training.*
 import ru.kuzmin.hanzi.ui.*
-import java.util.Locale
 
 internal data class StudyVoice(val initialized: Boolean, val available: Boolean, val speak: (String) -> Unit)
 
 @Composable
 internal fun rememberStudyVoice(enabled: Boolean, warmup: Boolean): StudyVoice {
-    val context = LocalContext.current
-    var engine by remember { mutableStateOf<TextToSpeech?>(null) }
-    var initialized by remember { mutableStateOf(false) }
-    DisposableEffect(Unit) {
-        var candidate: TextToSpeech? = null
-        candidate = TextToSpeech(context) { status ->
-            if(status==TextToSpeech.SUCCESS) {
-                val code = candidate?.setLanguage(Locale.SIMPLIFIED_CHINESE) ?: TextToSpeech.LANG_NOT_SUPPORTED
-                if(code>=0) engine=candidate
-            }
-            initialized=true
-        }
-        onDispose { candidate?.stop(); candidate?.shutdown() }
-    }
-    return StudyVoice(initialized, enabled && engine!=null) { text ->
-        if(enabled) engine?.let { speakChinese(it,text,warmup,"study-${System.nanoTime()}") }
+    val speech = rememberChineseSpeech()
+    return StudyVoice(speech.initialized, enabled && speech.engine!=null) { text ->
+        if(enabled) speech.speak(text,warmup)
     }
 }
 
@@ -54,6 +39,7 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
     var controller by remember { mutableStateOf<StudyController?>(null) }
     var snapshot by remember { mutableStateOf<StudySession?>(null) }
     var question by remember { mutableStateOf<TrainingQuestion?>(null) }
+    var questionRevision by remember { mutableIntStateOf(0) }
     var boardCards by remember { mutableStateOf(emptyList<HanziCard>()) }
     var boardStates by remember { mutableStateOf(emptyList<ScheduledCard>()) }
     var selected by remember { mutableStateOf<String?>(null) }
@@ -69,7 +55,7 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
             val q = c.question(voice.available)
             Triple(q,c.boardCards(),c.session)
         }
-        question=loaded.first; boardCards=loaded.second; snapshot=loaded.third
+        question=loaded.first; boardCards=loaded.second; snapshot=loaded.third; questionRevision++
         boardStates=withContext(Dispatchers.IO) { db.getScheduledCardsByIds(boardCards.map { it.id }) }
         selected=null; slots=SentenceSlots(); credit=1; answerSaved=false; busy=false
     }
@@ -180,65 +166,20 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
         val q = question ?: return@Column
         val handwritten = remember(q) { handwrittenHanzi(settings.hanziFontMode,q.card.correctAnswers>0,kotlin.random.Random.nextBoolean()) }
         val font = if(handwritten) HandwrittenHanziFont else androidx.compose.ui.text.font.FontFamily.Default
-        if(q.options.isNotEmpty()) FixedWordChoiceBody(q,selected,q.card,font,handwritten,voice.available,
-            onAnswer={ submit(it) },pronounce=voice.speak,modifier=Modifier.weight(1f).fillMaxWidth())
-        else if(q.type==ExerciseType.WRITE_HANZI) {
-            c?.writingCharacter(q)?.let { char -> StudyWritingExercise(q,char,state?.revision ?: 0,voice.available,voice.speak,
-                Modifier.weight(1f),onCompleted={ submit(if(it>0) q.correctAnswer else "__writing__",it) }) }
-        } else {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Text(q.question,fontSize=22.sp,modifier=Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-                val task = q.sentenceOrderTask
-                if(task!=null) {
-                    if(selected!=null) {
-                        Card(Modifier.fillMaxWidth().padding(vertical=14.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)) {
-                            Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                                if(!mode.startsWith("grammar:")) {
-                                    Text(q.card.hanzi,fontSize=28.sp); Text(q.card.pinyin); Text(q.card.translation)
-                                    HorizontalDivider(Modifier.padding(vertical=6.dp))
-                                }
-                                Row {
-                                    Text("Фраза",modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelMedium)
-                                    TextButton(onClick={ voice.speak(q.phrase?.content.orEmpty()) },enabled=voice.available) { Text("🔊 Повторить предложение") }
-                                }
-                                Text(q.phrase?.content.orEmpty(),fontSize=20.sp)
-                                Text(q.phrase?.pinyin.orEmpty(),style=MaterialTheme.typography.bodySmall)
-                                Text(q.phrase?.translation.orEmpty(),style=MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                    SentenceAssemblyContent(q,slots,selected,{ slots=it },voice.speak)
-                }
-            }
+        key(questionRevision) {
+            ExerciseAnswerBody(q,selected,slots,{ slots=it },onAnswer={ submit(it) },
+                pronounce=voice.speak,soundEnabled=voice.available,
+                wordFont=font,handwrittenWord=handwritten,wordFontAllowed=q.type!=ExerciseType.WRITE_HANZI && q.phrase==null,
+                isPhraseTraining=mode.startsWith("grammar:"),
+                writingCharacter=c?.writingCharacter(q),
+                onWritingCompleted={ submit(if(it>0) q.correctAnswer else "__writing__",it) })
         }
-        Box(Modifier.fillMaxWidth().height(32.dp)) {
-            selected?.let { Text(if(it==q.correctAnswer) "Верно" else if(credit<0) "С подсказкой / пропущено" else "Неверно",
-                color=if(it==q.correctAnswer) androidx.compose.ui.graphics.Color(0xFF18733B) else MaterialTheme.colorScheme.error) }
-        }
+        ExerciseResultLine(q,selected,credit)
         if(selected!=null) Button(onClick={ if(answerSaved) perform { } else submit(checkNotNull(selected),credit) },
             enabled=!savingAnswer,modifier=Modifier.fillMaxWidth().height(48.dp)) {
             Text(if(savingAnswer) "Сохранение…" else if(answerSaved) "Далее" else "Сохранить ответ")
         }
-        else if(q.sentenceOrderTask!=null) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick={ slots=slots.undo() },modifier=Modifier.weight(1f)) { Text("Убрать последнее") }
-            Button(onClick={ submit(if(q.sentenceOrderTask.isCorrect(slots.chosen)) q.correctAnswer else "__error__") },
-                enabled=slots.chosen.size==q.orderingAnswerSize,modifier=Modifier.weight(1f)) { Text("Проверить") }
-        } else Spacer(Modifier.height(48.dp))
-    }
-}
-
-@Composable
-internal fun StudyWritingExercise(question: TrainingQuestion,character: WritingCharacter,revision: Long,
-    sound: Boolean,pronounce: (String)->Unit,modifier: Modifier=Modifier,onCompleted: (Int)->Unit) {
-    Text(ExerciseType.WRITE_HANZI.prompt,style=MaterialTheme.typography.titleMedium)
-    if(question.writingPromptSource==WritingPromptSource.AUDIO) OutlinedButton(onClick={ pronounce(question.card.hanzi) },
-        enabled=sound,modifier=Modifier.testTag("study.writing.replay")) { Text("🔊 Прослушать слово") }
-    else Text(question.question,style=MaterialTheme.typography.headlineMedium)
-    if(question.writingCharacterTotal>1) Text("Иероглиф ${question.writingCharacterIndex+1} из ${question.writingCharacterTotal}",
-        style=MaterialTheme.typography.bodySmall)
-    Text("Черт для дорисовки: ${question.writingRequiredTailStrokes.coerceIn(1,character.strokes.size)}",
-        style=MaterialTheme.typography.titleMedium,modifier=Modifier.testTag("study.writing.strokeCount"))
-    key(question.card.id,character.hanzi,revision) {
-        WritingAnswerField(character,question.writingRequiredTailStrokes,modifier,onCompleted)
+        else if(q.sentenceOrderTask!=null) ExerciseAssemblyFooter(q,selected,slots,{ slots=it }) { submit(it) }
+        else Spacer(Modifier.height(48.dp))
     }
 }
