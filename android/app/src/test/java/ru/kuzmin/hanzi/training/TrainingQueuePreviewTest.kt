@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrainingQueuePreviewTest {
+    @Test fun correctionKeepsParentQueueIncludingAnExternalCard() {
+        val parent = TrainingQueueContext(listOf(1, 2, 3), listOf(2, 3, 1), "Словарь")
+        val context = correctionQueueContext(parent, 9)
+        val preview = trainingQueuePreview(context, 9, false)
+        assertEquals("Словарь", context.dictionaryName)
+        assertEquals(9L, preview.currentId)
+        assertEquals(listOf(2L, 3L, 1L), preview.upcomingIds)
+        assertTrue(preview.otherIds.isEmpty())
+        assertEquals(parent.stackIds, correctionQueueContext(parent, 2).stackIds)
+    }
     @Test fun preservesActualRoundAndSeparatesUnplannedCards() {
         val context = TrainingQueueContext(listOf(1, 2, 3, 4), listOf(2, 4, 1))
         val result = trainingQueuePreview(context, 2, false)

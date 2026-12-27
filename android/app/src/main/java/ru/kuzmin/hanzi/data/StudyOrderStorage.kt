@@ -53,7 +53,8 @@ fun HanziDatabase.saveStudyOrder(order: List<StudyDictionary>) {
 /** Each word has one rank, even when it belongs to several enabled dictionaries. */
 internal fun HanziDatabase.curriculumCardRanks(): Map<Long,Int> = readableDatabase.rawQuery("""
     SELECT e.card_id,MIN(o.position) FROM study_order o JOIN card_set_entries e ON e.set_id=o.set_id
-    WHERE o.enabled=1 GROUP BY e.card_id""".trimIndent(),null).use { c ->
+    JOIN cards c ON c.id=e.card_id
+    WHERE o.enabled=1 AND ${studyWordSql("c")} GROUP BY e.card_id""".trimIndent(),null).use { c ->
     buildMap { while(c.moveToNext()) put(c.getLong(0),c.getInt(1)) }
 }
 
@@ -61,16 +62,18 @@ internal fun HanziDatabase.curriculumCardRanks(): Map<Long,Int> = readableDataba
 internal fun HanziDatabase.curriculumReviewRanks(now: Long): Map<Long,Int> = readableDatabase.rawQuery("""
     SELECT s.card_id,MIN(o.position) FROM card_scheduler s
     JOIN card_set_entries e ON e.card_id=s.card_id JOIN study_order o ON o.set_id=e.set_id
-    WHERE o.enabled=1 AND (s.status='LEARNING' OR s.status='REVIEW_WAITING' AND s.next_review_at<=?)
+    JOIN cards c ON c.id=s.card_id
+    WHERE o.enabled=1 AND ${studyWordSql("c")} AND (s.status='LEARNING' OR s.status='REVIEW_WAITING' AND s.next_review_at<=?)
     GROUP BY s.card_id""".trimIndent(),arrayOf(now.toString())).use { c ->
     buildMap { while(c.moveToNext()) put(c.getLong(0),c.getInt(1)) }
 }
 
 internal fun HanziDatabase.curriculumNewCardIds(): Set<Long> = readableDatabase.rawQuery("""
-    SELECT e.card_id FROM card_set_entries e WHERE e.set_id=(
+    SELECT e.card_id FROM card_set_entries e JOIN cards outer_card ON outer_card.id=e.card_id WHERE ${studyWordSql("outer_card")} AND e.set_id=(
         SELECT o.set_id FROM study_order o WHERE o.enabled=1 AND EXISTS(
             SELECT 1 FROM card_set_entries x LEFT JOIN card_scheduler s ON s.card_id=x.card_id
-            WHERE x.set_id=o.set_id AND COALESCE(s.successful_review_cycles,0)=0
+            JOIN cards c ON c.id=x.card_id
+            WHERE x.set_id=o.set_id AND ${studyWordSql("c")} AND COALESCE(s.successful_review_cycles,0)=0
                 AND COALESCE(s.status,'NEW') NOT IN ('MASTERED','REVIEW_WAITING')
                 AND NOT EXISTS(SELECT 1 FROM learning_events l WHERE l.card_id=x.card_id AND l.event_type='LEARNED_WORD'))
         ORDER BY o.position,o.set_id LIMIT 1)""".trimIndent(),null).use { c ->
@@ -81,7 +84,8 @@ internal fun HanziDatabase.curriculumAvailableCardIds(): Set<Long> {
     val first=curriculumNewCardIds()
     val introduced=readableDatabase.rawQuery("""SELECT DISTINCT e.card_id FROM study_order o
         JOIN card_set_entries e ON e.set_id=o.set_id JOIN card_scheduler s ON s.card_id=e.card_id
-        WHERE o.enabled=1 AND (s.status!='NEW' OR s.total_presentations>0)""",null).use { c ->
+        JOIN cards card ON card.id=e.card_id
+        WHERE o.enabled=1 AND ${studyWordSql("card")} AND (s.status!='NEW' OR s.total_presentations>0)""",null).use { c ->
         buildSet { while(c.moveToNext()) add(c.getLong(0)) }
     }
     return first+introduced

@@ -4,6 +4,9 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import ru.kuzmin.hanzi.training.*
 
+// Legacy numeric cards remain stored, but are not scheduled for study.
+internal fun studyWordSql(alias: String) = "(trim($alias.hanzi) = '' OR trim($alias.hanzi) GLOB '*[^0-9０-９]*')"
+
 private fun scheduleColumns(alias: String): String = listOf(
     "card_id", "status", "repeat_level", "cycle_correct", "cycle_errors", "global_correct_streak",
     "review_interval_millis", "next_review_at", "successful_review_cycles", "total_presentations", "total_correct",
@@ -52,15 +55,25 @@ internal fun HanziDatabase.readScheduledCardsByIds(cardIds: Collection<Long>): L
 internal fun HanziDatabase.readScheduledTrainingCards(firstHskLevel: Int, learningUserSetId: Long? = null): List<ScheduledCard> =
     getScheduledCardsByIds(curriculumAvailableCardIds())
 
+internal fun HanziDatabase.curriculumUnstudiedCards(): List<ScheduledCard> = readableDatabase.rawQuery("""
+    SELECT DISTINCT ${scheduleColumns("s")} FROM card_scheduler s
+    JOIN card_set_entries e ON e.card_id=s.card_id JOIN study_order o ON o.set_id=e.set_id
+    JOIN cards c ON c.id=s.card_id
+    WHERE o.enabled=1 AND s.status='NEW' AND ${studyWordSql("c")}
+""".trimIndent(), null).use { cursor ->
+    buildList { while (cursor.moveToNext()) add(cursor.readScheduledCard()) }
+}
+
 /** Scheduler states available to a transient dictionary-specific stack. */
 internal fun HanziDatabase.readLocalScheduledTrainingCards(setId: Long, includeLearned: Boolean = false): List<ScheduledCard> = readableDatabase.rawQuery("""
     SELECT DISTINCT ${scheduleColumns("sch")}
     FROM card_scheduler sch
     JOIN card_set_entries e ON e.card_id = sch.card_id
-    WHERE e.set_id = ?
+    JOIN cards c ON c.id=sch.card_id
+    WHERE ${studyWordSql("c")} AND (e.set_id = ?
        OR sch.status = 'LEARNING'
        OR (sch.status = 'REVIEW_WAITING' AND sch.next_review_at <= ?)
-       OR (CAST(? AS INTEGER) = 1 AND sch.status != 'NEW')
+       OR (CAST(? AS INTEGER) = 1 AND sch.status != 'NEW'))
     ORDER BY sch.card_id
 """.trimIndent(), arrayOf(setId.toString(), consolidationNow().toString(), if (includeLearned) "1" else "0")).use { cursor ->
     buildList {
@@ -74,6 +87,8 @@ internal fun HanziDatabase.readPhraseTrainingScheduledCards(setId: Long): List<S
     JOIN card_set_entries entry ON entry.card_id = sch.card_id AND entry.set_id = ?
     JOIN dictionary_phrase_cards phrase_card ON phrase_card.card_id = sch.card_id
     JOIN dictionary_phrases phrase ON phrase.id = phrase_card.phrase_id
+    JOIN cards c ON c.id=sch.card_id
+    WHERE ${studyWordSql("c")}
     ORDER BY sch.card_id
 """.trimIndent(), arrayOf(setId.toString())).use { cursor ->
     buildList { while (cursor.moveToNext()) add(cursor.readScheduledCard()) }

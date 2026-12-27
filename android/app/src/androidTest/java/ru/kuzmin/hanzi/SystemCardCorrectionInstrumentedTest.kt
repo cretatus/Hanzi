@@ -8,6 +8,38 @@ import ru.kuzmin.hanzi.data.HanziDatabase
 import ru.kuzmin.hanzi.training.CardScheduler
 
 class SystemCardCorrectionInstrumentedTest {
+    @Test fun exerciseImportUpdatesExistingCardsWithoutLinkingAndRejectsUnknownAtomically() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            val source = db.createSet("Correction source", "")
+            val current = db.createSet("Correction current", "")
+            val userId = db.addCard(source, "纠正测试", "jiūzhèngcèshì", "старый перевод", "примечание")
+            val system = db.getCards(db.getSets().first { it.name == "HSK-1" }.id).first()
+            db.recordAnswer(userId, true)
+            val schedule = db.getScheduledCardsByIds(listOf(userId, system.id))
+            val beforeSource = db.getSetCardIds(source)
+            val beforeCurrent = db.getSetCardIds(current)
+            val rows = listOf(ru.kuzmin.hanzi.data.CardListRow("纠正测试", "jiūzhèngcèshì", "новый перевод"),
+                ru.kuzmin.hanzi.data.CardListRow(system.hanzi,system.pinyin,"исправление системной"))
+            db.correctExistingCardListRows(rows)
+            assertEquals("новый перевод",db.getCardsByIds(listOf(userId)).single().translation)
+            assertEquals("исправление системной",db.getCardsByIds(listOf(system.id)).single().translation)
+            assertEquals(beforeSource,db.getSetCardIds(source))
+            assertEquals(beforeCurrent,db.getSetCardIds(current))
+            assertEquals(schedule,db.getScheduledCardsByIds(listOf(userId,system.id)))
+            val beforeCount = sql.rawQuery("SELECT COUNT(*) FROM cards",null).use { it.moveToFirst(); it.getInt(0) }
+            val failure = runCatching { db.correctExistingCardListRows(listOf(rows.first().copy(translation="не применять"),
+                ru.kuzmin.hanzi.data.CardListRow("不存在的导入词", "notfound", "нет"))) }.exceptionOrNull()
+            assertTrue(failure is IllegalArgumentException)
+            assertTrue(failure!!.message!!.contains("不存在的导入词"))
+            assertEquals("новый перевод",db.getCardsByIds(listOf(userId)).single().translation)
+            assertEquals(beforeCount,sql.rawQuery("SELECT COUNT(*) FROM cards",null).use { it.moveToFirst(); it.getInt(0) })
+            assertEquals(beforeCurrent,db.getSetCardIds(current))
+        } finally { sql.endTransaction(); db.close() }
+    }
+
     @Test fun csvExportsAllCardContentAndImportsItWithoutChangingExistingProgress() {
         val database = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
         val sql = database.writableDatabase

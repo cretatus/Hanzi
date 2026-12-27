@@ -87,6 +87,24 @@ fun aiWordExpressions(cards: List<HanziCard>): String = expressionRows(cards.dis
     CardListRow(it.hanzi, it.pinyin, it.translation)
 })
 
+/** Describe every original board card, including unpaired cards in either column. */
+fun matchingAiAnswerContext(board: WordMatchingBoard, cards: List<HanziCard>, pinyinMode: Boolean): AiAnswerContext {
+    val byId = cards.associateBy { it.id }
+    val displayed = board.displayIds.mapNotNull(byId::get)
+    val exercise = if (pinyinMode) "Сопоставить иероглифы с пиньинем" else "Сопоставить слова с переводами"
+    val attempts = board.balanceEvents.joinToString("\n") { event ->
+        val left = byId[event.left]
+        val right = byId[event.right]
+        val chosen = if (pinyinMode) right?.pinyin else right?.translation
+        "${left?.hanzi.orEmpty()} → ${chosen.orEmpty()}: ${if (event.correct) "верно" else "ошибка"}"
+    }
+    val expressions = aiWordExpressions(displayed)
+    val answer = "Задание: $exercise\nКарточки упражнения:\n$expressions\nОтветы пользователя:\n$attempts\n" +
+        "Все обязательные пары найдены; остальные кнопки были отвлекающими. Объясни отмеченные ошибки; при их отсутствии не выдумывай их."
+    return AiAnswerContext(answer = answer, tags = mapOf("exercise" to exercise, "options" to expressions,
+        "user_answer" to attempts, "correct_answer" to "Все обязательные пары найдены"))
+}
+
 /** Use only the options actually shown, in their displayed order. */
 fun aiExerciseWordCards(question: TrainingQuestion): List<HanziCard> =
     (listOf(question.card) + question.options.mapNotNull(question.optionCards::get)).distinctBy { it.id }

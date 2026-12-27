@@ -37,6 +37,7 @@ class SentenceTranslationUiInstrumentedTest {
         var db = HanziDatabase(context, clock)
         fun clear() { rule.runOnUiThread { rule.activity.setContent {} }; rule.waitForIdle() }
         try {
+            matchingTestDecoys(db)
             val set = db.createSet("Translation fixture", "")
             // Put this isolated fixture in the built-in phrase scope so a saved
             // global session deterministically starts the new exercise.
@@ -118,22 +119,27 @@ class SentenceTranslationUiInstrumentedTest {
             val beforeError = db.getScheduledCardsByIds(ids).associateBy { it.cardId }
             submit(false)
             rule.onNodeWithTag("training.next").performClick()
-            rule.waitUntil(20_000) { boardIds().size == 7 }
+            rule.waitUntil(20_000) { boardIds().size == WORD_MATCHING_PAIR_COUNT }
+            assertEquals(ExerciseType.SENTENCE_TRANSLATION,db.getTrainingSession()!!.exerciseType)
+            assertEquals(phrase,db.getTrainingSession()!!.sentenceRetryPhraseId)
             assertEquals(beforeError, db.getScheduledCardsByIds(ids).associateBy { it.cardId })
             assertEquals(now, db.getSentenceTranslationSuccessTimes().getValue(phraseContentKey(words.take(3).joinToString("") + "。")))
-            val shown = boardIds()
+            val shown = checkNotNull(db.getTrainingSession()?.matchingBoard).wordOrder
+            assertEquals(matchingTargetPairCount(2),shown.size)
             assertTrue(shown.containsAll(ids.take(3)))
             shown.take(3).forEach { id ->
-                rule.onNodeWithTag("matching.word.$id").performScrollTo().performClick()
-                rule.onNodeWithTag("matching.translation.$id").performScrollTo().performClick()
+                rule.onNodeWithTag("matching.word.$id").performClick()
+                rule.onNodeWithTag("matching.translation.$id").performClick()
             }
             clear()
             mount() // Preserve the partially completed matching field and translation retry.
-            rule.waitUntil(20_000) { boardIds().size == 7 }
-            assertEquals(shown.toSet(), boardIds().toSet())
+            rule.waitUntil(20_000) { boardIds().size == WORD_MATCHING_PAIR_COUNT }
+            assertEquals(ExerciseType.SENTENCE_TRANSLATION,db.getTrainingSession()!!.exerciseType)
+            assertEquals(phrase,db.getTrainingSession()!!.sentenceRetryPhraseId)
+            assertEquals(shown.toSet(),db.getTrainingSession()!!.matchingBoard!!.wordOrder.toSet())
             shown.drop(3).forEach { id ->
-                rule.onNodeWithTag("matching.word.$id").performScrollTo().performClick()
-                rule.onNodeWithTag("matching.translation.$id").performScrollTo().performClick()
+                rule.onNodeWithTag("matching.word.$id").performClick()
+                rule.onNodeWithTag("matching.translation.$id").performClick()
             }
             rule.onNodeWithTag("matching.next").performClick()
             waitForTranslation()

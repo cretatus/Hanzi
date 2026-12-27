@@ -2,6 +2,28 @@ package ru.kuzmin.hanzi.data
 
 import ru.kuzmin.hanzi.training.*
 
+/** Stack first, then the same dictionary ranks and weighted FIFO as review replenishment. */
+internal fun HanziDatabase.matchingReviewCards(stackIds: Collection<Long>, now: Long,
+    localSetId: Long? = null, language: String = getApplicationLanguage().code): List<HanziCard> {
+    val states = if(localSetId==null) getScheduledTrainingCards(1) else getLocalScheduledTrainingCards(localSetId)
+    val stack=stackIds.toSet()
+    val local=localSetId?.let(::getSetCardIds).orEmpty()
+    val ranks=curriculumReviewRanks(now)
+    val reviews=states.filter { it.cardId !in stack && it.difficultUntil==0L && (
+        it.status==CardStatus.REVIEW_WAITING && it.nextReviewAt<=now ||
+        it.status==CardStatus.LEARNING && (it.learningOrigin==LearningOrigin.REVIEW ||
+            it.learningOrigin==LearningOrigin.NONE && (it.reviewIntervalMillis>0 || it.successfulReviewCycles>0))) }
+    val scheduler=CardScheduler()
+    val ordered=reviews.groupBy { if(localSetId!=null && it.cardId in local) -1 else ranks[it.cardId] ?: Int.MAX_VALUE }
+        .toSortedMap().values.flatMap { scheduler.reviewQueueOrder(it) }
+    val active=getScheduledCardsByIds(stackIds).filter { it.difficultUntil==0L &&
+        (it.status==CardStatus.LEARNING || it.status==CardStatus.REVIEW_WAITING && it.nextReviewAt<=now) }
+        .mapTo(hashSetOf()) { it.cardId }
+    val ids=stackIds.filter { it in active }+ordered.map { it.cardId }
+    val cards=getCardsByIds(ids,language).associateBy { it.id }
+    return ids.distinct().mapNotNull(cards::get)
+}
+
 internal fun HanziDatabase.addMatchingDistractors(board: WordMatchingBoard, cards: List<HanziCard>,
     pinyinMode: Boolean, count: Int): WordMatchingBoard {
     if(board.leftLayout.isNotEmpty()) return board
@@ -20,22 +42,20 @@ internal fun HanziDatabase.addMatchingDistractors(board: WordMatchingBoard, card
             else learned += id
         }
     }
-    if ((learned - board.wordOrder.toSet()).size < requested * 2) return board
     val language = getApplicationLanguage().code
-    val decoys = matchingSelectionCards(getCardsByIds(learned,language).shuffled(),pinyinMode)
+    val schedules=getScheduledCardsByIds(cards.map { it.id }).associateBy { it.cardId }
+    val introduced=cards.filter { it.id in board.wordOrder || schedules[it.id]?.let { s ->
+        s.status!=CardStatus.NEW && s.difficultUntil==0L } == true }
+    val queued=matchingReviewCards(introduced.map { it.id },consolidationNow(),language=language)
+    val decoys = matchingSelectionCards(queued+getCardsByIds(learned,language).shuffled(),pinyinMode)
     fun build(pool: List<HanziCard>): WordMatchingBoard? {
         val choices=matchingSelectionCards(pool.distinctBy { it.id }.filter { it.id !in paused || it.id in board.wordOrder },pinyinMode)
         val base=fillWordMatchingBoard(board,choices,pairCount=targetCount) ?: return null
         val trueCards=choices.filter { it.id in base.wordOrder }
         return base.withDistractors(trueCards+decoys,requested).takeIf { it.leftOrder.size==WORD_MATCHING_PAIR_COUNT && it.distractorCount==requested }
     }
-    build(cards)?.let { return it }
+    build(introduced)?.let { return it }
     if(board.wordOrder.size==targetCount) return board
-    val settings = getTrainingSettings()
-    val first = settings?.firstLearningHskLevel ?: 1
-    val known = getKnownPhraseCards(first,emptySet(),language).shuffled()
-    val preferred = cards + known
-    build(preferred)?.let { return it }
-    val fallback = getTrainingCards(first,language).shuffled()
-    return build(preferred + fallback) ?: board
+    build(queued)?.let { return it }
+    return board
 }

@@ -28,7 +28,7 @@ $scenarios = @(
     'WordMatchingUiInstrumentedTest#mainTrainingRestoresCompletedPairWithoutSecondCreditAndAdvances'
     'VoluntaryReviewUiInstrumentedTest#rankedReviewRestartsTimersRepairsErrorsAndPreservesTheMainSession'
     'TrainingEditorUiInstrumentedTest#gearEditsSystemWordAndPhraseWithoutChangingProgress'
-    'DeferredDrillUiInstrumentedTest#interruptedSeriesRestoresExercisesAndTheMistakeQueue'
+    'DeferredDrillUiInstrumentedTest#newLaunchAndLeavingTrainingDiscardPlansWithoutResettingProgress'
     'DeferredDrillUiInstrumentedTest#matchingErrorQueuesBothCardsForOrdinaryTrainingWithoutExtraSeries'
     'DeferredDrillUiInstrumentedTest#drawingHintImmediatelyQueuesTheExercise'
     'ConsolidationUiInstrumentedTest#masteryDetailsExplainRotationAndRemainVisibleAfterReopening'

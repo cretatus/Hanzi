@@ -24,6 +24,24 @@ class StudyOrderInstrumentedTest {
     }
     private fun word(db:HanziDatabase,set:Long,index:Int)=db.addCard(set,(0x9F80+index).toChar().toString().repeat(3),"test$index","слово$index","")
 
+    @Test fun matchingReserveUsesDictionaryReviewOrderWithoutNewOrFutureCards()=fixture { db,_ ->
+        val early=db.createSet("Early matching","")
+        val late=db.createSet("Late matching","")
+        only(db,listOf(early,late))
+        val ids=(0..4).map { word(db,if(it<2) early else late,it) }
+        val now=System.currentTimeMillis()
+        db.saveScheduledCards(listOf(
+            ScheduledCard(ids[0],CardStatus.REVIEW_WAITING,nextReviewAt=now-1,repeatLevel=4,enqueuedAt=30),
+            ScheduledCard(ids[1],CardStatus.NEW),
+            ScheduledCard(ids[2],CardStatus.REVIEW_WAITING,nextReviewAt=now-1,repeatLevel=1,enqueuedAt=1),
+            ScheduledCard(ids[3],CardStatus.LEARNING,learningOrigin=LearningOrigin.REVIEW,reviewIntervalMillis=1000),
+            ScheduledCard(ids[4],CardStatus.REVIEW_WAITING,nextReviewAt=now+1000)))
+        assertEquals(listOf(ids[3],ids[0],ids[2]),db.matchingReviewCards(listOf(ids[3]),now).map { it.id })
+        val before=db.getScheduledCardsByIds(ids)
+        db.matchingReviewCards(listOf(ids[3]),now)
+        assertEquals(before,db.getScheduledCardsByIds(ids))
+    }
+
     @Test fun changingOrderKeepsActiveSessionAndAppendsNewDictionaries()=fixture { db,_ ->
         val first=db.createSet("Order A","")
         val second=db.createSet("Order B","")

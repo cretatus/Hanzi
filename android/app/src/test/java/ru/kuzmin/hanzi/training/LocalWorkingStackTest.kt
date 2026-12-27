@@ -11,7 +11,8 @@ class LocalWorkingStackTest {
         ScheduledCard(it, CardStatus.LEARNING, cycleCorrect = (it % 5).toInt())
     }
     private fun stack(cards: List<ScheduledCard>, own: List<ScheduledCard>, current: Set<Long> = emptySet()) =
-        scheduler.buildLocalWorkingStack(cards, own.mapTo(mutableSetOf()) { it.cardId }, now, current)
+        scheduler.buildLocalWorkingStack(cards, own.mapTo(mutableSetOf()) { it.cardId }, now, current,
+            dictionaryRanks = (shared.map { it.cardId } + 500L).associateWith { 0 })
 
     @Test fun `nineteen unfinished local words cannot be evicted by lower shared IDs`() {
         val own = local(19)
@@ -37,34 +38,55 @@ class LocalWorkingStackTest {
         }
     }
 
-    @Test fun `local new and due words outrank shared active and due words`() {
+    @Test fun `reviews from an enabled dictionary outrank local new words`() {
         val own = local(18) + ScheduledCard(2000) + ScheduledCard(
             2001, CardStatus.REVIEW_WAITING, repeatLevel = 1, nextReviewAt = now,
         )
         val commonDue = ScheduledCard(500, CardStatus.REVIEW_WAITING, repeatLevel = 1)
-        val result = stack(shared + commonDue + own, own, shared.take(20).mapTo(mutableSetOf()) { it.cardId })
-        assertEquals(own.map { it.cardId }.toSet(), result.map { it.cardId }.toSet())
-        assertEquals(0, result.first { it.cardId == 2000L }.cycleCorrect)
+        val result = stack(listOf(commonDue) + own, own)
+        assertEquals(own.dropLast(2).map { it.cardId } + listOf(2001L,500L), result.map { it.cardId })
         assertEquals(3, result.first { it.cardId == 2001L }.cycleCorrect)
     }
 
-    @Test fun `shared due review fills only the vacancy before shared active cards`() {
+    @Test fun `dictionary refill uses all four priorities and skips disabled words`() {
+        fun due(id: Long) = ScheduledCard(id, CardStatus.REVIEW_WAITING, nextReviewAt = now)
+        val cards = listOf(due(1), due(2), due(3), due(4), ScheduledCard(5), ScheduledCard(6), ScheduledCard(7), ScheduledCard(8))
+        val ranks = mapOf(1L to 1, 2L to 0, 6L to 1, 7L to 0)
+        val local = setOf(3L, 5L)
+        val result = CardScheduler(SchedulerConfig(workingStackSize = 6))
+            .buildLocalWorkingStack(cards, local, now, dictionaryRanks = ranks)
+        assertEquals(listOf(3L, 2L, 1L, 5L, 7L, 6L), result.map { it.cardId })
+        assertEquals(listOf(3, 3, 3, 0, 0, 0), result.map { it.cycleCorrect })
+        assertEquals(listOf(2L, 1L, 5L, 7L, 6L), postMatchingDrillIds(cards, setOf(3L), local, ranks, 5, now))
+    }
+
+    @Test fun `global vacancies keep the ratio and choose each category by dictionary rank`() {
+        val cards = listOf(ScheduledCard(1), ScheduledCard(2, enqueuedAt = 10),
+            ScheduledCard(3, CardStatus.REVIEW_WAITING, nextReviewAt = now),
+            ScheduledCard(4, CardStatus.REVIEW_WAITING, nextReviewAt = now))
+        val ranks = mapOf(1L to 1, 2L to 0, 3L to 1, 4L to 0)
+        val result = CardScheduler(SchedulerConfig(workingStackSize = 2, studyShare = 0.5))
+            .buildWorkingStack(cards, now, reviewCardPriority = ranks, newDictionaryRanks = ranks)
+        assertEquals(listOf(2L, 4L), result.map { it.cardId })
+    }
+
+    @Test fun `shared review queue uses its timestamps for the last vacancy`() {
         val own = local(19)
         val due = ScheduledCard(500, CardStatus.REVIEW_WAITING, repeatLevel = 1, nextReviewAt = now)
-        val result = stack(shared + due + own, own)
+        val result = stack(shared.map { it.copy(enqueuedAt = 1) } + due + own, own)
         assertEquals(own, result.take(19))
         assertEquals(due.cardId, result.last().cardId)
         assertEquals(3, result.last().cycleCorrect)
     }
 
-    @Test fun `future timers mastered cards and shared new words never fill vacancies`() {
+    @Test fun `enabled shared new words fill vacancies ahead of no other eligible cards`() {
         val own = listOf(
             ScheduledCard(1000, CardStatus.REVIEW_WAITING, repeatLevel = 1, nextReviewAt = now + 1),
             ScheduledCard(1001, CardStatus.MASTERED),
         )
-        assertTrue(stack(own + ScheduledCard(1) + ScheduledCard(
+        assertEquals(listOf(1L), stack(own + ScheduledCard(1) + ScheduledCard(999) + ScheduledCard(
             2, CardStatus.REVIEW_WAITING, repeatLevel = 1, nextReviewAt = now + 1,
-        ), own).isEmpty())
+        ), own).map { it.cardId })
     }
 
     @Test fun `fallback retains existing shared active cards without displacing local words`() {
@@ -74,9 +96,8 @@ class LocalWorkingStackTest {
         assertEquals(300L, result.last().cardId)
     }
 
-    @Test fun `more than a stack of local words never introduces shared cards`() {
+    @Test fun `shared reviews fill vacancies before any local new words`() {
         val own = local(47).map { it.copy(status = CardStatus.NEW) }
-        assertTrue(stack(shared + own, own).all { it.cardId >= 1000 })
-        assertEquals(20, stack(shared + own, own).size)
+        assertEquals((1L..20L).toList(), stack(shared + own, own).map { it.cardId })
     }
 }

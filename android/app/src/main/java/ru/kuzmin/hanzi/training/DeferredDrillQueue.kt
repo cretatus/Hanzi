@@ -9,13 +9,22 @@ data class DeferredDrillItem(val cardId: Long, val exerciseType: ExerciseType)
 data class OrdinaryMatchingRetry(val cardId: Long, val remainingAnswers: Int = 2)
 
 /** A card must pass a scored correction before any unscored guided practice. */
-data class CardCorrection(val cardId: Long, val exerciseType: ExerciseType, val guided: Boolean = false)
+data class CardCorrection(val cardId: Long, val exerciseType: ExerciseType, val guided: Boolean = false,
+    val failedType: ExerciseType? = null)
 
-fun correctionExercise(type: ExerciseType): ExerciseType = type.descriptor.correction
+fun correctionExercise(type: ExerciseType): ExerciseType = type.descriptor.correction.takeUnless { it == type }
+    ?: if (type == ExerciseType.HANZI_TO_TRANSLATION) ExerciseType.HANZI_TO_PINYIN else ExerciseType.HANZI_TO_TRANSLATION
+
+/** Fallbacks also differ from the failed task; no contextual or group exercise is eligible. */
+internal fun correctionExercise(correction: CardCorrection, available: (ExerciseType) -> Boolean): ExerciseType =
+    (listOf(correction.exerciseType, ExerciseType.HANZI_TO_TRANSLATION, ExerciseType.HANZI_TO_PINYIN) +
+        listOf(ExerciseType.TRANSLATION_TO_HANZI, ExerciseType.TRANSLATION_TO_PINYIN)).first {
+        it != correction.failedType && !it.descriptor.contextual && it.descriptor.form != ExerciseForm.MATCHING && available(it)
+    }
 
 fun shouldStartMatchingDrill(isPhraseTraining: Boolean, enabled: Boolean) = isPhraseTraining && enabled
 
-/** Reserve at most one place for the oldest ready retry, without resetting displaced cards. */
+/** A required retry enlarges a full stack instead of displacing an unfinished word. */
 fun prioritizeMatchingRetryStack(stack: List<ScheduledCard>, candidates: Collection<ScheduledCard>,
     retries: List<OrdinaryMatchingRetry>, capacity: Int): List<ScheduledCard> {
     val states = candidates.associateBy { it.cardId }
@@ -23,12 +32,6 @@ fun prioritizeMatchingRetryStack(stack: List<ScheduledCard>, candidates: Collect
         states[it.cardId]?.let { card -> card.status == CardStatus.LEARNING && card.difficultUntil == 0L } == true } ?: return stack
     if (stack.any { it.cardId == ready.cardId }) return stack
     val result = stack.toMutableList()
-    if (result.size >= capacity) {
-        val protected = retries.mapTo(mutableSetOf()) { it.cardId }
-        val victim = result.indexOfLast { it.cardId !in protected }
-        if (victim < 0) return stack
-        result.removeAt(victim)
-    }
     result.add(states.getValue(ready.cardId))
     return result
 }
@@ -41,9 +44,18 @@ data class DeferredDrillQueue(
     val seriesTotal: Int? = null,
     val ordinary: List<OrdinaryMatchingRetry> = emptyList(),
     val corrections: List<CardCorrection> = emptyList(),
+    /** Errors temporarily enlarge the current session's word stack, never replacing another word. */
+    val stackFailures: List<Long> = emptyList(),
 ) {
+    fun includeStackFailure(cardId: Long): DeferredDrillQueue =
+        if (cardId in stackFailures) this else copy(stackFailures=stackFailures+cardId)
+
     fun recordCorrection(cardId: Long, type: ExerciseType): DeferredDrillQueue =
-        if(corrections.any { it.cardId==cardId }) this else copy(corrections=corrections+CardCorrection(cardId,correctionExercise(type)))
+        if(corrections.any { it.cardId==cardId }) this else copy(corrections=corrections+CardCorrection(cardId,correctionExercise(type),failedType=type))
+
+    fun correctionFailed(cardId: Long, type: ExerciseType): DeferredDrillQueue = copy(corrections=corrections.map {
+        if (it.cardId == cardId) it.copy(exerciseType=correctionExercise(type),failedType=type) else it
+    })
 
     fun correctionAnswered(cardId: Long, correct: Boolean, needsGuided: Boolean): DeferredDrillQueue {
         if(corrections.firstOrNull()?.cardId!=cardId || !correct) return this
@@ -85,6 +97,13 @@ data class DeferredDrillQueue(
         if (!seriesIds.isNullOrEmpty()) return this
         return copy(pending = emptyList(), active = pending, seriesIds = pending.map { it.cardId } + ordinaryIds,
             seriesTotal=pending.size+ordinaryIds.size)
+    }
+
+    fun retainSeriesCards(allowed: Set<Long>): DeferredDrillQueue {
+        val ids = seriesIds ?: return this
+        val remaining = ids.filter { it in allowed }
+        return copy(seriesIds = remaining, active = active.filter { it.cardId in allowed },
+            seriesTotal = seriesTotal?.minus(ids.size - remaining.size))
     }
 
     fun finishSeriesAnswer(cardId: Long, type: ExerciseType, correct: Boolean): DeferredDrillQueue {

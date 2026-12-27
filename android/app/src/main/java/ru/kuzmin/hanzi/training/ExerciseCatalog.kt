@@ -27,7 +27,7 @@ internal val ExerciseType.descriptor: ExerciseDescriptor get() = when (this) {
     ExerciseType.WORD_MATCH -> ExerciseDescriptor(ExerciseForm.MATCHING)
     ExerciseType.WORD_PINYIN_MATCH -> ExerciseDescriptor(ExerciseForm.MATCHING, correction=ExerciseType.HANZI_TO_PINYIN)
     ExerciseType.WORD_ASSEMBLY -> ExerciseDescriptor(ExerciseForm.ASSEMBLY, correction=ExerciseType.TRANSLATION_TO_HANZI)
-    ExerciseType.HANZI_COMPONENTS -> ExerciseDescriptor(ExerciseForm.ASSEMBLY, hanziPrompt=true, advanced=true, correction=ExerciseType.TRANSLATION_TO_HANZI)
+    ExerciseType.HANZI_COMPONENTS -> ExerciseDescriptor(ExerciseForm.ASSEMBLY, advanced=true, correction=ExerciseType.TRANSLATION_TO_HANZI)
     ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_TRANSLATION -> ExerciseDescriptor(ExerciseForm.ASSEMBLY, contextual=true)
     ExerciseType.SENTENCE_STEPS -> ExerciseDescriptor(ExerciseForm.SEQUENTIAL, contextual=true)
     ExerciseType.SENTENCE_GAP, ExerciseType.SENTENCE_MATCH, ExerciseType.MINI_TEXT,

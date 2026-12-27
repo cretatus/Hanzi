@@ -69,5 +69,19 @@ internal fun HanziDatabase.calculateDetailedLearningStats(languageCode: String, 
             cursor.getInt(7), cursor.getInt(8),
         )) }
     }
-    return DetailedLearningStats(today, week, month, allTime, dictionaryStats, exerciseStats, difficultCards)
+    val progress = getDailyWordProgress(now)
+    val early = getTodayEarlyReviewReturnIds(now)
+    val errors = getTodayEarlyErrorReturnIds(now)
+    val expired = getTodayScheduledExpiryIds(now)
+    val pending = getTodayPendingReviewIds(now)
+    val tomorrow = scalar("""SELECT COUNT(*) FROM card_scheduler WHERE status='REVIEW_WAITING'
+        AND next_review_at>=? AND next_review_at<?""",
+        arrayOf(periods.tomorrowStart.toString(), periods.dayAfterTomorrowStart.toString()))
+    val review = DailyReviewDetails(
+        learned = progress.completedCount,
+        total = (progress.expired + early + pending).size,
+        expired = expired.size, pending = pending.size, scheduledTotal = (expired + pending).size,
+        earlyErrors = errors.size, earlyOther = (early - errors).size, tomorrow = tomorrow,
+    )
+    return DetailedLearningStats(today, week, month, allTime, dictionaryStats, exerciseStats, difficultCards, review)
 }

@@ -33,6 +33,14 @@ data class DailyWordProgress(val firstLearned: Set<Long> = emptySet(), val repea
         }.keys)
 }
 
+/** Count distinct cards, including one that returned earlier and has a new timer today. */
+fun DailyWordProgress.reviewTotal(pending: Set<Long>): Int = (expired + pending).size
+
+fun pendingReviewsAfterAnswer(pending: Set<Long>, after: Map<Long, ScheduledCard>, now: Long, end: Long): Set<Long> =
+    (pending - after.keys) + after.filterValues {
+        it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt > now && it.nextReviewAt < end
+    }.keys
+
 fun headerWordGroup(state: ScheduledCard, now: Long): Int = when {
     state.isAvailableForVoluntaryReview(now) -> 0
     state.status == CardStatus.LEARNING || state.status == CardStatus.REVIEW_WAITING -> 1

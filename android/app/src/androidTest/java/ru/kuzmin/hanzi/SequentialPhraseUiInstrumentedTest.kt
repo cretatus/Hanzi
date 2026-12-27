@@ -24,14 +24,16 @@ class SequentialPhraseUiInstrumentedTest {
     @Test fun wrongChoiceCanBeRetriedAndTranslationsAppearAfterSuccess() {
         val first = HanziCard(1,"我","wǒ","я")
         val second = HanziCard(2,"你","nǐ","ты")
+        val third = HanziCard(3,"他","tā","он")
         val question = TrainingQuestion(first,ExerciseType.SENTENCE_STEPS,"Я и ты","我你",emptyList(),
-            sequentialSteps=listOf(SequentialPhraseStep(first,listOf(first,second)),SequentialPhraseStep(second,listOf(second,first))))
+            sequentialSteps=listOf(SequentialPhraseStep(first,listOf(first,second,third)),SequentialPhraseStep(second,listOf(second,first,third))))
         val attempts = mutableListOf<Pair<Long,Long>>()
+        val spoken = mutableListOf<String>()
         var finished = false
         rule.setContent { MaterialTheme {
             val navigation = remember(question) { SequentialPhraseNavigation() }
             Column(Modifier.fillMaxSize()) {
-                SequentialPhraseContent(question, {}, { target, selected ->
+                SequentialPhraseContent(question, { spoken+=it }, { target, selected ->
                     attempts += target.id to selected.id; true
                 }, { finished = true }, modifier = Modifier.weight(1f).fillMaxWidth(), navigation = navigation)
                 if (navigation.solved.value && navigation.index.intValue < question.sequentialSteps.lastIndex) {
@@ -44,18 +46,31 @@ class SequentialPhraseUiInstrumentedTest {
         rule.onNodeWithTag("sentence.steps.option.2").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Неверно. Попробуйте ещё раз.").assertExists()
+        rule.onNodeWithTag("sentence.steps.option.2").assertIsNotEnabled()
+        rule.onNodeWithText("nǐ · ты").assertExists()
+        rule.onNodeWithText("wǒ · я").assertDoesNotExist()
+        rule.onNodeWithText("tā · он").assertDoesNotExist()
+        rule.onNodeWithTag("sentence.steps.option.2").performTouchInput { click() }
+        rule.runOnIdle { assertEquals(1,attempts.size) }
+        rule.onNodeWithTag("sentence.steps.option.3").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("sentence.steps.option.3").assertIsNotEnabled()
+        rule.onNodeWithText("tā · он").assertExists()
         rule.onNodeWithTag("sentence.steps.option.1").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("wǒ · я").assertExists()
+        rule.onNodeWithText("nǐ · ты").assertExists()
         rule.onNodeWithTag("sentence.steps.built.0").assertExists()
         rule.onNodeWithTag("sentence.steps.translation").assertDoesNotExist()
         rule.onNodeWithTag("sentence.steps.next").performClick()
+        rule.onNodeWithTag("sentence.steps.option.2").assertIsEnabled()
         rule.onNodeWithTag("sentence.steps.option.2").performClick()
         rule.waitForIdle()
         assertTrue(finished)
         rule.onNodeWithTag("sentence.steps.translation").assertExists()
         rule.onNodeWithTag("sentence.steps.option.1").assertDoesNotExist()
         rule.onNodeWithTag("sentence.steps.option.2").assertDoesNotExist()
-        assertEquals(listOf(1L to 2L,1L to 1L,2L to 2L),attempts)
+        assertEquals(listOf(1L to 2L,1L to 3L,1L to 1L,2L to 2L),attempts)
+        assertEquals(listOf("你","他","我","你"),spoken)
     }
 }

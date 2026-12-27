@@ -6,21 +6,22 @@ import ru.kuzmin.hanzi.data.SequentialPhraseStep
 import ru.kuzmin.hanzi.data.cardHanziKey
 import ru.kuzmin.hanzi.data.cardReadingKey
 
-/** Record each choice, including repeated words and both counters lost on an error. */
+/** Record each choice, including repeated words and the actual loss of both cards on an error. */
 fun sequentialPhraseBalanceEvent(target: Long, choice: Long, counts: Map<Long, Int>): MatchingBalanceEvent =
     sequentialPhraseBalanceEvent(target,choice,counts,emptySet())
 
-fun sequentialPhraseBalanceEvent(target: Long, choice: Long, counts: Map<Long, Int>, learned: Set<Long>): MatchingBalanceEvent =
+fun sequentialPhraseBalanceEvent(target: Long, choice: Long, counts: Map<Long, Int>, learned: Set<Long>,
+    reviewStartingCorrectAnswers: Int = 3): MatchingBalanceEvent =
     if (target == choice) MatchingBalanceEvent(target, choice, correctCredit = if (target in learned) 0 else 1)
-    else MatchingBalanceEvent(target, choice, counts[target]?.coerceAtLeast(0) ?: 0,
-        counts[choice]?.coerceAtLeast(0) ?: 0)
+    else MatchingBalanceEvent(target, choice, matchingErrorLoss(counts[target] ?: 0,target in learned,reviewStartingCorrectAnswers),
+        matchingErrorLoss(counts[choice] ?: 0,choice in learned,reviewStartingCorrectAnswers))
 
 private data class SequentialCandidate(val card: HanziCard, val hanzi: String, val reading: String,
     val characters: Set<Char>, val gloss: MatchingGlossKey)
 
 /** Prepare normalized forms once for all comparisons and repeated words in a phrase. */
 private class SequentialPhraseCandidates(linked: List<HanziCard>, known: List<HanziCard>) {
-    private val pool = (linked + known).distinctBy { it.id }.map { card ->
+    private val pool = (linked + known).distinctBy { it.id }.filterNot { it.hanzi.trim().let { word -> word.isNotEmpty() && word.all(Char::isDigit) } }.map { card ->
         val hanzi = cardHanziKey(card.hanzi)
         SequentialCandidate(card, hanzi, cardReadingKey(card.pinyin), hanzi.toSet(), matchingGlossKey(card.translation))
     }
@@ -70,7 +71,7 @@ private class SequentialPhraseCandidates(linked: List<HanziCard>, known: List<Ha
 
 fun sequentialPhraseAvailable(words: List<String>, linked: List<HanziCard>, known: List<HanziCard>): Boolean {
     if (words.size < 2) return false
-    val pool = (linked + known).distinctBy { it.id }
+    val pool = (linked + known).distinctBy { it.id }.filterNot { it.hanzi.trim().let { word -> word.isNotEmpty() && word.all(Char::isDigit) } }
     val required = words.toSet()
     val targets = mutableMapOf<String, HanziCard>()
     for (card in pool) {

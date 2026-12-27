@@ -15,11 +15,13 @@ internal fun deferredDrillJson(queue: DeferredDrillQueue): String {
         values.forEach { put(JSONObject().put("card", it.cardId).put("type", it.exerciseType.name)) }
     }
     val root = JSONObject().put("pending", items(queue.pending)).put("active", items(queue.active))
+    root.put("stackFailures",JSONArray(queue.stackFailures))
     root.put("ordinary", JSONArray().apply { queue.ordinary.forEach {
         put(JSONObject().put("card", it.cardId).put("wait", it.remainingAnswers))
     } })
     root.put("corrections", JSONArray().apply { queue.corrections.forEach {
-        put(JSONObject().put("card",it.cardId).put("type",it.exerciseType.name).put("guided",it.guided))
+        put(JSONObject().put("card",it.cardId).put("type",it.exerciseType.name).put("guided",it.guided)
+            .put("failedType",it.failedType?.name))
     } })
     queue.seriesIds?.let { root.put("series", JSONArray(it)) }
     queue.seriesTotal?.let { root.put("total",it) }
@@ -54,7 +56,11 @@ internal fun parseDeferredDrillQueue(json: String): DeferredDrillQueue {
     }.distinctBy { it.cardId } }.orEmpty()
     val corrections = root.optJSONArray("corrections")?.let { array -> List(array.length()) { index ->
         val item = array.getJSONObject(index)
-        ru.kuzmin.hanzi.training.CardCorrection(item.getLong("card"),ExerciseType.valueOf(item.getString("type")),item.optBoolean("guided"))
+        ru.kuzmin.hanzi.training.CardCorrection(item.getLong("card"),ExerciseType.valueOf(item.getString("type")),item.optBoolean("guided"),
+            item.optString("failedType").takeIf { it.isNotBlank() }?.let(ExerciseType::valueOf))
     }.distinctBy { it.cardId } }.orEmpty()
-    return DeferredDrillQueue(items("pending"), items("active"), series,if(root.has("total")) root.getInt("total") else null, ordinary, corrections)
+    val stackFailures = root.optJSONArray("stackFailures")?.let { values ->
+        List(values.length()) { values.getLong(it) }.distinct()
+    }.orEmpty()
+    return DeferredDrillQueue(items("pending"), items("active"), series,if(root.has("total")) root.getInt("total") else null, ordinary, corrections,stackFailures)
 }

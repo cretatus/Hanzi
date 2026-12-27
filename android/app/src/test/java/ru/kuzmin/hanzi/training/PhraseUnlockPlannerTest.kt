@@ -38,7 +38,7 @@ class PhraseUnlockPlannerTest {
         assertTrue(planner.inspect(phrase("我一个", listOf("我", "一个"))).words.none { it.state == PhraseWordState.BLOCKING })
     }
 
-    @Test fun keepsReturnedCardsLastAndPreservesActiveCardsQuotasAndSharedRules() {
+    @Test fun keepsReturnedCardsLastAndPreservesActiveCardsAndReviewPriority() {
         val scheduler = CardScheduler(SchedulerConfig(workingStackSize = 4, studyShare = 0.5))
         val active = ScheduledCard(5, status = CardStatus.LEARNING, learningOrigin = LearningOrigin.NEW)
         val review = ScheduledCard(6, status = CardStatus.REVIEW_WAITING, repeatLevel = 1, nextReviewAt = 1)
@@ -47,7 +47,7 @@ class PhraseUnlockPlannerTest {
         val ordinary = ScheduledCard(2)
         val candidates = listOf(active, review, returned, new, ordinary, ScheduledCard(99))
         val result = scheduler.buildLocalWorkingStack(candidates, setOf(1, 2, 5, 6, 8), 100, newCardPriority = mapOf(1L to 0, 8L to 1))
-        assertEquals(listOf(5L, 8L, 6L, 2L), result.map { it.cardId })
+        assertEquals(listOf(5L, 6L, 8L, 2L), result.map { it.cardId })
         assertEquals(active, result.first())
         assertFalse(result.any { it.cardId == 99L })
     }

@@ -6,18 +6,37 @@ import ru.kuzmin.hanzi.data.HanziCard
 import kotlin.random.Random
 
 class WordMatchingTest {
-    @Test fun matchingBalanceIncludesCorrectPairsAndBothResetCounters() {
+    @Test fun numericCardsNeverBecomeMatchingPairsOrDistractors() {
+        val target = HanziCard(1, "茶", "chá", "чай")
+        val number = HanziCard(2, "12", "shí'èr", "двенадцать")
+        val other = HanziCard(3, "水", "shuǐ", "вода")
+        assertEquals(listOf(1L, 3L), wordMatchingCandidates(listOf(target, number, other), preserveInputOrder = true).map { it.id })
+        assertEquals(listOf(1L, 3L), phraseMatchingCandidates(listOf(target), listOf(number, other)).map { it.id })
+        val board = makeWordMatchingBoard(listOf(target)).withDistractors(listOf(target, number, other), 1)
+        assertFalse(number.id in board.displayIds)
+    }
+    @Test fun completedFieldRevealsLeftDecoyAnswersWithoutMutatingBoard() {
+        val board = WordMatchingBoard(listOf(1,2),listOf(2,1), leftLayout=listOf(1,3,2,4),
+            rightLayout=listOf(5,2,6,1))
+        assertEquals(5L, matchingDisplayedRightId(board,0))
+        val done = board.answer(1,1).answer(2,2)
+        assertEquals(listOf(1L,2L,3L,4L),done.leftOrder)
+        assertEquals(listOf(1L,2L,5L,6L),done.rightOrder)
+        assertEquals(done.leftOrder,done.leftOrder.indices.map { matchingDisplayedRightId(done,it) })
+        assertEquals(listOf(1L,2L,5L,6L),done.rightOrder)
+    }
+    @Test fun matchingBalanceIncludesCorrectPairsAndBothPenalties() {
         val ids = (1L..8L).toList()
         var board = WordMatchingBoard(ids, ids.reversed())
         assertEquals(0, board.balance)
         board = board.answerWithBalance(1, 2, mapOf(1L to 3, 2L to 2))
-        assertEquals(-5, board.balance)
-        assertEquals(3, board.balanceEvents.single().leftLost)
-        assertEquals(2, board.balanceEvents.single().rightLost)
+        assertEquals(-2, board.balance)
+        assertEquals(1, board.balanceEvents.single().leftLost)
+        assertEquals(1, board.balanceEvents.single().rightLost)
         for (id in 3L..8L) board = board.answerWithBalance(id, id, emptyMap())
-        assertEquals(1, board.balance)
+        assertEquals(4, board.balance)
         board = board.answerWithBalance(1, 1, emptyMap()).answerWithBalance(2, 2, emptyMap())
-        assertEquals(3, board.balance)
+        assertEquals(6, board.balance)
         assertTrue(board.complete)
         assertEquals(8, board.balanceEvents.count { it.correct })
         assertEquals(1, board.balanceEvents.count { !it.correct })
@@ -27,7 +46,7 @@ class WordMatchingTest {
         val board = WordMatchingBoard(listOf(1, 2), listOf(2, 1))
             .answerWithBalance(1, 2, mapOf(1L to 3, 2L to 2)).answerWithBalance(1, 1, emptyMap())
         val restored = checkNotNull(board.remap { it + 10 })
-        assertEquals(-4, restored.balance)
+        assertEquals(-1, restored.balance)
         assertEquals(listOf(11L to 12L, 11L to 11L), restored.balanceEvents.map { it.left to it.right })
         assertNull(board.remap { if (it == 2L) null else it })
     }
@@ -40,8 +59,8 @@ class WordMatchingTest {
         assertEquals(0, matchingCycleCorrectCounts(listOf(due), 1, 100)[1L])
         val fourth = CardScheduler().answerPhraseMatching(due, true, 100)
         assertEquals(4, matchingCycleCorrectCounts(listOf(fourth), 5, 100)[1L])
-        val failed = CardScheduler().answerPhraseMatching(due, false, 100)
-        assertEquals(0, matchingCycleCorrectCounts(listOf(failed), 5, 100)[1L])
+        val failed = CardScheduler().answerMatchingError(due, 100)
+        assertEquals(2, matchingCycleCorrectCounts(listOf(failed), 5, 100)[1L])
     }
     @Test fun pinyinMatchingRejectsHomophonesAndIgnoresSpacingButNotTones() {
         val cards = listOf(HanziCard(1, "是", "shì", "быть"), HanziCard(2, "事", "shì", "дело"),
@@ -87,8 +106,8 @@ class WordMatchingTest {
         assertEquals(3, matchingCycleCorrectCounts(listOf(review), 5, 100)[1L])
         assertEquals(4, matchingCycleCorrectCounts(listOf(fourth), 5, 100)[1L])
         assertEquals(5, matchingCycleCorrectCounts(listOf(completed), 5, 100)[1L])
-        val reset = scheduler.answerPhraseMatching(completed, false, 100)
-        assertEquals(0, matchingCycleCorrectCounts(listOf(reset), 5, 100)[1L])
+        val reset = scheduler.answerMatchingError(completed, 100)
+        assertEquals(3, matchingCycleCorrectCounts(listOf(reset), 5, 100)[1L])
         assertEquals(7, matchingCycleCorrectCounts(listOf(ScheduledCard(2, CardStatus.MASTERED)), 7, 100)[2L])
     }
     @Test fun greenBadgeRequiresMasteredOrUnexpiredLearnedStatusNotJustAHighCounter() {
@@ -154,12 +173,12 @@ class WordMatchingTest {
         assertTrue(second.valid())
         assertFalse(second.accepts(3, 3))
     }
-    @Test fun errorsResetBothCyclesAndHistoricalSuccessesRemain() {
+    @Test fun errorsDecrementBothCyclesAndHistoricalSuccessesRemain() {
         val scheduler = CardScheduler()
         val cards = listOf(ScheduledCard(1, status = CardStatus.LEARNING, cycleCorrect = 4, globalCorrectStreak = 4, totalCorrect = 6),
             ScheduledCard(2, status = CardStatus.LEARNING, cycleCorrect = 2, globalCorrectStreak = 2, totalCorrect = 8))
-        val after = cards.map { scheduler.answer(it, false, 100) }
-        assertEquals(listOf(0,0), after.map { it.cycleCorrect })
+        val after = cards.map { scheduler.answerMatchingError(it, 100) }
+        assertEquals(listOf(3,1), after.map { it.cycleCorrect })
         assertEquals(listOf(0,0), after.map { it.globalCorrectStreak })
         assertEquals(listOf(6,8), after.map { it.totalCorrect })
         assertEquals(listOf(1,1), after.map { it.totalErrors })

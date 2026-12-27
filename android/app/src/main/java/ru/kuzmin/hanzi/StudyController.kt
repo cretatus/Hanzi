@@ -34,9 +34,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
             .mapNotNull { p -> p.linkedCardIds.firstOrNull { id -> id in localWords && pool.any { it.id==id && p in availablePhrases(it) } } }
             else db.studyRootIds(set.id, System.currentTimeMillis()).filter { id ->
                 family.isEmpty() || pool.firstOrNull { it.id==id }?.hanzi?.contains(family)==true }
-        session = db.studyValue(checkpoint)?.let(::parseStudySession)?.takeIf {
-            mode!="repair" && !it.program.complete && it.mode==mode && db.getCardsByIds(it.program.roots).size==it.program.roots.distinct().size
-        } ?: StudySession(StudyProgram(roots), mode, requested)
+        session = StudySession(StudyProgram(roots), mode, requested)
         if(mode=="repair") save()
     }
     fun restart() { db.saveStudyValue(checkpoint, null) }
@@ -260,6 +258,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
                 if(mode.startsWith("grammar:")) db.recordStudyUnit(mode,correct)
                 val all = phraseCards
                 val missing = task.missingWords
+                if (correct) db.recordCleanPhraseRecognition(q,config,System.currentTimeMillis(),presentationKey)
                 if(correct) all.filter { cardHanziKey(it.hanzi) in missing }.distinctBy { it.id }.forEach {
                     val credited=db.recordStudyAnswer(it.id,true,q.type,scheduler,System.currentTimeMillis(),presentationKey,allowNewPhraseWord=true,individual=it.id==q.card.id)
                     if(mode=="repair") matchingVariety.updateStreaks(mapOf(it.id to credited.globalCorrectStreak))

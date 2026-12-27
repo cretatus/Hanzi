@@ -183,6 +183,7 @@ private fun remapMergedTrainingSession(db: SQLiteDatabase, replacements: Map<Lon
                 items.map { it.copy(cardId = mapped(it.cardId)) }
             val updated = queue.copy(pending = mappedItems(queue.pending).distinct(), active = mappedItems(queue.active),
                 seriesIds = queue.seriesIds?.map(::mapped),
+                stackFailures = queue.stackFailures.map(::mapped).distinct(),
                 ordinary = queue.ordinary.map { it.copy(cardId = mapped(it.cardId)) }.distinctBy { it.cardId },
                 corrections = queue.corrections.map { it.copy(cardId=mapped(it.cardId)) }.distinctBy { it.cardId })
             db.update("application_settings", ContentValues().apply { put("value", deferredDrillJson(updated)) },

@@ -1,0 +1,41 @@
+HSK Sentences Audio — adapted text subset for Hanzi
+
+Source: https://github.com/no7z/hsk-sentences-audio
+Original data: dist/sentences.json, hsk4/hsk5/hsk6 records
+Copyright (c) 2026 hsk-sentences-audio contributors
+Data license: Creative Commons Attribution-ShareAlike 4.0 International
+SPDX-License-Identifier: CC-BY-SA-4.0
+License: https://creativecommons.org/licenses/by-sa/4.0/
+Full legal terms: https://creativecommons.org/licenses/by-sa/4.0/legalcode.en
+Upstream attribution: licenses/HSK-Sentences-Audio-ATTRIBUTION.md
+
+Source snapshot retrieved on 2026-12-26.
+SHA-256 of original dist/sentences.json:
+ea92e71cedf553daf49c2b362e90eb564b8cf171e3859c662ff75940ad3d3289
+
+Changes in Hanzi catalogue 41:
+- 2,125 text records selected after vocabulary and editorial review.
+- Russian translations prepared directly from the Chinese text.
+- English translations retained with nine contextual corrections recorded
+  in the import manifest; they are not Russian glosses.
+- Two occurrences of 大人 corrected from dà ren to dà rén.
+- Word boundaries adapted to existing Hanzi cards; the source sentence IDs
+  are preserved in NO7Z_<id> keys and in each phrase's construction field.
+- HSK levels reassigned using Hanzi's vocabulary, rather than the original
+  GF0025-2021 level labels. No new vocabulary cards were introduced.
+- No MP3 files or other audio were downloaded or included.
+
+The selected source texts, pinyin, retained English translations, Russian
+translations and adapted annotations in NO7Z_* records are distributed under
+CC BY-SA 4.0. This notice does not replace the license text linked above and
+does not relicense unrelated Hanzi code or independent catalogue records.
+
+The upstream code is MIT, but its data is CC BY-SA 4.0. CC-CEDICT-derived
+word glosses and per-word pinyin are acknowledged by the original authors;
+see the retained upstream ATTRIBUTION.md. No upstream executable code is
+used by this text import. Grammar IDs are retained in the review manifest
+outside the APK for later mapping, not asserted to be Hanzi grammar tags.
+
+Editorial decisions and source metadata are in the project files:
+android/phrase-corpus/no7z_ru_review_2026-12-26.tsv
+android/phrase-corpus/no7z_import_2026-12-26.json

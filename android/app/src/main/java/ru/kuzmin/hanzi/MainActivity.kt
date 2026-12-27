@@ -253,6 +253,7 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
     }
     fun openSet(set: CardSet) { selected = set; cards = db.getBrowseCards(set.id, appLanguage.code); phrases = db.getBrowsePhrases(set.id, appLanguage.code); screen = Screen.SET }
     fun leaveSet() {
+        db.clearTrainingPlan()
         selected = null
         localTrainingSet = null
         localTrainingMode = LocalTrainingMode.WORDS
@@ -265,6 +266,7 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
         screen = Screen.HOME
     }
     fun openTraining(settings: TrainingSettings) {
+        db.clearTrainingPlan()
         voluntaryReview = false
         localTrainingSet = null
         localTrainingMode = LocalTrainingMode.WORDS
@@ -274,6 +276,7 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
         screen = Screen.TRAINING
     }
     fun openLocalTraining(set: CardSet, settings: TrainingSettings) {
+        db.clearTrainingPlan()
         voluntaryReview = false
         localTrainingSet = set
         localTrainingMode = LocalTrainingMode.WORDS
@@ -283,6 +286,8 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
         screen = Screen.TRAINING
     }
     fun openPhraseTraining(set: CardSet, settings: TrainingSettings, newOnly: Boolean = false) {
+        db.clearTrainingPlan()
+        voluntaryReview = false
         voluntaryReview = false
         scope.launch {
             val prepared = withContext(Dispatchers.IO) {
@@ -326,6 +331,7 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
         }
     }
     fun openReview(set: CardSet? = null) {
+        db.clearTrainingPlan()
         val ids = db.getVoluntaryReviewCardIds(set?.id)
         val byId = db.getCardsByIds(ids, appLanguage.code).associateBy { it.id }
         trainingCards = ids.mapNotNull(byId::get)
@@ -431,7 +437,7 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
                 dictionaryListState,
                 onReview = { openReview() },
                 onReviewSet = { openReview(it) },
-                onPrograms = { set -> openSet(set); screen=Screen.STUDY },
+                onPrograms = { set -> db.clearTrainingPlan(); openSet(set); screen=Screen.STUDY },
                 studyOrder = studyOrder,
                 onStudyOrderChange = { order ->
                     db.saveStudyOrder(order)
@@ -484,7 +490,7 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
                     cardExportSetId = set.id
                     exportCardsLauncher.launch(set.name.replace(Regex("[\\\\/:*?\"<>|]"), "_") + ".csv")
                 },
-                onPrograms = { screen=Screen.STUDY },
+                onPrograms = { db.clearTrainingPlan(); screen=Screen.STUDY },
             ) }
             Screen.CARDS -> selected?.let { set -> CardsPage(cards, db.getScheduledCardsByIds(cards.map { it.id }).associateBy { it.cardId }, clock, set.isReadOnly || set.name == "Extra", { screen = Screen.SET },
                 { card -> editor = card.copy(translation = db.getCardTranslation(card.id, AppLanguage.RUSSIAN.code) ?: card.translation); cardEditError = null; cardDialog = true }, { card -> db.deleteCard(set.id, card.id); cards = db.getBrowseCards(set.id, appLanguage.code); reloadSets() },
@@ -943,7 +949,7 @@ internal fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ImportDialog(dismiss: () -> Unit, dictionaryName: String? = null, errorText: String? = null,
+internal fun ImportDialog(dismiss: () -> Unit, dictionaryName: String? = null, errorText: String? = null, correctionsOnly: Boolean = false,
     import: (List<CardListRow>, Boolean) -> Unit) {
     var text by remember { mutableStateOf("") }
     var correctTranslation by remember { mutableStateOf(false) }
@@ -975,6 +981,8 @@ internal fun ImportDialog(dismiss: () -> Unit, dictionaryName: String? = null, e
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 dictionaryName?.let { Text(tr("Словарь: $it", "Dictionary: $it")) }
+                if (correctionsOnly) Text(tr("Обновляются только существующие карточки во всех словарях. Новые слова не добавляются.",
+                    "Only existing cards are updated across dictionaries. No new words are added."))
                 errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Text(tr("Одна строка: иероглиф, пиньинь, перевод", "One line: characters, pinyin, translation"))
                 OutlinedButton(onClick = { fileLauncher.launch(arrayOf("*/*")) }, enabled = !reading,
@@ -984,20 +992,21 @@ internal fun ImportDialog(dismiss: () -> Unit, dictionaryName: String? = null, e
                     promptCopied = true
                 }, modifier = Modifier.fillMaxWidth()) { Text(tr(if (promptCopied) "Промпт скопирован" else "Скопировать промпт для ИИ", if (promptCopied) "Prompt copied" else "Copy prompt for AI")) }
                 OutlinedTextField(text, { text = it; fileError = null }, label = { Text(tr("朋友, péngyou, друг", "朋友, péngyou, friend")) }, modifier = Modifier.fillMaxWidth().height(150.dp).testTag("dialog.importList.text"))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!correctionsOnly) Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = correctTranslation, onCheckedChange = { correctTranslation = it },
                         modifier = Modifier.testTag("dialog.importList.correctTranslation"))
                     Text(tr("Исправлять перевод", "Update translation"))
                 }
-                if (correctTranslation) Text(
+                if (correctTranslation || correctionsOnly) Text(
                     tr("Перевод и тоны пиньиня системной карточки изменятся во всех словарях, где она используется.",
                         "Built-in card translations and pinyin tones will change in every dictionary using them."),
                     style = MaterialTheme.typography.bodySmall)
                 (fileError ?: parsed.exceptionOrNull()?.message)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                Text(tr("Будет добавлено: ${rows.size}", "Will be added: ${rows.size}"), style = MaterialTheme.typography.bodySmall)
+                Text(if (correctionsOnly) tr("Строк для исправления: ${rows.size}", "Rows to update: ${rows.size}")
+                    else tr("Будет добавлено: ${rows.size}", "Will be added: ${rows.size}"), style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { Button(onClick = { import(rows, correctTranslation) }, enabled = rows.isNotEmpty() && !reading && fileError == null,
+        confirmButton = { Button(onClick = { import(rows, correctionsOnly || correctTranslation) }, enabled = rows.isNotEmpty() && !reading && fileError == null,
             modifier = Modifier.testTag("dialog.importList.save")) { Text("Импортировать") } },
         dismissButton = { TextButton(onClick = dismiss, modifier = Modifier.testTag("dialog.importList.cancel")) { Text("Отмена") } },
     )

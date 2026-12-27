@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.TextUnit
 import ru.kuzmin.hanzi.data.*
 import ru.kuzmin.hanzi.training.CardScheduler
+import ru.kuzmin.hanzi.training.componentWordPrompt
 import ru.kuzmin.hanzi.training.CardAnswerMode
 import ru.kuzmin.hanzi.training.ExerciseForm
 import ru.kuzmin.hanzi.training.descriptor
@@ -151,6 +152,8 @@ internal fun ColumnScope.ExerciseAnswerBody(
     writingCharacter: WritingCharacter? = null,
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
     guided: Boolean = false,
+    componentVocabulary: List<HanziCard> = listOf(question.card),
+    componentSampleVisible: Boolean = false,
 ) {
     val type = question.type
     val fixedWordChoices = question.usesFixedWordChoices()
@@ -195,6 +198,22 @@ internal fun ColumnScope.ExerciseAnswerBody(
                 Text(tr("🔊 Прослушать ещё раз", "🔊 Listen again"))
             }
         }
+    } else if (type == ExerciseType.HANZI_COMPONENTS) {
+        val word = cardHanziKey(question.card.hanzi)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(question.card.translation, style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("training.question"))
+            Text(question.card.pinyin, style = TextStyle(fontSize = 22.sp, lineHeight = 28.sp),
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("training.component.pinyin"))
+            Text(componentWordPrompt(word, question.correctAnswer, componentSampleVisible || selected != null),
+                style = TextStyle(fontSize = 38.sp, lineHeight = 46.sp), textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().testTag("training.component.word"))
+            if (word.length > 1) Text(
+                tr("Иероглиф ${word.indexOf(question.correctAnswer) + 1} из ${word.length}",
+                    "Character ${word.indexOf(question.correctAnswer) + 1} of ${word.length}"),
+                style = MaterialTheme.typography.bodyMedium)
+        }
     } else {
         if (!type.isAssemblyExercise() && question.phrase?.content?.contains(question.correctAnswer) == false) {
             Text(question.phrase.content, fontSize = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -215,7 +234,7 @@ internal fun ColumnScope.ExerciseAnswerBody(
             onClick = { pronounce(question.phrase?.content.orEmpty()) }, enabled = soundEnabled,
         ) { Text(tr("🔊 Прослушать фразу", "🔊 Listen to sentence")) }
     }
-    if (selected != null) {
+    if (selected != null && type != ExerciseType.HANZI_COMPONENTS) {
         Spacer(Modifier.height(14.dp))
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -266,16 +285,19 @@ internal fun ColumnScope.ExerciseAnswerBody(
                 requiredTailStrokes = question.writingRequiredTailStrokes,
                 modifier = Modifier.fillMaxWidth(),
                 onHint = onHint,
-                onCompleted = onWritingCompleted,
+                onCompleted = { credit ->
+                    if (soundEnabled && (credit > 0 || credit == -1)) pronounce(character.hanzi)
+                    onWritingCompleted(credit)
+                },
                 startWithHint = guided,
             )
         } }
     } else if (type in ru.kuzmin.hanzi.training.keyboardTypes) {
         KeyboardAnswerField(question, selected, onAnswer)
     } else if (type.isAssemblyExercise() && question.sentenceOrderTask != null) {
-        SentenceAssemblyContent(question, sentenceSlots, selected, onSlotsChanged) {
+        SentenceAssemblyContent(question, sentenceSlots, selected, onSlotsChanged, pronounce = {
             if(soundEnabled) pronounce(it)
-        }
+        }, componentVocabulary=componentVocabulary)
     } else question.options.forEachIndexed { index, answer ->
         val color = when {
             selected == null -> MaterialTheme.colorScheme.surfaceVariant
@@ -358,9 +380,10 @@ internal fun ExerciseAssemblyFooter(
             }
             Button(onClick = {
                 val task = checkNotNull(question.sentenceOrderTask)
+                if (!sentenceSlots.isComplete(task)) return@Button
                 val correct = if (type == ExerciseType.SENTENCE_TRANSLATION) translationAnswerIsCorrect(task, orderedTokens) else task.isCorrect(orderedTokens)
                 onAnswer(if (correct) question.correctAnswer else "__sentence_order_failed__")
-            }, enabled = orderedTokens.size == question.orderingAnswerSize,
+            }, enabled = sentenceSlots.isComplete(checkNotNull(question.sentenceOrderTask)),
                 modifier = Modifier.weight(1f).testTag("training.order.check")) { Text(tr("Проверить", "Check")) }
         }
     }

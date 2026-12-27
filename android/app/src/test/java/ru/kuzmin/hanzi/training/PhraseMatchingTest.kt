@@ -51,6 +51,18 @@ class PhraseMatchingTest {
         assertFalse(phraseWordsLearned(listOf(1L, 2L), states.map { it.copy(status = CardStatus.LEARNING) }, 99))
     }
 
+    @Test fun newPhraseChainIsSkippedOnlyWhenAllActualWordsAreLearned() {
+        val words = listOf(1L, 2L)
+        val states = listOf(ScheduledCard(1, CardStatus.MASTERED),
+            ScheduledCard(2, CardStatus.REVIEW_WAITING, nextReviewAt = 100))
+        assertTrue(skipNewPhraseChain(true, words, states, 99))
+        assertFalse(skipNewPhraseChain(false, words, states, 99))
+        assertFalse(skipNewPhraseChain(true, words, states, 100))
+        assertFalse(skipNewPhraseChain(true, listOf(1L, 2L, 3L), states, 99))
+        assertFalse(skipNewPhraseChain(true, emptyList(), states, 99))
+        assertFalse(skipNewPhraseChain(true, words, states.map { it.copy(status = CardStatus.LEARNING) }, 99))
+    }
+
     @Test fun learnedWordsAndDistractorsAreOmittedRegardlessOfAnswerStreak() {
         val words = listOf(card(1, "猫"), card(2, "狗"), card(3, "牛"))
         // Cat/dog are phrase words, cow is an actually shown distractor.
@@ -87,10 +99,10 @@ class PhraseMatchingTest {
         assertFalse(2L in orderedPhraseMatchingFillers(due, emptySet(), emptySet(), emptyMap(), now = 10))
     }
 
-    @Test fun drillsExcludeLastFieldAndNeverEnrolNewWordsButMayCycleQueuedWords() {
+    @Test fun drillsExcludeLastFieldAndUnscheduledDictionariesButMayCycleQueuedWords() {
         val states = listOf(ScheduledCard(1, CardStatus.LEARNING), ScheduledCard(2, CardStatus.LEARNING),
             ScheduledCard(3, CardStatus.LEARNING), ScheduledCard(4), ScheduledCard(5, CardStatus.MASTERED))
-        assertEquals(listOf(3L, 2L, 3L, 2L), postMatchingDrillIds(states, setOf(1), setOf(3), emptyMap(), 4, 0))
+        assertEquals(listOf(3L, 2L, 3L, 2L), postMatchingDrillIds(states, setOf(1), setOf(3), mapOf(2L to 0), 4, 0))
         assertTrue(postMatchingDrillIds(states, setOf(1, 2, 3), emptySet(), emptyMap(), 4, 0).isEmpty())
         assertTrue(postMatchingDrillIds(states, emptySet(), emptySet(), emptyMap(), 0, 0).isEmpty())
         val queue = PhraseMatchingQueue(listOf(1, 2, 3), requiredIds = listOf(1, 2), drillRemainingIds = listOf(4, 4, 5))
@@ -248,17 +260,17 @@ class PhraseMatchingTest {
         val mastered = old.copy(status = CardStatus.MASTERED, nextReviewAt = 0)
         assertEquals(CardStatus.REVIEW_WAITING, CardScheduler().answerPhraseMatching(mastered, true, 100).status)
     }
-    @Test fun learnedAndMasteredErrorReopensWithZeroWithoutStartingCredit() {
+    @Test fun learnedAndMasteredMatchingErrorReopensWithStartingCredit() {
         for (status in listOf(CardStatus.REVIEW_WAITING, CardStatus.MASTERED)) {
             val old = ScheduledCard(1, status, globalCorrectStreak = 9, nextReviewAt = 10000, totalCorrect = 20)
-            val after = CardScheduler().answerPhraseMatching(old, false, 100)
+            val after = CardScheduler().answerMatchingError(old, 100)
             assertEquals(CardStatus.LEARNING, after.status)
-            assertEquals(0, after.cycleCorrect)
+            assertEquals(3, after.cycleCorrect)
             assertEquals(0, after.globalCorrectStreak)
             assertEquals(0L, after.nextReviewAt)
             assertEquals(1, after.totalErrors)
             assertEquals(20, after.totalCorrect)
-            assertEquals(1, CardScheduler().answerPhraseMatching(after, true, 101).cycleCorrect)
+            assertEquals(4, CardScheduler().answerPhraseMatching(after, true, 101).cycleCorrect)
         }
     }
     @Test fun activeAndDueCardsUseNormalConfiguredScheduler() {

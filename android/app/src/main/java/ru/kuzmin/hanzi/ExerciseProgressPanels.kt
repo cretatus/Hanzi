@@ -81,12 +81,13 @@ internal fun rememberDailyProgressPanel(db: HanziDatabase,revision: Any?,now: Lo
     val panel by produceState(LoadingProgressPanel,db,revision,day,answer,config) {
         value=withContext(Dispatchers.IO) {
             var progress=db.getDailyWordProgress(now)
-            if(answer != null && !answer.correct) {
-                val (before,after)=db.headerAnswerStates(answer,config,now)
-                progress=progress.withReviewReturns(before,after,now)
-            }
-            if(answer?.correct==true && answer.credit>0) {
+            var pending=db.getTodayPendingReviewIds(now)
+            progress=progress.copy(expired=progress.expired+db.getTodayEarlyReviewReturnIds(now))
+            if(answer != null) {
                 val (before,baseAfter)=db.headerAnswerStates(answer,config,now)
+                pending=pendingReviewsAfterAnswer(pending,baseAfter,now,StatisticsPeriods(now).tomorrowStart)
+                if (!answer.correct) progress=progress.withReviewReturns(before,baseAfter,now)
+                if (answer.correct && answer.credit>0) {
                 val q=answer.question
                 val original=before[q.card.id]
                 val after=if(q.type==ExerciseType.WRITE_HANZI && original?.status==CardStatus.LEARNING) {
@@ -98,13 +99,15 @@ internal fun rememberDailyProgressPanel(db: HanziDatabase,revision: Any?,now: Lo
                 val previouslyLearned=db.getPreviouslyLearnedCardIds(completed) +
                     completed.filter { (before[it]?.successfulReviewCycles ?: 0)>0 }
                 progress=progress.withCompletions(completed - previouslyLearned,completed.intersect(previouslyLearned))
+                }
             }
-            ProgressPanel("${progress.balance}+${progress.newCount}","Прогресс за сегодня",
-                "Баланс повторений: ${progress.balance}\n"+
-                    "Повторно выучено: ${(progress.repeated-progress.firstLearned).size}\n"+
+            val planned=progress.reviewTotal(pending)
+            ProgressPanel("${progress.completedCount}/$planned","Прогресс за сегодня",
+                "Выучено сегодня: ${progress.completedCount}\n"+
                     "Перешло на повторение (таймер или ошибка): ${progress.expired.size}\n"+
-                    "Впервые выучено: ${progress.newCount}\n"+
-                    "Учитываются разные карточки с 00:00 по времени телефона. Новые не включаются в повторения.")
+                    "Ожидается до полуночи: ${pending.size}\n"+
+                    "Всего на повторение сегодня: $planned\n"+
+                    "Учитываются разные карточки с 00:00 по времени телефона; пересечения не удваиваются.")
         }
     }
     return panel

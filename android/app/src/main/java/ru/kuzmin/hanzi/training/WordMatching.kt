@@ -9,6 +9,12 @@ const val WORD_MATCHING_PAIR_COUNT = 8
 const val MAX_MATCHING_DISTRACTOR_PAIRS = 7
 fun matchingTargetPairCount(distractors: Int) = WORD_MATCHING_PAIR_COUNT - distractors.coerceIn(0,MAX_MATCHING_DISTRACTOR_PAIRS)
 
+/** Reveal the matching value for each leftover left-side word, without changing the saved board. */
+fun matchingDisplayedRightId(board: WordMatchingBoard, row: Int): Long {
+    val left = board.leftOrder[row]
+    return if (board.complete && left !in board.matched) left else board.rightOrder[row]
+}
+
 data class MatchingBalanceEvent(val left: Long, val right: Long, val leftLost: Int = 0, val rightLost: Int = 0,
     val correct: Boolean = left == right, val correctCredit: Int = 1) {
     val change get() = if (correct) correctCredit else -leftLost - rightLost
@@ -38,10 +44,11 @@ data class WordMatchingBoard(
         return copy(wordOrder = aligned + wordOrder.filterNot { it in completed },
             translationOrder = aligned + translationOrder.filterNot { it in completed }, matched = completed)
     }
-    fun answerWithBalance(left: Long, right: Long, counts: Map<Long, Int>): WordMatchingBoard {
+    fun answerWithBalance(left: Long, right: Long, counts: Map<Long, Int>, learned: Set<Long> = emptySet(),
+        reviewStartingCorrectAnswers: Int = 3): WordMatchingBoard {
         val event = if (left == right) MatchingBalanceEvent(left, right) else MatchingBalanceEvent(
-            left, right, counts[left]?.coerceAtLeast(0) ?: 0,
-            counts[right]?.coerceAtLeast(0) ?: 0)
+            left, right, matchingErrorLoss(counts[left] ?: 0,left in learned,reviewStartingCorrectAnswers),
+            matchingErrorLoss(counts[right] ?: 0,right in learned,reviewStartingCorrectAnswers))
         return answer(left, right).let { it.copy(balanceEvents = balanceEvents + event) }
     }
     fun remap(mapId: (Long) -> Long?): WordMatchingBoard? {
@@ -129,7 +136,7 @@ fun matchingGlossesOverlap(first: String, second: String): Boolean {
 }
 
 fun wordMatchingCandidates(cards: List<HanziCard>, anchorId: Long? = null, limit: Int = WORD_MATCHING_PAIR_COUNT, preserveInputOrder: Boolean = false): List<HanziCard> {
-    val pool = cards.distinctBy { it.id }.filter { it.hanzi.isNotBlank() && it.translation.isNotBlank() }
+    val pool = cards.distinctBy { it.id }.filter { it.hanzi.isNotBlank() && !it.hanzi.trim().all(Char::isDigit) && it.translation.isNotBlank() }
     // Same written prompt with different readings/senses cannot be disambiguated on this board.
     val ambiguous = pool.groupBy { matchingText(it.hanzi).replace(Regex("\\d+$"), "") }.filterValues { it.size > 1 }.keys
     val result = mutableListOf<HanziCard>()
@@ -176,7 +183,7 @@ fun WordMatchingBoard.withDistractors(cards: List<HanziCard>, count: Int, random
     val limit = minOf(count.coerceIn(0,MAX_MATCHING_DISTRACTOR_PAIRS), WORD_MATCHING_PAIR_COUNT-wordOrder.size)*2
     for(card in cards.distinctBy { it.id }) {
         if(chosen.size >= targets.size + limit) break
-        if(card.hanzi.isBlank() || card.translation.isBlank() || chosen.any { it.id==card.id || key(it)==key(card) ||
+        if(card.hanzi.isBlank() || card.hanzi.trim().all(Char::isDigit) || card.translation.isBlank() || chosen.any { it.id==card.id || key(it)==key(card) ||
             matchingGlossesOverlap(it.translation,card.translation) }) continue
         chosen += card
     }

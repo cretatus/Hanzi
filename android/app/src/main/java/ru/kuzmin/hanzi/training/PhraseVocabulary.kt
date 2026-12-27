@@ -10,7 +10,7 @@ class PhraseVocabulary(knownWords: Collection<String> = emptyList()) {
     private val root = Node()
     private val segments = mutableMapOf<String, List<String>?>()
     private val targetedSegments = mutableMapOf<Pair<String, String>, List<String>?>()
-    val distractorWords = knownWords.map(String::trim).filter(String::isNotBlank).distinct()
+    val distractorWords = knownWords.map(String::trim).filter { it.isNotBlank() && !it.all(Char::isDigit) }.distinct()
 
     init {
         val suffix = Regex("\\d+$")
@@ -25,10 +25,11 @@ class PhraseVocabulary(knownWords: Collection<String> = emptyList()) {
     @Synchronized
     fun words(content: String): List<String>? {
         if (segments.containsKey(content)) return segments[content]
-        val text = content.filter { it in '\u3400'..'\u9fff' }
+        val text = content
         val result = mutableListOf<String>()
         var offset = 0
         while (offset < text.length) {
+            if (text[offset] !in '\u3400'..'\u9fff') { offset++; continue }
             var node = root
             var position = offset
             var longest: String? = null
@@ -57,12 +58,14 @@ class PhraseVocabulary(knownWords: Collection<String> = emptyList()) {
         val usual = words(content)
         if (usual == null || target.isBlank()) return null
         if (target in usual) return usual
-        val text = content.filter { it in '\u3400'..'\u9fff' }
+        val text = content
         var start = text.indexOf(target)
         while (start >= 0) {
-            val before = if (start == 0) emptyList() else words(text.substring(0, start))
+            val beforeText = text.substring(0, start)
+            val before = if (beforeText.none { it in '\u3400'..'\u9fff' }) emptyList() else words(beforeText)
             val end = start + target.length
-            val after = if (end == text.length) emptyList() else words(text.substring(end))
+            val afterText = text.substring(end)
+            val after = if (afterText.none { it in '\u3400'..'\u9fff' }) emptyList() else words(afterText)
             if (before != null && after != null) {
                 return (before + target + after).also { targetedSegments[key] = it }
             }
@@ -74,10 +77,20 @@ class PhraseVocabulary(knownWords: Collection<String> = emptyList()) {
 
     /** Preserve explicit import boundaries, but split multiword fragments into known words. */
     fun wordsWithBoundaries(content: String, fragments: List<String>): List<String>? {
-        if (fragments.isEmpty() || fragments.any { it.isBlank() } ||
-            fragments.joinToString("") != content.filter { it in '\u3400'..'\u9fff' }) return null
+        if (fragments.isEmpty() || fragments.any { it.isBlank() }) return null
+        // Imported boundaries can contain numeric tokens. They are fixed text, not words.
+        val chineseFragments = fragments.flatMap { fragment ->
+            Regex("[\u3400-\u9fff]+").findAll(fragment).map { it.value }.toList()
+        }
+        if (chineseFragments.joinToString("") != content.filter { it in '\u3400'..'\u9fff' }) return null
         val result = mutableListOf<String>()
-        for (fragment in fragments) result += words(fragment) ?: return null
+        var offset = 0
+        for (fragment in chineseFragments) {
+            val start = content.indexOf(fragment, offset)
+            if (start < offset || content.substring(offset, start).any { it in '\u3400'..'\u9fff' }) return null
+            result += words(fragment) ?: return null
+            offset = start + fragment.length
+        }
         return result
     }
 }

@@ -15,6 +15,7 @@ class StudyProgramsInstrumentedTest {
         val wrapped=object:ContextWrapper(context) { override fun getDatabasePath(name:String)=File(directory,name) }
         val db=HanziDatabase(wrapped)
         try {
+            matchingTestDecoys(db)
             val setId=db.createSet("Проработка фикстура","")
             val words=listOf("甲乙","甲丙","甲丁","乙丙","丙丁","丁戊","戊己","己庚","庚辛","辛壬")
             val readings=listOf("jiǎyǐ","jiǎbǐng","jiǎdīng","yǐbǐng","bǐngdīng","dīngwù","wùjǐ","jǐgēng","gēngxīn","xīnrén")
@@ -43,6 +44,7 @@ class StudyProgramsInstrumentedTest {
             val fresh=StudyController(db,context,set,settings,"repair",emptyList())
             assertEquals(ids.last(),fresh.session.program.roots.first())
             val failed=checkNotNull(first.question(false))
+            val beforeRepair=db.getScheduledCardsByIds(listOf(failed.card.id)).single()
             first.selectedLabel=failed.options.first { it!=failed.correctAnswer }
             first.commit(false)
             assertTrue(first.session.program.repairs.single { it.cardId==failed.card.id }.hadErrors)
@@ -63,7 +65,7 @@ class StudyProgramsInstrumentedTest {
                         val other=b.wordOrder.filter { it!=anchor.cardId && it !in b.matched }.take(2)
                         if(other.size==2) {
                             first.pair(other[0],other[1],b,first.boardPinyin())
-                            assertEquals(anchor,first.session.program.repairs.first())
+                            assertEquals(anchor,first.session.program.repairs.single { it.cardId==anchor.cardId })
                             assertTrue(first.session.program.repairs.map { it.cardId }.containsAll(other))
                             unrelatedChecked=true
                         }
@@ -74,7 +76,9 @@ class StudyProgramsInstrumentedTest {
             }
             assertTrue("Repair must finish",steps<120)
             assertTrue("Unrelated pair mistake must preserve the anchor",unrelatedChecked)
-            assertEquals(86400000L,db.getScheduledCardsByIds(listOf(failed.card.id)).single().reviewIntervalMillis)
+            val repairedState=db.getScheduledCardsByIds(listOf(failed.card.id)).single()
+            assertEquals((beforeRepair.reviewIntervalMillis / (1L shl (repairedState.totalErrors-beforeRepair.totalErrors).coerceIn(0,30))).coerceAtLeast(86400000L),
+                repairedState.reviewIntervalMillis)
             val writable=loadWritingCharacters(context).map { it.hanzi }.toSet()
             assertEquals(words[0].map(Char::toString).filter { it in writable }.toSet(),drawn[ids[0]].orEmpty())
             assertEquals(ordinary,db.getTrainingSession())

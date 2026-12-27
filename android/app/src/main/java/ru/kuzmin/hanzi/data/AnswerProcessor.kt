@@ -18,11 +18,13 @@ internal fun HanziDatabase.calculateCardAnswer(scheduler: CardScheduler, card: S
 /** Record each failed pair once; sequence steps and both matching boards share the correction policy. */
 internal fun HanziDatabase.recordPairWithCorrections(left: Long, right: Long, scheduler: CardScheduler, now: Long,
     session: TrainingSession? = null, allowLearned: Boolean = false,
-    type: ExerciseType = ExerciseType.WORD_MATCH): List<ScheduledCard> = withAnswerTransaction {
+    type: ExerciseType = ExerciseType.WORD_MATCH, ordinaryRetries: Boolean = false): List<ScheduledCard> = withAnswerTransaction {
     val updated = recordWordMatchingPair(left,right,scheduler,now,session,allowLearned,type)
     if (left != right) {
         var queue = loadDeferredDrillQueue()
-        listOf(left,right).distinct().forEach { queue = queue.recordCorrection(it,type) }
+        listOf(left,right).distinct().forEach {
+            queue = if (ordinaryRetries) queue.recordOrdinaryMatchingFailure(it) else queue.recordCorrection(it,type)
+        }
         saveDeferredDrillQueue(queue)
     }
     updated
@@ -36,7 +38,8 @@ internal fun HanziDatabase.commitCardCorrection(correction: CardCorrection, type
     saveScheduledCards(listOf(updated))
     recordAnswer(correction.cardId,correct,exerciseType=type.name)
     val queue = loadDeferredDrillQueue().recordCorrection(correction.cardId,correction.exerciseType)
-    saveDeferredDrillQueue(queue.correctionAnswered(correction.cardId,correct,old.cycleErrors>=2 || old.repairPending))
+    saveDeferredDrillQueue(if (correct) queue.correctionAnswered(correction.cardId,true,old.cycleErrors>=2 || old.repairPending)
+        else queue.correctionFailed(correction.cardId,type))
     if (mainStreak != null) getTrainingSession()?.let { saveTrainingSession(it.copy(correctStreak=mainStreak)) }
     getScheduledCardsByIds(listOf(correction.cardId)).single()
 }

@@ -36,7 +36,7 @@ internal fun selectWordAnswerCards(
         val candidates=if(preserveCandidateOrder) source else source.shuffled(random)
         val goal=result.size+count
         for(candidate in candidates) {
-            if(candidate.id==correct.id || !shape(candidate)) continue
+            if(candidate.id==correct.id || !shape(candidate) || candidate.hanzi.trim().let { it.isNotEmpty() && it.all(Char::isDigit) }) continue
             if(excludedHanzi.isNotEmpty() && cardHanziKey(candidate.hanzi) in excludedHanzi) continue
             if(listening && cardReadingKey(candidate.pinyin)==targetReading) continue
             val text=label(candidate)

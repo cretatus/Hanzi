@@ -93,7 +93,7 @@ fun parsePhraseImport(text: String, setId: Long, catalog: List<HanziCard>): Phra
                     } else selected
                 }
                 val tokens = (0 until words.length()).map { words.getJSONObject(it).getString("hanzi").trim() }
-                require(sentenceLetters(tokens.joinToString("")) == sentenceLetters(content)) {
+                require(tokens.joinToString("").filter { it in '\u3400'..'\u9fff' } == content.filter { it in '\u3400'..'\u9fff' }) {
                     "список words не восстанавливает исходное предложение."
                 }
                 val shared = mutableMapOf<ExerciseType, PhraseExerciseData>()
@@ -115,7 +115,7 @@ fun parsePhraseImport(text: String, setId: Long, catalog: List<HanziCard>): Phra
                             require(fragments.size >= 2 && fragments.all { it.isNotBlank() && '|' !in it }) {
                                 "нужны как минимум два непустых фрагмента без символа |."
                             }
-                            require(sentenceLetters(fragments.joinToString("")) == sentenceLetters(content)) {
+                            require(fragments.joinToString("").filter { it in '\u3400'..'\u9fff' } == content.filter { it in '\u3400'..'\u9fff' }) {
                                 "фрагменты сборки не восстанавливают предложение."
                             }
                             shared[type] = PhraseExerciseData(translation, fragments.joinToString(""), orderingTokens = fragments)
@@ -191,7 +191,7 @@ fun phraseImportAiPrompt(language: AppLanguage): String = """
 Переводы фраз, переводы КАЖДОГО слова и инструкции заданий должны быть на ${if (language == AppLanguage.ENGLISH) "английском" else "русском"} языке.
 Верни только валидный JSON без Markdown, комментариев и пояснений. Схема:
 {"version":1,"phrases":[{"content":"我喜欢喝茶。","pinyin":"wǒ xǐhuan hē chá","translation":"Я люблю пить чай.","words":[{"hanzi":"我","pinyin":"wǒ","translation":"я"},{"hanzi":"喜欢","pinyin":"xǐhuan","translation":"любить; нравиться"},{"hanzi":"喝","pinyin":"hē","translation":"пить"},{"hanzi":"茶","pinyin":"chá","translation":"чай"}],"exercises":[{"type":"SENTENCE_ORDER","orderingTokens":["我","喜欢","喝","茶"]},{"type":"SENTENCE_GAP","target":{"hanzi":"茶","pinyin":"chá"},"question":"我喜欢喝____。","correct":"茶","options":["茶","书","车","狗"]}]}]}
-Для каждой фразы обязательно заполни content, translation, words; pinyin желательно указывать всегда, с диакритическими знаками тонов, нейтральный тон без знака. В words перечисли ВСЕ слова исходного предложения в исходном порядке, включая повторы; выбирай обычные словарные формы, не разбивай слова на отдельные иероглифы. Чтение каждого слова должно соответствовать контексту. Не включай пунктуацию в words.
+Для каждой фразы обязательно заполни content, translation, words; pinyin желательно указывать всегда, с диакритическими знаками тонов, нейтральный тон без знака. В words перечисли ВСЕ слова исходного предложения в исходном порядке, включая повторы; выбирай обычные словарные формы, не разбивай слова на отдельные иероглифы. Чтение каждого слова должно соответствовать контексту. Не включай пунктуацию и отдельные арабские числа в words: они остаются в content неподвижной частью фразы.
 У КАЖДОГО элемента words обязательны hanzi, pinyin с тонами и translation — самостоятельный краткий словарный перевод слова в данном контексте, пригодный для карточки. Перевод всего предложения не заменяет переводы слов. Приложение импортирует одновременно фразы и все их слова: существующие карточки связывает со словарём, недостающие создаёт по этим данным. Не пропускай слово из-за предположения, что оно уже есть в приложении.
 Необязательное поле grammarTags — массив подтверждённых меток конструкций: ba, bei, yinwei_suoyi, suiran_danshi, ruguo_jiu, yibian_yibian, yue_yue, budan_erqie, yi_jiu, bi, meiyou, shi_de. Добавляй метку только если конструкция действительно используется, а не просто встречаются похожие слова. В construction можно описать грамматику обычным текстом. Если не уверен, не добавляй метку.
 Сборка SENTENCE_ORDER доступна по words автоматически. Необязательное задание SENTENCE_ORDER задаёт orderingTokens: минимум два упорядоченных фрагмента, вместе восстанавливающих предложение без пунктуации. Символ | запрещён.

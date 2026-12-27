@@ -25,6 +25,7 @@ class SentenceOrderTemplateUiInstrumentedTest {
         val database = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
         val baseline = database.exportProgressSnapshot()
         try {
+            matchingTestDecoys(database)
             val setId = database.createSet("Sentence template UI ${System.nanoTime()}", "")
             val textWords = listOf("我", "想", "喝", "茶", "你", "好")
             val cards = textWords.map { word -> database.getTextImportCards().first { it.hanzi == word && it.isSystem } }
@@ -40,7 +41,7 @@ class SentenceOrderTemplateUiInstrumentedTest {
             database.setApplicationLanguage(AppLanguage.RUSSIAN)
             database.saveTrainingSettings(TrainingSettings(knownHskLevel = 6, workingStackSize = 20,
                 autoPronounce = false, phraseTrainingUserTextsOnly = true, phraseCorrectAnswersRequired = 3,
-                matchWordsAfterPhrase = false))
+                matchWordsAfterPhrase = false,wordExercisesAfterMatching=false))
             fun correctAnswers(cardId: Long) = database.getCardLearningDetails(cardId).exerciseStats.sumOf { it.correct }
             val before = cards.associate { it.id to correctAnswers(it.id) }
             rule.activityRule.scenario.recreate()
@@ -82,18 +83,64 @@ class SentenceOrderTemplateUiInstrumentedTest {
                 (if (correct) tags else tags.reversed()).forEach { rule.onNodeWithTag(it).performScrollTo().performClick() }
                 rule.onNodeWithTag("training.order.check").performClick()
             }
+            fun finishMatching() {
+                var fields=0
+                while(rule.onAllNodesWithTag("matching.screen").fetchSemanticsNodes().isNotEmpty()) {
+                    fun side(prefix: String)=rule.onAllNodes(SemanticsMatcher(prefix) {
+                        it.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith(prefix)
+                    }).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag].substringAfterLast('.').toLong() }.toSet()
+                    val left=side("matching.word.")
+                    val right=side("matching.translation.")
+                    assertEquals(8,left.size);assertEquals(8,right.size)
+                    (left intersect right).forEach { id ->
+                        rule.onNodeWithTag("matching.word.$id").performClick()
+                        rule.onNodeWithTag("matching.translation.$id").performClick()
+                        rule.waitUntil(20_000) { rule.onAllNodesWithTag("matching.saving").fetchSemanticsNodes().isEmpty() }
+                    }
+                    rule.onNodeWithTag("matching.next").performClick()
+                    rule.waitForIdle()
+                    assertTrue(++fields<10)
+                }
+            }
+            fun finishSequence() {
+                rule.waitUntil(20_000) {
+                    rule.onAllNodes(hasTestTag("sentence.steps.option.${cards.first().id}") or
+                        hasTestTag("training.order.check") or hasTestTag("home.list") or hasTestTag("matching.screen"))
+                        .fetchSemanticsNodes().isNotEmpty()
+                }
+                if(rule.onAllNodesWithTag("sentence.steps.option.${cards.first().id}").fetchSemanticsNodes().isEmpty()) return
+                cards.forEachIndexed { index,card ->
+                    rule.onNodeWithTag("sentence.steps.option.${card.id}").performClick()
+                    if(index<cards.lastIndex) {
+                        rule.waitUntil(20_000) { rule.onAllNodesWithTag("sentence.steps.next").fetchSemanticsNodes().isNotEmpty() }
+                        rule.onNodeWithTag("sentence.steps.next").performClick()
+                        rule.waitUntil(20_000) { rule.onAllNodesWithTag("sentence.steps.option.${cards[index+1].id}").fetchSemanticsNodes().isNotEmpty() }
+                    }
+                }
+                rule.onNodeWithTag("training.next").performClick()
+                rule.waitUntil(20_000) {
+                    rule.onAllNodes(hasTestTag("training.order.check") or hasTestTag("home.list") or hasTestTag("matching.screen"))
+                        .fetchSemanticsNodes().isNotEmpty()
+                }
+                finishMatching()
+            }
             submit()
             rule.onNodeWithTag("training.order.fixed.$fixedIndex").assertHasClickAction()
             rule.awaitExerciseSeries("0/1")
             rule.onNodeWithTag("training.next").assertIsEnabled().performClick()
-            rule.waitUntil(20_000) { tokenTags().size == 4 }
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("sentence.steps.option.${cards.first().id}").fetchSemanticsNodes().isNotEmpty() }
             cards.forEachIndexed { index, card ->
                 assertEquals(before.getValue(card.id) + if (index in firstHidden) 1 else 0,
                     correctAnswers(card.id))
             }
+            finishSequence()
+            rule.waitUntil(20_000) { tokenTags().size == 4 }
             submit()
             rule.awaitExerciseSeries("0/1")
             rule.onNodeWithTag("training.next").performClick()
+            // The previous chain learned the remaining words; continue with assembly directly.
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.order.check").fetchSemanticsNodes().isNotEmpty() }
+            rule.onAllNodesWithTag("sentence.steps.next").assertCountEquals(0)
             // The second consecutive success advances directly from four gaps to six.
             rule.waitUntil(20_000) { tokenTags().size == 6 }
             // An error reduces six gaps to five, without inflating the phrase count.
@@ -104,17 +151,27 @@ class SentenceOrderTemplateUiInstrumentedTest {
             rule.waitUntil(20_000) { tokenTags().size == 5 }
             assertEquals(wordCounts, cards.map { correctAnswers(it.id) })
             assertEquals(0, database.getSentenceOrderStreaks()[phraseId])
+            // An immediate correction is practice, not another independent level success.
+            submit()
+            rule.onNodeWithTag("training.next").performClick()
+            rule.waitUntil(20_000) { tokenTags().size==5 }
+            assertEquals(0,database.getSentenceOrderStreaks()[phraseId])
+            assertEquals(wordCounts,cards.map { correctAnswers(it.id) })
             for (size in 5..6) {
                 assertEquals(size, tokenTags().size)
                 submit()
                 rule.awaitExerciseSeries("${if (size == 6) 1 else 0}/1")
                 rule.onNodeWithTag("training.next").performClick()
+                finishSequence()
                 if (size < 6) rule.waitUntil(20_000) { tokenTags().size == size + 1 }
             }
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("home.list").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithText("Хорошо").performClick()
             assertTrue(phraseId in database.getFullAssemblyPhraseIds())
             database.saveTrainingSettings(database.getTrainingSettings()!!.copy(matchWordsAfterPhrase = true))
+            database.saveScheduledCards(database.getScheduledCardsByIds(cards.map { it.id }).map {
+                it.copy(status=CardStatus.LEARNING,cycleCorrect=4,nextReviewAt=0)
+            })
             rule.activityRule.scenario.recreate()
             // All phrases still includes a finished, untranslated phrase and now has one distractor.
             start("learn.allPhrases")
@@ -122,27 +179,22 @@ class SentenceOrderTemplateUiInstrumentedTest {
             assertEquals(1, tokenTags().count { it.substringAfterLast('.').startsWith("x") })
             submit(false)
             rule.onNodeWithTag("training.next").performClick()
-            rule.waitUntil(20_000) { rule.onAllNodesWithTag("matching.next").fetchSemanticsNodes().isNotEmpty() }
-            var fields = 0
-            while (rule.onAllNodesWithTag("matching.next").fetchSemanticsNodes().isNotEmpty()) {
-                val ids = rule.onAllNodes(SemanticsMatcher("matching words") {
-                    it.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith("matching.word.")
-                }).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag].substringAfterLast('.').toLong() }
-                ids.forEach { id ->
-                    rule.onNodeWithTag("matching.word.$id").performClick()
-                    rule.onNodeWithTag("matching.translation.$id").performClick()
-                }
-                rule.onNodeWithTag("matching.next").performClick()
-                rule.waitForIdle()
-                assertTrue(++fields < 10)
-            }
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("matching.screen").fetchSemanticsNodes().isNotEmpty() }
+            finishMatching()
             rule.waitUntil(20_000) { tokenTags().size == 6 }
             assertFalse(phraseId in database.getFullAssemblyPhraseIds())
             submit()
             rule.onNodeWithTag("training.next").performClick()
-            rule.waitUntil(20_000) { tokenTags().size == 7 }
+            rule.waitUntil(20_000) { tokenTags().size == 6 }
             rule.onNodeWithTag("matching.next").assertDoesNotExist()
             assertTrue(phraseId in database.getFullAssemblyPhraseIds())
+            submit()
+            rule.onNodeWithTag("training.next").performClick()
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("home.list").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText("Хорошо").performClick()
+            assertTrue(phraseId in database.getFullAssemblyPhraseIds())
+            start("learn.allPhrases")
+            assertEquals(7,tokenTags().size)
         } finally {
             rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
             database.importProgressSnapshot(baseline)

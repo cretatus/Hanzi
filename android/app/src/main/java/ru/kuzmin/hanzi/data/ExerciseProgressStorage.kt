@@ -20,6 +20,57 @@ internal fun HanziDatabase.reviewLossCardIds(start: Long, now: Long): Set<Long> 
 internal fun HanziDatabase.getDailyWordProgress(now: Long): DailyWordProgress =
     readWordProgress(StatisticsPeriods(now).start(1),now)
 
+/** Timers still running today; IDs allow overlap with today's actual returns to be counted once. */
+internal fun HanziDatabase.getTodayPendingReviewIds(now: Long): Set<Long> {
+    val end = StatisticsPeriods(now).tomorrowStart
+    return readableDatabase.rawQuery("""SELECT card_id FROM card_scheduler
+        WHERE status='REVIEW_WAITING' AND next_review_at>? AND next_review_at<?""",
+        arrayOf(now.toString(), end.toString())).use { cursor ->
+        buildSet { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+    }
+}
+
+/** Early cancellations without a replacement timer represent a return to learning. */
+internal fun HanziDatabase.getTodayEarlyReviewReturnIds(now: Long): Set<Long> {
+    val start = StatisticsPeriods(now).start(1)
+    return readableDatabase.rawQuery("""SELECT DISTINCT t.card_id FROM card_timer_history t
+        WHERE t.cancelled_at BETWEEN ? AND ? AND t.cancelled_at>0 AND t.due_at>t.cancelled_at
+          AND NOT EXISTS (SELECT 1 FROM card_timer_history replacement WHERE replacement.card_id=t.card_id
+            AND replacement.due_at>replacement.started_at AND replacement.started_at=t.cancelled_at
+            AND (replacement.due_at<>t.due_at OR replacement.started_at<>t.started_at))""",
+        arrayOf(start.toString(), now.toString())).use { cursor ->
+        buildSet { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+    }
+}
+
+/** Separate timer expirations from the synthetic markers used for early errors. */
+internal fun HanziDatabase.getTodayScheduledExpiryIds(now: Long): Set<Long> {
+    val start = StatisticsPeriods(now).start(1)
+    return readableDatabase.rawQuery("""SELECT DISTINCT card_id FROM card_timer_history
+        WHERE started_at>0 AND due_at BETWEEN ? AND ? AND (cancelled_at=0 OR cancelled_at>=due_at)""",
+        arrayOf(start.toString(), now.toString())).use { cursor ->
+        buildSet { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+    }
+}
+
+internal fun HanziDatabase.getTodayEarlyErrorReturnIds(now: Long): Set<Long> {
+    val start = StatisticsPeriods(now).start(1)
+    return readableDatabase.rawQuery("""SELECT DISTINCT t.card_id FROM card_timer_history t
+        WHERE t.cancelled_at BETWEEN ? AND ? AND t.cancelled_at>0 AND t.due_at>t.cancelled_at
+          AND EXISTS (SELECT 1 FROM training_answers a WHERE a.card_id=t.card_id AND a.is_correct=0
+              AND a.answered_at BETWEEN t.cancelled_at-5000 AND t.cancelled_at+5000)
+          AND NOT EXISTS (SELECT 1 FROM card_timer_history r WHERE r.card_id=t.card_id
+              AND r.due_at>r.started_at AND r.started_at=t.cancelled_at
+              AND (r.due_at<>t.due_at OR r.started_at<>t.started_at))
+        UNION SELECT DISTINCT t.card_id FROM card_timer_history t
+        WHERE t.started_at=0 AND t.due_at BETWEEN ? AND ?
+          AND EXISTS (SELECT 1 FROM training_answers a WHERE a.card_id=t.card_id AND a.is_correct=0
+              AND a.answered_at BETWEEN t.due_at-5000 AND t.due_at+5000)""",
+        arrayOf(start.toString(), now.toString(), start.toString(), now.toString())).use { cursor ->
+        buildSet { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+    }
+}
+
 /** Shared timer history for the dashboard and the exercise series header. */
 internal fun HanziDatabase.readWordProgress(start: Long, now: Long): DailyWordProgress {
     val first = mutableSetOf<Long>()

@@ -9,6 +9,33 @@ import ru.kuzmin.hanzi.data.*
 import ru.kuzmin.hanzi.training.CardStatus
 
 class SentenceOrderProgressInstrumentedTest {
+    @Test fun fullCorrectionRestoresMasteryWithoutAdvancingDifficultyOrStreak() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            val set = db.createSet("Correction phrase regression", "")
+            val words = listOf("甲乙", "丙丁", "戊己").map { db.addCard(set, it, "test", "test", "") }
+            db.saveScheduledCards(db.getScheduledCardsByIds(words).map { it.copy(status = CardStatus.MASTERED) })
+            val phrase = db.savePhrase(DictionaryPhrase(setId = set, textKey = "corrected", number = 1,
+                content = "甲乙丙丁戊己。", pinyin = "", translation = "", construction = ""), words)
+            db.recordSentenceOrderAnswer(phrase, true, true, 3, 0)
+            db.recordSentenceOrderAnswer(phrase, false, true, 3, 1)
+            val level = db.getSentenceOrderLevels().getValue(phrase)
+            assertFalse(phrase in db.getFullAssemblyPhraseIds())
+            db.confirmCorrectedFullAssembly(phrase)
+            assertTrue(phrase in db.getFullAssemblyPhraseIds())
+            assertEquals(level, db.getSentenceOrderLevels()[phrase])
+            assertEquals(0, db.getSentenceOrderStreaks()[phrase])
+            sql.rawQuery("SELECT last_assembly_result,full_assembly_last_success_at FROM phrase_order_progress WHERE phrase_id=?",
+                arrayOf(phrase.toString())).use { c ->
+                assertTrue(c.moveToFirst()); assertEquals(1, c.getInt(0)); assertTrue(c.getLong(1) > 0)
+            }
+            db.recordSentenceOrderAnswer(phrase, false, true, 3, level)
+            assertFalse(phrase in db.getFullAssemblyPhraseIds())
+        } finally { sql.endTransaction(); db.close() }
+    }
+
     @Test fun unusedBorrowCompoundDoesNotBlockNewPhrasesAndKeepsItsProgressUntouched() {
         val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
         val sql = db.writableDatabase

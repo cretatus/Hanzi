@@ -4,6 +4,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ExerciseProgressTest {
+    @org.junit.Test fun dailyPanelCountsUniqueCompletionsAndActualAndUpcomingReviews() {
+        val progress = DailyWordProgress((1L..10L).toSet(), (11L..90L).toSet(), (101L..165L).toSet())
+        val pending = (166L..265L).toSet()
+        org.junit.Assert.assertEquals(90, progress.completedCount)
+        org.junit.Assert.assertEquals(165, progress.reviewTotal(pending))
+        org.junit.Assert.assertEquals(165, progress.reviewTotal(pending + 101L))
+        val after = mapOf(166L to ScheduledCard(166L, CardStatus.LEARNING),
+            300L to ScheduledCard(300L, CardStatus.REVIEW_WAITING, nextReviewAt = 1999),
+            301L to ScheduledCard(301L, CardStatus.REVIEW_WAITING, nextReviewAt = 2000))
+        val updated = pendingReviewsAfterAnswer(pending, after, 1000, 2000)
+        org.junit.Assert.assertFalse(166L in updated)
+        org.junit.Assert.assertTrue(300L in updated)
+        org.junit.Assert.assertFalse(301L in updated)
+    }
     @Test fun dailyBalanceSeparatesFirstLearningFromRepeatedAndExpiredCards() {
         val progress = DailyWordProgress(firstLearned = setOf(1), repeated = setOf(1, 2, 3), expired = setOf(2, 4, 5))
         assertEquals(-1, progress.balance)

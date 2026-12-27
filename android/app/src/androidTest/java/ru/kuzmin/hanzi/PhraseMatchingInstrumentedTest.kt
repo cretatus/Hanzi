@@ -173,7 +173,7 @@ class PhraseMatchingInstrumentedTest {
             ids.slice(1..2).forEach {
                 val schedule = db.getCardLearningDetails(it).schedule
                 assertEquals(CardStatus.LEARNING, schedule.status)
-                assertEquals(0, schedule.cycleCorrect)
+                assertEquals(3, schedule.cycleCorrect)
                 assertEquals(1, schedule.totalErrors)
             }
             assertEquals(attempts + 1, db.getDashboardStats().total.exercises)

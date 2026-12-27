@@ -99,4 +99,33 @@ class ExerciseInputRegressionUiTest {
         rule.onNodeWithTag("training.order.check").performClick()
         rule.runOnIdle { assertEquals(card.hanzi, result) }
     }
+
+    @Test fun componentAssemblyHidesTheAnswerAndExplainsChosenComponents() {
+        val word = HanziCard(2,"明","míng","светлый")
+        val parts = mapOf("明" to HanziParts("明","日","⿰日月","bright"))
+        val generated = componentAssemblyQuestion(word,parts)!!
+        assertEquals("светлый\nmíng",generated.question)
+        val task = SentenceOrderTask(listOf("日","月"),setOf(0,1),listOf("0|日","1|月","x0|木"),"⿰日月")
+        val question = generated.copy(sentenceOrderTask=task,orderingTokens=task.tokens)
+        val vocabulary = listOf(HanziCard(3,"日","rì","солнце"),HanziCard(4,"木","mù","дерево"))
+        rule.setContent { MaterialTheme { Column(Modifier.fillMaxSize()) {
+            var slots by remember { mutableStateOf(SentenceSlots()) }
+            ExerciseAnswerBody(question,null,slots,{ slots=it },{},{},false,componentVocabulary=vocabulary)
+        } } }
+        rule.onNodeWithTag("training.question").assertTextEquals("светлый")
+        rule.onNodeWithTag("training.component.pinyin").assertTextEquals("míng")
+        rule.onNodeWithTag("training.component.word").assertTextEquals("＿")
+        rule.onNodeWithText("明").assertDoesNotExist()
+        rule.onNodeWithTag("training.order.token.0").performScrollTo().performClick()
+        rule.onNodeWithTag("training.component.hint").performScrollTo()
+        rule.onNodeWithText("rì").assertExists()
+        rule.onNodeWithText("солнце",substring=true).assertExists()
+        rule.onNodeWithTag("training.order.token.x0").performScrollTo().performClick()
+        rule.onNodeWithTag("training.component.hint").performScrollTo()
+        rule.onNodeWithText("mù").assertExists()
+        rule.onNodeWithText("дерево",substring=true).assertExists()
+        rule.onNodeWithTag("training.order.slot.0").performScrollTo().performClick()
+        rule.onNodeWithTag("training.component.hint").performScrollTo()
+        rule.onNodeWithText("rì").assertExists()
+    }
 }

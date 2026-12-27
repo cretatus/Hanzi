@@ -129,6 +129,8 @@ internal fun WordMatchingExercise(
         var feedbackRevision by remember { mutableIntStateOf(0) }
         var readingPair by remember(board.wordOrder) { mutableStateOf<Pair<Boolean, Long>?>(null) }
         var savingPair by remember(board.wordOrder) { mutableStateOf<Pair<Long, Long>?>(null) }
+        var savingCounts by remember(board.wordOrder) { mutableStateOf<Map<Long,Int>>(emptyMap()) }
+        var savingLearned by remember(board.wordOrder) { mutableStateOf<Set<Long>>(emptySet()) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(feedbackRevision) { if (wrong != null) { delay(650); wrong = null } }
         fun select(id: Long, word: Boolean) {
@@ -142,11 +144,14 @@ internal fun WordMatchingExercise(
             val before = working
             // Counts normally arrive with the board. During initial asynchronous
             // loading, read the selected cards before calculating their losses.
-            val counts = if (database != null && (a !in correctCounts || b !in correctCounts))
-                matchingCycleCorrectCounts(database.getScheduledCardsByIds(listOf(a, b)),
-                    correctAnswersRequired, database.consolidationNow(), reviewStartingCorrectAnswers) + correctCounts
-            else correctCounts
-            val after = before.answerWithBalance(a, b, counts)
+            val extraStates = if (database != null && (a !in correctCounts || b !in correctCounts))
+                database.getScheduledCardsByIds(listOf(a,b)) else emptyList()
+            val counts = matchingCycleCorrectCounts(extraStates,correctAnswersRequired,
+                database?.consolidationNow() ?: System.currentTimeMillis(),reviewStartingCorrectAnswers) + correctCounts
+            val learned = learnedIds + learnedMatchingWordIds(extraStates,database?.consolidationNow() ?: System.currentTimeMillis())
+            val after = before.answerWithBalance(a, b, counts,learned,reviewStartingCorrectAnswers)
+            savingCounts = counts
+            savingLearned = learned
             savingPair = a to b
             working = after
             if (a == b) { wrong = null; message = "✓" }
@@ -169,8 +174,9 @@ internal fun WordMatchingExercise(
             }
         }
         Column(Modifier.fillMaxSize()) {
-            val originalPanels=headerPanels?.invoke(working,attempts.size) ?: ExercisePanels(EmptyStatusPanel,
-                database?.let { rememberDailyProgressPanel(it,attempts.size,System.currentTimeMillis()) } ?: LoadingProgressPanel)
+            val panelRevision=attempts.size * 2 + if (savingPair == null) 1 else 0
+            val originalPanels=headerPanels?.invoke(working,panelRevision) ?: ExercisePanels(EmptyStatusPanel,
+                database?.let { rememberDailyProgressPanel(it,panelRevision,System.currentTimeMillis()) } ?: LoadingProgressPanel)
             fun signed(value: Int) = if (value >= 0) "+$value" else value.toString()
             val balanceDetails = buildString {
                 appendLine(tr("Баланс за текущее сопоставление: ${signed(working.balance)}",
@@ -205,12 +211,7 @@ internal fun WordMatchingExercise(
                 balanceDetails),originalPanels.series)
             ExerciseHeader(onBack,panels,backTag="matching.back") {
                 if (working.complete && savingPair == null) ExerciseCommentButton(aiTemplates,
-                    answerContext={ ru.kuzmin.hanzi.training.AiAnswerContext(answer=buildString {
-                        appendLine(if(pinyinMode) "Задание: сопоставить иероглифы с пиньинем" else "Задание: сопоставить слова с переводами")
-                        appendLine(aiExpressions(pool)); appendLine("Ответы пользователя:")
-                        attempts.forEach { (a,b) -> appendLine("${byId[a]?.hanzi} → ${if(pinyinMode) byId[b]?.pinyin else meanings[b]}: ${if(a==b) "верно" else "ошибка"}") }
-                        appendLine("Все пары в итоге найдены. Объясни именно отмеченные ошибки; при их отсутствии не выдумывай их.")
-                    }) }) { aiExpressions(pool) }
+                    answerContext={ matchingAiAnswerContext(working,pool,pinyinMode) }) { aiExpressions(pool) }
                 TextButton(onClick = onSoundToggle, modifier = Modifier.size(34.dp).testTag("matching.sound"),contentPadding=PaddingValues(0.dp)) { Text(if (soundEnabled) "🔊" else "🔇") }
             }
             Column(Modifier.weight(1f).fillMaxWidth().testTag("matching.content")) {
@@ -226,6 +227,8 @@ internal fun WordMatchingExercise(
                 Row(Modifier.fillMaxWidth().then(if(scrollRows) Modifier.height(rowHeight) else Modifier.weight(1f)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(true to working.leftOrder[index], false to working.rightOrder[index]).forEach { (word, id) ->
                         key(word, id) {
+                        val displayId = if (word) id else matchingDisplayedRightId(working,index)
+                        val displayCard = byId.getValue(displayId)
                         val matched = id in working.matched
                         val selected = if (word) left == id else right == id
                         val background = when {
@@ -279,19 +282,22 @@ internal fun WordMatchingExercise(
                                 if(working.distractorCount == 0 || matched || working.complete) Box(Modifier.align(Alignment.TopEnd).size(20.dp).testTag("matching.badge.$id").background(
                                     if (id in learnedIds) Color(0xFFA5D6A7) else MaterialTheme.colorScheme.primaryContainer, CircleShape),
                                     contentAlignment = Alignment.Center) {
-                                    val count = ru.kuzmin.hanzi.training.pendingMatchingCount(id, correctCounts, learnedIds, correctAnswersRequired, savingPair).toString()
+                                    val count = ru.kuzmin.hanzi.training.pendingMatchingCount(id,
+                                        if(savingPair != null) savingCounts else correctCounts,
+                                        if(savingPair != null) savingLearned else learnedIds,
+                                        correctAnswersRequired,savingPair,reviewStartingCorrectAnswers).toString()
                                     Text(count, modifier = Modifier.testTag("matching.count.$id"), maxLines = 1,
                                         style = TextStyle(fontSize = if (count.length <= 2) 10.sp else 8.sp),
                                         color = if (id in learnedIds) Color(0xFF14532D) else MaterialTheme.colorScheme.onPrimaryContainer)
                                 }
-                            } else if(pinyinMode && matched) Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center) {
+                            } else if(pinyinMode && (matched || working.complete)) Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center) {
                                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                                    MatchingScrollableText(rightText(byId.getValue(id)),readingPair==(word to id))
+                                    MatchingScrollableText(rightText(displayCard),readingPair==(word to id))
                                 }
                                 Box(Modifier.weight(1f).fillMaxWidth().testTag("matching.meaning.$id")) {
-                                    MatchingScrollableText(byId.getValue(id).translation,readingPair==(word to id),fontSize=13f)
+                                    MatchingScrollableText(displayCard.translation,readingPair==(word to id),fontSize=13f)
                                 }
-                            } else MatchingScrollableText(if (matched && !pinyinMode) byId.getValue(id).translation else rightText(byId.getValue(id)), selected || readingPair == (word to id))
+                            } else MatchingScrollableText(if ((matched || working.complete) && !pinyinMode) displayCard.translation else rightText(displayCard), selected || readingPair == (word to id))
                         }
                         }
                     }

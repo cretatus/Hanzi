@@ -37,8 +37,8 @@ class HanziFontUiInstrumentedTest {
         fun clear() { rule.runOnUiThread { rule.activity.setContent {} }; rule.waitForIdle() }
         try {
             val set = db.createSet("Font fixture", "")
-            val words = listOf("你", "好", "学", "我", "喝", "茶", "水")
-            val readings = listOf("nǐ", "hǎo", "xué", "wǒ", "hē", "chá", "shuǐ")
+            val words = listOf("你", "好", "学", "我", "喝", "茶", "水", "火")
+            val readings = listOf("nǐ", "hǎo", "xué", "wǒ", "hē", "chá", "shuǐ", "huǒ")
             val ids = words.mapIndexed { i, word -> db.addCard(set, word, readings[i], "значение$i", "") }
             db.saveScheduledCards(ids.map { ScheduledCard(it, CardStatus.LEARNING) })
             for (mode in HanziFontMode.entries) {
@@ -108,10 +108,11 @@ class HanziFontUiInstrumentedTest {
                 rule.waitUntil(20_000) { rule.onAllNodesWithTag("matching.hanzi.${ids[0]}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
                 val expected = mode == HanziFontMode.HANDWRITTEN
                 ids.forEach { rule.onNodeWithTag("matching.hanzi.$it", useUnmergedTree = true).assert(SemanticsMatcher.expectValue(HandwrittenHanziKey, expected)) }
-                rule.onNodeWithTag("matching.word.${ids[0]}").performScrollTo().performClick()
-                rule.onNodeWithTag("matching.translation.${ids[0]}").performScrollTo().performClick()
+                rule.onNodeWithTag("matching.word.${ids[0]}").performClick()
+                rule.onNodeWithTag("matching.translation.${ids[0]}").performClick()
                 ids.forEach { rule.onNodeWithTag("matching.hanzi.$it", useUnmergedTree = true).assert(SemanticsMatcher.expectValue(HandwrittenHanziKey, expected)) }
-                rule.onNodeWithTag("hanzi.comparison.handwritten").assertExists()
+                rule.onNodeWithTag("hanzi.comparison.handwritten").assertDoesNotExist()
+                rule.onNodeWithTag("matching.meaning.${ids[0]}",useUnmergedTree=true).assertExists()
                 clear()
             }
         } finally { runCatching { clear() }; db.close(); directory.deleteRecursively() }

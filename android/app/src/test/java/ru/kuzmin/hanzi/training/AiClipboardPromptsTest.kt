@@ -5,6 +5,19 @@ import org.junit.Test
 import ru.kuzmin.hanzi.data.*
 
 class AiClipboardPromptsTest {
+    @Test fun matchingPromptsIncludeBothColumnsAndOriginalAnswersInBothModes() {
+        val cards = (1L..4L).map { HanziCard(it, "词$it", "pīnyīn$it", "перевод$it; значение$it") }
+        val board = WordMatchingBoard(listOf(1,2),listOf(2,1),leftLayout=listOf(1,3,2),
+            rightLayout=listOf(4,2,1)).answerWithBalance(1,4, emptyMap()).answer(1,1).answer(2,2)
+        for (pinyinMode in listOf(false,true)) {
+            val context = matchingAiAnswerContext(board,cards,pinyinMode)
+            cards.forEach { card ->
+                assertTrue(context.answer.contains("\"${card.hanzi}\";\"${card.pinyin}\";\"${card.translation}\""))
+            }
+            assertTrue(context.answer.contains(if (pinyinMode) "词1 → pīnyīn4: ошибка" else "词1 → перевод4; значение4: ошибка"))
+            assertTrue(renderCustomAiPrompt("{options}\n{user_answer}\n{exercise}", "", context).contains("词4"))
+        }
+    }
     @Test fun errorContextIncludesActualSentenceAnswerAndMemoryUsesOnlyCurrentHanzi() {
         val card=HanziCard(1,"喝","hē","пить")
         val phrase=DictionaryPhrase(1,2,"text",1,"我喝茶。","wǒ hē chá","Я пью чай","")

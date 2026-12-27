@@ -247,6 +247,11 @@ data class DictionaryLearningStats(
 
 data class DifficultyCard(val card: HanziCard, val errors: Int, val attempts: Int)
 
+data class DailyReviewDetails(
+    val learned: Int = 0, val total: Int = 0, val expired: Int = 0, val pending: Int = 0,
+    val scheduledTotal: Int = 0, val earlyErrors: Int = 0, val earlyOther: Int = 0, val tomorrow: Int = 0,
+)
+
 data class DetailedLearningStats(
     val today: PeriodLearningStats,
     val week: PeriodLearningStats,
@@ -255,6 +260,7 @@ data class DetailedLearningStats(
     val byDictionary: List<DictionaryLearningStats>,
     val exerciseStats: List<ExerciseAnswerStats>,
     val difficultCards: List<DifficultyCard>,
+    val dailyReview: DailyReviewDetails = DailyReviewDetails(),
 )
 
 /** Saved user choices for the common learning programme. */

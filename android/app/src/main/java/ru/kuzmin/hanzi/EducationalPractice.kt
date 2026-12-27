@@ -17,10 +17,13 @@ import kotlin.random.Random
 internal fun componentAssemblyQuestion(card: HanziCard, parts: Map<String,HanziParts>): TrainingQuestion? {
     val entry = card.hanzi.mapNotNull { parts[it.toString()] }.filter { it.reliable && it.leaves.size >= 2 }.randomOrNull() ?: return null
     val extras = (parts.values.flatMap { it.leaves } + ('\u31c0'..'\u31e3').map(Char::toString))
-        .distinct().filterNot { it in entry.leaves }.shuffled().take(10)
+        .distinct().filterNot { it in entry.leaves }
+        .filter { parts[it]?.definitionRu?.isNotBlank() == true || it.length == 1 && it[0] in '\u31c0'..'\u31e3' }
+        .shuffled().take(10)
     val task = SentenceOrderTask(entry.leaves,entry.leaves.indices.toSet(),
         (entry.leaves.mapIndexed { i,s -> "$i|$s" } + extras.mapIndexed { i,s -> "x$i|$s" }).shuffled(),entry.decomposition)
-    return TrainingQuestion(card,ExerciseType.HANZI_COMPONENTS,entry.hanzi,entry.hanzi,emptyList(),
+    val position = if (card.hanzi.length > 1) "\nИероглиф ${card.hanzi.indexOf(entry.hanzi)+1} из ${card.hanzi.length}" else ""
+    return TrainingQuestion(card,ExerciseType.HANZI_COMPONENTS,"${card.translation}\n${card.pinyin}$position",entry.hanzi,emptyList(),
         orderingTokens=task.tokens,orderingAnswerSize=task.answerSize,sentenceOrderTask=task)
 }
 
@@ -46,12 +49,19 @@ internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, w
         else question
     }
     var revision by remember(card.id, exercise) { mutableIntStateOf(0) }
+    var componentErrors by remember(card.id, exercise) { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         PracticeHeader(tr("Обучающее упражнение", "Guided practice"), onBack)
         if (exercise == null) {
             Spacer(Modifier.weight(1f))
             OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(tr("Пропустить", "Skip")) }
         } else key(exercise, revision) {
+            val attempt = remember(exercise, revision) {
+                if (exercise.type == ExerciseType.HANZI_COMPONENTS && exercise.sentenceOrderTask != null) {
+                    val task = componentPracticeTask(exercise.sentenceOrderTask, componentErrors)
+                    exercise.copy(sentenceOrderTask = task, orderingTokens = task.tokens, orderingAnswerSize = task.answerSize)
+                } else exercise
+            }
             var selected by remember { mutableStateOf<String?>(null) }
             var slots by remember { mutableStateOf(SentenceSlots()) }
             var writingCredit by remember { mutableIntStateOf(0) }
@@ -62,21 +72,23 @@ internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, w
                     hanziFontMode != HanziFontMode.MIXED || card.correctAnswers > 0, Random.nextBoolean())
             }
             val wordFont = if (!wordFontAllowed) null else if (handwritten) HandwrittenHanziFont else FontFamily.Default
-            if (exercise.type != ExerciseType.WRITE_HANZI && exercise.type != ExerciseType.WORD_ASSEMBLY) {
+            if (exercise.type !in setOf(ExerciseType.WRITE_HANZI, ExerciseType.WORD_ASSEMBLY, ExerciseType.HANZI_COMPONENTS)) {
                 Text(tr("Перевод: ${card.translation}", "Translation: ${card.translation}"),
                     style = MaterialTheme.typography.titleLarge)
             }
             val answer: (String) -> Unit = { value ->
                 if (selected == null) {
                     selected = value
+                    if (exercise.type == ExerciseType.HANZI_COMPONENTS && value != exercise.correctAnswer) componentErrors++
                     if (soundEnabled && exercise.type == ExerciseType.HANZI_TO_TONE_GRID) pronounce(card.hanzi)
                 }
             }
             ExerciseAnswerBody(
-                exercise, selected, slots, { slots = it },
+                attempt, selected, slots, { slots = it },
                 onAnswer = answer, pronounce = pronounce, soundEnabled = soundEnabled,
                 wordFont = wordFont, handwrittenWord = handwritten, wordFontAllowed = wordFontAllowed,
                 writingCharacter = writing, guided = true,
+                componentSampleVisible = componentErrors > 0,
                 onWritingCompleted = { credit ->
                     writingCredit = credit
                     if (credit == -2) onDone()
@@ -84,7 +96,7 @@ internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, w
                 },
             )
             ExerciseResultLine(exercise, selected, writingCredit, guided = true)
-            ExerciseAssemblyFooter(exercise, selected, slots, { slots = it }, answer)
+            ExerciseAssemblyFooter(attempt, selected, slots, { slots = it }, answer)
             if (selected != null) {
                 if (correct) Button(onClick = onDone,
                     modifier = Modifier.fillMaxWidth().testTag("training.educational.next")) { Text(tr("Далее", "Next")) }

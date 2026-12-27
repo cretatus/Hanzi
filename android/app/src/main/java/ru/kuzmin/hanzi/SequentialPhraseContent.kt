@@ -53,6 +53,7 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
     var readingPart by remember(question, index) { mutableStateOf<Pair<Int, Boolean>?>(null) }
     val scope = rememberCoroutineScope()
     val step = steps.getOrNull(index) ?: return
+    val rejected = remember(question,index) { mutableStateListOf<Long>() }
     val complete = solved && index == steps.lastIndex
     val separators = remember(question) { sentenceOrderSeparators(question.phrase?.content ?: question.correctAnswer,
         steps.map { cardHanziKey(it.target.hanzi) }) }
@@ -120,12 +121,18 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     step.options.forEachIndexed { optionIndex, option ->
                         val correct = option.id == step.target.id
-                        val background = if (solved && correct) Color(0xFFB9E7C3) else MaterialTheme.colorScheme.surfaceVariant
+                        val background = when {
+                            solved && correct -> Color(0xFFB9E7C3)
+                            option.id in rejected -> Color(0xFFFFC1C1)
+                            else -> MaterialTheme.colorScheme.surfaceVariant
+                        }
                         fun choose(primary: Boolean) {
+                            if (option.id in rejected) return
                             readingPart = optionIndex to primary
                             if (saving || solved) return
                             saving = true
                             saveFailed = false
+                            pronounce(option.hanzi)
                             scope.launch {
                                 try {
                                     if (onAttempt(step.target, option)) {
@@ -135,7 +142,10 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
                                                 detail = null
                                                 onFinished()
                                             }
-                                        } else failed = true
+                                        } else {
+                                            rejected.add(option.id)
+                                            failed = true
+                                        }
                                     } else saveFailed = true
                                 } catch (cancelled: CancellationException) { throw cancelled
                                 } catch (_: Exception) { saveFailed = true
@@ -143,13 +153,14 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
                             }
                         }
                         ElevatedButton(onClick = { choose(true) },
+                            enabled = option.id !in rejected,
                             modifier = Modifier.fillMaxWidth().weight(1f).testTag("sentence.steps.option.${option.id}"),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             colors = ButtonDefaults.elevatedButtonColors(containerColor = background)) {
                             ChoiceScrollableText(option.hanzi, readingPart == (optionIndex to true),
                                 TextStyle(fontSize = 36.sp, lineHeight = 43.2.sp, fontWeight = FontWeight.Medium),
                                 null, Modifier.weight(1f).fillMaxHeight(), onClick = { choose(true) }, minimumFontSize = 18f)
-                            if (solved) {
+                            if (solved || option.id in rejected) {
                                 Spacer(Modifier.width(10.dp))
                                 ChoiceScrollableText("${option.pinyin} · ${option.translation}", readingPart == (optionIndex to false),
                                     TextStyle(fontSize = 15.sp, lineHeight = 19.sp), null,

@@ -20,6 +20,10 @@ class PhraseTrainingUiInstrumentedTest {
             val catalog = database.getTextImportCards()
             val words = listOf("我", "喝", "茶").map { hanzi -> catalog.first { it.hanzi == hanzi && it.isSystem } }
             words.forEach { database.linkExistingCard(setId, it.id) }
+            database.saveScheduledCards(database.getScheduledCardsByIds(words.map { it.id }).map {
+                it.copy(status=ru.kuzmin.hanzi.training.CardStatus.REVIEW_WAITING,
+                    nextReviewAt=System.currentTimeMillis()+86_400_000,reviewIntervalMillis=86_400_000)
+            })
             fun phrase(number: Int, text: String, translation: String) = database.savePhrase(DictionaryPhrase(
                 setId = setId, textKey = "queue-ui", number = number, content = text,
                 pinyin = "", translation = translation, construction = "",
@@ -30,6 +34,7 @@ class PhraseTrainingUiInstrumentedTest {
                 database.recordPhraseAnswer(practised, true)
                 database.recordSentenceOrderAnswer(practised, true)
             }
+            database.recordSentenceOrderAnswer(practised,true,true,3,2)
             database.setApplicationLanguage(AppLanguage.RUSSIAN)
             database.saveTrainingSettings(TrainingSettings(
                 knownHskLevel = 6, workingStackSize = 20, autoPronounce = false,
@@ -44,7 +49,7 @@ class PhraseTrainingUiInstrumentedTest {
                 rule.onNodeWithTag("dictionary.learn.$setId").performClick()
                 rule.onNodeWithTag(mode).performClick()
                 rule.waitUntil(30_000) {
-                    rule.onAllNodesWithTag("training.next").fetchSemanticsNodes().isNotEmpty()
+                    rule.onAllNodesWithTag("training.order.check").fetchSemanticsNodes().isNotEmpty()
                 }
             }
             start("learn.allPhrases")

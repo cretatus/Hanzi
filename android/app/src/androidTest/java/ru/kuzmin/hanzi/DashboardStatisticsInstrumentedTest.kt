@@ -47,21 +47,32 @@ class DashboardStatisticsInstrumentedTest {
             timer(8,now+5000)
             sql.execSQL("UPDATE card_timer_history SET cancelled_at=? WHERE card_id=?",arrayOf(now,cards[8]))
             sql.execSQL("UPDATE card_scheduler SET status='LEARNING',next_review_at=0 WHERE card_id=?",arrayOf(cards[8]))
+            db.recordAnswer(cards[8], false, exerciseType = "WORD_MATCH")
             timer(9,now+10000)
             // A rescheduled timer's old deadline must not inflate the forecast.
             sql.execSQL("UPDATE card_timer_history SET cancelled_at=? WHERE card_id=?",arrayOf(now,cards[9]))
             sql.execSQL("UPDATE card_scheduler SET next_review_at=? WHERE card_id=?",arrayOf(end+2000,cards[9]))
+            sql.execSQL("INSERT INTO card_timer_history(card_id,due_at,started_at,was_learned) VALUES(?,?,?,0)",
+                arrayOf(cards[9],end+2000,now))
             db.linkExistingCard(db.createSet("Shared membership", ""),cards[4])
             fun check(expired: Int, remaining: Int) {
                 val stats = db.getDashboardStats()
                 assertEquals(expired,stats.todayTimersExpired)
                 assertEquals(remaining,stats.todayTimersRemaining)
             }
-            check(2,2)
+            check(3,2)
+            val detail = db.getDetailedLearningStats().dailyReview
+            assertEquals(6, detail.total)
+            assertEquals(2, detail.expired)
+            assertEquals(2, detail.pending)
+            assertEquals(4, detail.scheduledTotal)
+            assertEquals(1, detail.earlyErrors)
+            assertEquals(1, detail.earlyOther)
+            assertEquals(3, detail.tomorrow)
             clock.advanceBy(1)
-            check(3,1)
+            check(4,1)
             clock.advanceBy(end-1-clock.nowMillis())
-            check(4,0)
+            check(5,0)
             clock.advanceBy(1)
             check(1,2) // At midnight the expired count starts anew.
         } finally { db.close(); directory.deleteRecursively(); TimeZone.setDefault(previousZone) }

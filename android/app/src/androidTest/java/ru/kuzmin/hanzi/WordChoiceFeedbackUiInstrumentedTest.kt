@@ -32,7 +32,7 @@ class WordChoiceFeedbackUiInstrumentedTest {
             val extraSet = db.createSet("Matching extras", "")
             val words = (0 until 8).map { (0x9F80 + it).toChar().toString().repeat(2) }
             val translations = words.indices.map { i -> if (i == 0 || i >= 3)
-                "перевод$i: " + "длинное словарное значение для проверки неподвижных кнопок; ".repeat(4) else "перевод$i" }
+                "перевод$i: " + "длинное словарное значение для проверки неподвижных кнопок ".repeat(4) else "перевод$i" }
             val ids = words.mapIndexed { i, word -> db.addCard(if (i < 5) set else extraSet, word, "pinyin$i", translations[i], "") }
             val config = SchedulerConfig(correctAnswersPerCycle = 6, reviewStartingCorrectAnswers = 4)
             fun mountChoice(type: ExerciseType = ExerciseType.HANZI_TO_TRANSLATION) {
@@ -45,7 +45,7 @@ class WordChoiceFeedbackUiInstrumentedTest {
                 } } } }
                 rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.answer.correct").fetchSemanticsNodes().isNotEmpty() }
             }
-            fun reset() { db.saveScheduledCards(ids.take(5).mapIndexed { i, id ->
+            fun reset() { db.clearTrainingPlan(); db.saveScheduledCards(ids.take(5).mapIndexed { i, id ->
                 if (i == 2) ScheduledCard(id, CardStatus.REVIEW_WAITING, nextReviewAt = System.currentTimeMillis() + 100_000, reviewIntervalMillis = 200_000)
                 else ScheduledCard(id, CardStatus.LEARNING, cycleCorrect = 3)
             }) }

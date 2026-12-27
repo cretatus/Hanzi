@@ -256,9 +256,6 @@ internal fun WritingAnswerField(
     var activeLine by remember(character.hanzi) { mutableStateOf(emptyList<Offset>()) }
     var canvasSize by remember(character.hanzi) { mutableStateOf(IntSize.Zero) }
     var feedback by remember(character.hanzi) { mutableStateOf("") }
-    var firstAttemptFailed by remember(character.hanzi) { mutableStateOf(false) }
-    var checkCount by remember(character.hanzi) { mutableIntStateOf(0) }
-    val maxChecks = 3
     val targetStrokeCount = requiredTailStrokes.coerceIn(1, character.strokes.size)
     val targetStartIndex = character.strokes.size - targetStrokeCount
     val targetMedians = if (guidedMode) character.medians else character.medians.drop(targetStartIndex)
@@ -281,16 +278,9 @@ internal fun WritingAnswerField(
                 }
             } else feedback = "Next stroke"
         } else if (guidedVerification) {
-            checkCount += 1
             clear()
-            if (checkCount >= maxChecks) {
-                completed = true
-                feedback = "Incorrect"
-                onCompleted(0)
-            } else {
-                guidedVerification = false
-                feedback = "Trace again"
-            }
+            guidedVerification = false
+            feedback = "Trace again"
         } else feedback = "Try again"
         activeLine = emptyList()
     }
@@ -300,14 +290,11 @@ internal fun WritingAnswerField(
             feedback = "Correct"
             onCompleted(1)
         } else {
-            firstAttemptFailed = true
             clear()
-            checkCount += 1
-            if (checkCount >= maxChecks) {
-                completed = true
-                feedback = "Incorrect"
-                onCompleted(0)
-            } else feedback = "Try again"
+            onHint()
+            guidedMode = true
+            guidedVerification = false
+            feedback = "Trace again"
         }
     }
     fun showHint() {
@@ -392,7 +379,7 @@ internal fun WritingAnswerField(
         if (!completed && !guidedMode) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = ::checkFreeAttempt, enabled = lines.isNotEmpty(), modifier = Modifier.weight(1f)) {
-                    Text(tr("Проверить ($checkCount/$maxChecks)", "Check ($checkCount/$maxChecks)"))
+                    Text(tr("Проверить", "Check"))
                 }
                 OutlinedButton(onClick = ::showHint, modifier = Modifier.weight(1f)) {
                     Text(tr("Подсказать", "Hint"))

@@ -38,6 +38,10 @@ fun phraseMatchingWordKey(card: HanziCard) = card.hanzi.trim().replace(Regex("\\
 fun phraseWordsLearned(ids: Collection<Long>, states: Collection<ScheduledCard>, now: Long): Boolean =
     ids.isNotEmpty() && learnedMatchingWordIds(states, now).containsAll(ids)
 
+/** Only the new-phrase session replaces a chain whose actual words are already learned. */
+fun skipNewPhraseChain(isNewPhrases: Boolean, ids: Collection<Long>, states: Collection<ScheduledCard>, now: Long): Boolean =
+    isNewPhrases && phraseWordsLearned(ids, states, now)
+
 /** Shared-word credit may complete several queued phrases, not just the answered one. */
 fun remainingNewPhraseIds(queue: List<Long>, assembledIds: Set<Long>, wordsByPhrase: Map<Long, List<Long>>,
     states: Collection<ScheduledCard>, now: Long): List<Long> {
@@ -75,12 +79,10 @@ fun orderedPhraseMatchingFillers(states: Collection<ScheduledCard>, eligible: Se
     return (ordinary + old + new + learned).map { it.cardId }
 }
 
-/** Reuse the current queue only; one available word may supply several different word exercises. */
+/** Use the same admission order as a dictionary stack. */
 fun postMatchingDrillIds(states: Collection<ScheduledCard>, excludedIds: Set<Long>, localIds: Set<Long>,
-    lastSeen: Map<Long, Long>, count: Int, now: Long): List<Long> {
-    val pool = states.distinctBy { it.cardId }.filter { it.cardId !in excludedIds &&
-        (it.status == CardStatus.LEARNING || it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt <= now) }
-        .sortedWith(compareBy<ScheduledCard> { it.cardId !in localIds }.thenBy { lastSeen[it.cardId] ?: 0L }.thenBy { it.cardId })
+    dictionaryRanks: Map<Long, Int>, count: Int, now: Long, scheduler: CardScheduler = CardScheduler()): List<Long> {
+    val pool = scheduler.localAdmissionOrder(states, localIds, dictionaryRanks, now, excludedIds = excludedIds)
     return if (pool.isEmpty()) emptyList() else List(count.coerceAtLeast(0)) { pool[it % pool.size].cardId }
 }
 
@@ -141,7 +143,8 @@ fun balancedPhraseMatchingCards(required: List<HanziCard>, fillers: List<HanziCa
 fun phraseMatchingCandidates(required: List<HanziCard>, fillers: List<HanziCard>, limit: Int = WORD_MATCHING_PAIR_COUNT): List<HanziCard> {
     val chosen = mutableListOf<HanziCard>()
     (required + fillers).distinctBy { it.id }.forEach { card ->
-        if (chosen.size < limit && card.translation.isNotBlank() && chosen.none { matchingCardsConflict(it, card) }) chosen += card
+        if (chosen.size < limit && card.hanzi.trim().let { it.isNotEmpty() && !it.all(Char::isDigit) } &&
+            card.translation.isNotBlank() && chosen.none { matchingCardsConflict(it, card) }) chosen += card
     }
     return if (required.isNotEmpty() && chosen.none { c -> required.any { it.id == c.id } }) emptyList() else chosen
 }

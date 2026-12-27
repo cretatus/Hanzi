@@ -4,6 +4,9 @@ package ru.kuzmin.hanzi.training
 data class SentenceSlots(val placed: Map<Int, String> = emptyMap(), val history: List<Int> = emptyList(), val active: Int? = null,
     val returnedTokens: List<String> = emptyList()) {
     val chosen: List<String> get() = placed.toSortedMap().values.toList()
+    fun isComplete(task: SentenceOrderTask): Boolean = placed.keys == task.missingIndices &&
+        placed.values.all { it in task.tokens } && placed.values.toSet().size == placed.size
+
     fun availableTokens(tokens: List<String>): List<String> =
         (tokens.filterNot { it in returnedTokens } + returnedTokens.filter { it in tokens })
             .filterNot { it in placed.values }

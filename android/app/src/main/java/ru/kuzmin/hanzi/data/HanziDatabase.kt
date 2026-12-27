@@ -35,7 +35,7 @@ class HanziDatabase(
     internal fun consolidationNow() = clock.nowMillis()
     companion object {
         /** Increase when the bundled HSK or General Chinese catalogue changes. */
-        private const val SYSTEM_CATALOG_VERSION = 37
+        private const val SYSTEM_CATALOG_VERSION = 41
         private const val SYSTEM_CATALOG_VERSION_KEY = "system_catalog_version"
         private const val PROGRESS_EXPORT_FORMAT = "hanzi-progress"
         /**
@@ -1401,9 +1401,9 @@ class HanziDatabase(
         JOIN card_scheduler sch ON sch.card_id = c.id
         LEFT JOIN card_progress p ON p.card_id = c.id
         LEFT JOIN card_translations ct ON ct.card_id = c.id AND ct.language_code = ?
-        WHERE e.set_id = ?
+        WHERE ${studyWordSql("c")} AND (e.set_id = ?
            OR sch.status = 'LEARNING'
-           OR (sch.status = 'REVIEW_WAITING' AND sch.next_review_at <= ?)
+           OR (sch.status = 'REVIEW_WAITING' AND sch.next_review_at <= ?))
         ORDER BY c.id
     """.trimIndent(), arrayOf(languageCode, setId.toString(), clock.nowMillis().toString())).use { cursor ->
         buildList {
@@ -1440,9 +1440,9 @@ class HanziDatabase(
             FROM cards c
             LEFT JOIN card_progress p ON p.card_id = c.id
             LEFT JOIN card_translations ct ON ct.card_id = c.id AND ct.language_code = ?
-            WHERE c.id IN (
+            WHERE ${studyWordSql("c")} AND (c.id IN (
                 SELECT card_id FROM card_scheduler WHERE status != 'NEW' OR total_presentations > 0
-            )$activeClause
+            )$activeClause)
             ORDER BY c.id
         """.trimIndent(), arguments).use { cursor ->
             buildList {
@@ -1607,6 +1607,17 @@ class HanziDatabase(
         )
     }
 
+    /** A correct full correction confirms mastery without advancing difficulty or crediting the streak twice. */
+    fun confirmCorrectedFullAssembly(phraseId: Long) {
+        if (phraseId == 0L) return
+        consolidationCache.revision++
+        writableDatabase.execSQL("""INSERT INTO phrase_order_progress
+            (phrase_id,full_assembly_correct,full_assembly_last_success_at,last_assembly_result) VALUES(?,1,?,1)
+            ON CONFLICT(phrase_id) DO UPDATE SET full_assembly_correct=1,
+            full_assembly_last_success_at=MAX(full_assembly_last_success_at,excluded.full_assembly_last_success_at),
+            last_assembly_result=1""", arrayOf(phraseId,clock.nowMillis()))
+    }
+
     fun getSentenceOrderLevels(): Map<Long, Int> = readableDatabase.rawQuery(
         "SELECT phrase_id, difficulty_level FROM phrase_order_progress", null,
     ).use { cursor -> buildMap { while (cursor.moveToNext()) put(cursor.getLong(0), cursor.getInt(1)) } }
@@ -1764,6 +1775,7 @@ class HanziDatabase(
         LEFT JOIN card_translations ct ON ct.card_id = c.id AND ct.language_code = ?
         WHERE (phrase_set.is_read_only = 1 OR phrase.set_id = ?)
           AND (CAST(? AS INTEGER) = 0 OR phrase_set.is_read_only = 0)
+          AND ${studyWordSql("c")}
         ORDER BY c.id
     """.trimIndent(), arrayOf(setId.toString(), languageCode, setId.toString(), if (userTextsOnly) "1" else "0")).use { cursor ->
         buildList { while (cursor.moveToNext()) add(HanziCard(
@@ -1917,13 +1929,14 @@ class HanziDatabase(
 
     fun importCardListRows(setId: Long, rows: Collection<CardListRow>, correctTranslation: Boolean = false) {
         consolidationCache.revision++
-        require(rows.all { it.hanzi.isNotBlank() && it.pinyin.isNotBlank() && it.translation.isNotBlank() }) {
+        val wordRows = rows.filterNot { it.hanzi.trim().let { value -> value.isNotEmpty() && value.all(Char::isDigit) } }
+        require(wordRows.all { it.hanzi.isNotBlank() && it.pinyin.isNotBlank() && it.translation.isNotBlank() }) {
             "Заполните слово, пиньинь и перевод."
         }
         val db = writableDatabase
         db.beginTransaction()
         try {
-            rows.forEach { row ->
+            wordRows.forEach { row ->
                 val hanzi = row.hanzi
                 val pinyin = compactCardPinyin(row.pinyin)
                 val translation = row.translation
@@ -1957,6 +1970,37 @@ class HanziDatabase(
         } finally {
             db.endTransaction()
         }
+    }
+
+    /** Exercise imports correct existing identities only; they never alter dictionary membership. */
+    fun correctExistingCardListRows(rows: Collection<CardListRow>) {
+        require(rows.all { it.hanzi.isNotBlank() && it.pinyin.isNotBlank() && it.translation.isNotBlank() }) {
+            "Заполните слово, пиньинь и перевод."
+        }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val resolved = rows.map { row ->
+                val pinyin = compactCardPinyin(row.pinyin)
+                val id = findImportCardId(db, row.hanzi, pinyin)
+                    ?: throw IllegalArgumentException("Карточка «${row.hanzi}» ($pinyin) не найдена. Проверьте слово и пиньинь; изменения не сохранены.")
+                row to id
+            }
+            resolved.forEach { (row, id) ->
+                val existing = getCardsByIds(listOf(id)).single()
+                val reading = compactCardPinyin(row.pinyin)
+                val correctedPinyin = if (compactCardPinyin(existing.pinyin).equals(reading, ignoreCase = true))
+                    compactCardPinyin(existing.pinyin) else reading
+                val corrected = existing.copy(pinyin = correctedPinyin, translation = row.translation.trim())
+                if (corrected != existing) {
+                    if (existing.isSystem) updateSystemCard(getCardOwnerSetId(id), corrected,
+                        getCardTranslation(id, AppLanguage.ENGLISH.code).orEmpty())
+                    else updateCard(corrected)
+                    addPhraseExerciseReadingAlias(db, id, corrected)
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
     }
 
     private fun addCard(db: SQLiteDatabase, setId: Long, hanzi: String, pinyin: String, translation: String, note: String, partOfSpeech: String = "", isSystem: Boolean = false): Long {
@@ -2737,6 +2781,7 @@ class HanziDatabase(
                     }
                     row.put("value", deferredDrillJson(queue.copy(pending = remap(queue.pending).distinct(), active = remap(queue.active),
                         seriesIds = queue.seriesIds?.mapNotNull(::mapCardId),
+                        stackFailures = queue.stackFailures.mapNotNull(::mapCardId).distinct(),
                         ordinary = queue.ordinary.mapNotNull { item -> mapCardId(item.cardId)?.let { item.copy(cardId = it) } }.distinctBy { it.cardId },
                         corrections = queue.corrections.mapNotNull { item -> mapCardId(item.cardId)?.let { item.copy(cardId = it) } }.distinctBy { it.cardId })))
                 }
@@ -3150,6 +3195,7 @@ class HanziDatabase(
                 FROM training_answers WHERE answered_at >= ? AND answered_at <= ? GROUP BY card_id
             ) recent ON recent.card_id = sch.card_id
             WHERE (sch.status = 'MASTERED' OR (sch.status = 'REVIEW_WAITING' AND sch.next_review_at > ?))
+              AND ${studyWordSql("c")}
               AND (EXISTS(SELECT 1 FROM card_set_entries e JOIN study_order o ON o.set_id=e.set_id
                     WHERE e.card_id=sch.card_id AND o.enabled=1)
                 OR EXISTS(SELECT 1 FROM card_set_entries e WHERE e.card_id=sch.card_id AND e.set_id=?))
@@ -3218,6 +3264,10 @@ class HanziDatabase(
             "attempt_key" to attemptKey,
         ))
         consolidationCache.masteries.remove(cardId)
+        if (!correct) {
+            val queue = loadDeferredDrillQueue()
+            if (cardId !in queue.stackFailures) saveDeferredDrillQueue(queue.includeStackFailure(cardId))
+        }
     }
 
     /** Pair credit, both error records and the main-board pause state commit atomically. */
@@ -3236,20 +3286,21 @@ class HanziDatabase(
             val old = getScheduledCardsByIds(ids).map(::prepareConsolidation)
             require(old.size == ids.size && (!correct || allowLearned || old.all { it.status == CardStatus.LEARNING }))
             // An incorrect matching pair always penalizes both selected cards, including decoys.
-            val penalizeBoth = !correct && exerciseType.isWordMatching()
+            val penalizeBoth = !correct && (exerciseType.isWordMatching() || exerciseType == ExerciseType.SENTENCE_STEPS)
             val updated = old.map { previous ->
-                if (previous.difficultUntil > 0 && !penalizeBoth) return@map previous
+                val resumed = if (correct && previous.difficultUntil > 0) previous.copy(difficultUntil = 0) else previous
                 val after = cardMastery(previous.cardId, exerciseType to correct)
-                val prepared = previous.copy(masteryComplete=after.complete,
+                val prepared = resumed.copy(masteryComplete=after.complete,
                     practicePending = !after.complete || !previous.writingComplete)
-                if (allowLearned || !correct) scheduler.answerPhraseMatching(prepared, correct, now)
+                if (!correct) scheduler.answerMatchingError(prepared, now)
+                else if (allowLearned) scheduler.answerPhraseMatching(prepared, true, now)
                 else scheduler.answer(prepared, correct, now)
             }
             saveScheduledCards(updated)
             val key = "match-" + java.util.UUID.randomUUID().toString()
             require(exerciseType == ExerciseType.WORD_MATCH || exerciseType == ExerciseType.WORD_PINYIN_MATCH ||
                 exerciseType == ExerciseType.SENTENCE_STEPS)
-            old.filter { it.difficultUntil == 0L || penalizeBoth }.forEach { recordAnswer(it.cardId, correct, exerciseType = exerciseType.name, attemptKey = key) }
+            old.forEach { recordAnswer(it.cardId, correct, exerciseType = exerciseType.name, attemptKey = key) }
             session?.let(::saveTrainingSession)
             db.setTransactionSuccessful()
             return updated

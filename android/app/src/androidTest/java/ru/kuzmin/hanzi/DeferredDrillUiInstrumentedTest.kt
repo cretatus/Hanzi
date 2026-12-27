@@ -92,7 +92,7 @@ class DeferredDrillUiInstrumentedTest {
         }
     }
 
-    @Test fun interruptedSeriesRestoresExercisesAndTheMistakeQueue() {
+    @Test fun newLaunchAndLeavingTrainingDiscardPlansWithoutResettingProgress() {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(target.cacheDir, "deferred-ui-${System.nanoTime()}").apply { mkdirs() }
         val context = object : ContextWrapper(target) { override fun getDatabasePath(name: String) = File(directory, name) }
@@ -104,35 +104,104 @@ class DeferredDrillUiInstrumentedTest {
             db.addCard(set, "马", "mǎ", "лошадь", "")
             db.addCard(set, "牛", "niú", "корова", "")
             val cards = db.getCards(set)
-            val states = db.getScheduledCardsByIds(cards.map { it.id }).map { it.copy(status = CardStatus.LEARNING) }
+            val states = db.getScheduledCardsByIds(cards.map { it.id }).map {
+                if(it.cardId==cards.last().id) it.copy(status=CardStatus.REVIEW_WAITING,
+                    nextReviewAt=System.currentTimeMillis()+86_400_000,reviewIntervalMillis=86_400_000)
+                else it.copy(status = CardStatus.LEARNING)
+            }
             db.saveScheduledCards(states)
+            db.saveTrainingSettings(TrainingSettings(0,4,autoPronounce=false))
+            db.savePhrase(DictionaryPhrase(setId=set,textKey="fresh-session",number=1,
+                content="猫狗马牛。",pinyin="māo gǒu mǎ niú",translation="Новая очередь фраз",construction="",
+                exerciseData=mapOf(ExerciseType.SENTENCE_ORDER to PhraseExerciseData("","",orderingTokens=cards.map { it.hanzi }))),
+                cards.map { it.id })
+            db.saveStudyOrder(db.getStudyOrder().map { it.copy(enabled=it.setId==set) })
             val first = DeferredDrillItem(a, ExerciseType.HANZI_TO_TRANSLATION)
             val second = DeferredDrillItem(b, ExerciseType.HANZI_TO_TRANSLATION)
-            db.saveDeferredDrillQueue(DeferredDrillQueue().recordFailure(first).recordFailure(second).beginSeries(emptyList()))
+            fun stalePlan() {
+                db.saveDeferredDrillQueue(DeferredDrillQueue().recordFailure(first).recordFailure(second)
+                    .beginSeries(emptyList()).recordOrdinaryMatchingFailure(a).recordCorrection(b,ExerciseType.HANZI_TO_PINYIN))
+                db.saveTrainingSession(TrainingSession(ExerciseType.WORD_MATCH,listOf(a,b),7,
+                    WordMatchingBoard(listOf(a,b),listOf(b,a)).answer(a,a)))
+            }
+            stalePlan()
             fun display(database: HanziDatabase) {
                 rule.runOnUiThread {
                     rule.activity.setContent { HanziTheme {
-                        Training(cards, states, 1, null, set, "Deferred UI", LocalTrainingMode.WORDS,
-                            false, emptyList(), PhraseVocabulary(), SchedulerConfig(), 3, false, "ru",
-                            database, SystemTrainingClock, {}, {}, wordDrillIds = listOf(a,b))
+                        HanziApp(database,SystemTrainingClock)
                     } }
                 }
             }
             display(db)
-            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.card.$a").fetchSemanticsNodes().isNotEmpty() }
-            val wrongIndex = (0..5).first { index -> rule.onAllNodesWithTag("training.answer.$index").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithTag("training.answer.$wrongIndex").performClick()
-            rule.waitUntil(20_000) { db.loadDeferredDrillQueue().pending.contains(first) }
-            rule.onNodeWithTag("training.next").performClick()
-            rule.waitUntil(20_000) { db.loadDeferredDrillQueue().seriesIds == listOf(b) }
+            fun start() {
+                rule.onNodeWithTag("home.continue").performClick()
+                rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.header").fetchSemanticsNodes().isNotEmpty() }
+                assertEquals(DeferredDrillQueue(),db.loadDeferredDrillQueue())
+                assertNull(db.getTrainingSession()?.matchingBoard)
+            }
+            start()
+            val before=db.getScheduledCardsByIds(cards.map { it.id })
+            stalePlan()
+            assertNotNull(db.loadDeferredDrillQueue().seriesIds)
+            rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            rule.onNodeWithTag("home.continue").assertExists()
+            assertEquals(DeferredDrillQueue(),db.loadDeferredDrillQueue())
+            assertNull(db.getTrainingSession())
+            assertEquals(before,db.getScheduledCardsByIds(cards.map { it.id }))
+            stalePlan() // Abrupt process interruption can leave an old plan on disk.
             rule.runOnUiThread { rule.activity.setContent {} }
             rule.waitForIdle()
             db.close()
             db = HanziDatabase(context)
-            assertEquals(listOf(first), db.loadDeferredDrillQueue().pending)
-            assertEquals(listOf(b), db.loadDeferredDrillQueue().seriesIds)
             display(db)
-            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.card.$b").fetchSemanticsNodes().isNotEmpty() }
+            start()
+            assertEquals(before,db.getScheduledCardsByIds(cards.map { it.id }))
+            rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            rule.onNodeWithTag("home.list").performScrollToNode(hasTestTag("dictionary.learn.$set"))
+            rule.onNodeWithTag("dictionary.learn.$set").performClick()
+            stalePlan()
+            rule.onNodeWithTag("learn.newPhrases").performClick()
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.order.check").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("training.question").assertTextEquals("Новая очередь фраз")
+            assertEquals(DeferredDrillQueue(),db.loadDeferredDrillQueue())
+            assertEquals(before,db.getScheduledCardsByIds(cards.map { it.id }))
+        } finally {
+            rule.runOnUiThread { rule.activity.setContent {} }
+            rule.waitForIdle()
+            db.close()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun wrongAnswerChangesIndividualTypeForTheSameCard() {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(target.cacheDir,"different-correction-${System.nanoTime()}").apply { mkdirs() }
+        val context = object : ContextWrapper(target) { override fun getDatabasePath(name: String) = File(directory,name) }
+        val db = HanziDatabase(context)
+        try {
+            val set = db.createSet("Different correction","")
+            val ids = listOf("猫","狗","马","牛","羊").mapIndexed { i, hanzi -> db.addCard(set,hanzi,"reading$i","перевод $i","") }
+            val states = db.getScheduledCardsByIds(ids).map { it.copy(status=CardStatus.LEARNING) }
+            db.saveScheduledCards(states)
+            db.saveTrainingSession(TrainingSession(ExerciseType.HANZI_TO_TRANSLATION,listOf(ids.first()),0))
+            rule.runOnUiThread { rule.activity.setContent { HanziTheme {
+                Training(db.getCards(set),states,1,set,null,"Different correction",LocalTrainingMode.WORDS,
+                    false,emptyList(),PhraseVocabulary(),SchedulerConfig(),3,false,"ru",db,SystemTrainingClock,{},{})
+            } } }
+            fun failAndContinue() {
+                val wrong = (0..4).first { rule.onAllNodesWithTag("training.answer.$it").fetchSemanticsNodes().isNotEmpty() }
+                rule.onNodeWithTag("training.answer.$wrong").performClick()
+                rule.onNodeWithTag("training.next").performClick()
+            }
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.answer.correct").fetchSemanticsNodes().isNotEmpty() }
+            failAndContinue()
+            rule.waitUntil(20_000) { db.loadDeferredDrillQueue().corrections.firstOrNull()?.failedType == ExerciseType.HANZI_TO_TRANSLATION }
+            rule.onNodeWithTag("training.card.${ids.first()}").assertExists()
+            rule.onNodeWithText(ExerciseType.HANZI_TO_PINYIN.prompt).assertExists()
+            failAndContinue()
+            rule.waitUntil(20_000) { db.loadDeferredDrillQueue().corrections.firstOrNull()?.failedType == ExerciseType.HANZI_TO_PINYIN }
+            rule.onNodeWithTag("training.card.${ids.first()}").assertExists()
+            rule.onNodeWithText(ExerciseType.HANZI_TO_TRANSLATION.prompt).assertExists()
         } finally {
             rule.runOnUiThread { rule.activity.setContent {} }
             rule.waitForIdle()

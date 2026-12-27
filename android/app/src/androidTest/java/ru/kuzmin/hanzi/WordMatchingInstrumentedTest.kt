@@ -9,6 +9,27 @@ import ru.kuzmin.hanzi.training.*
 import java.security.MessageDigest
 
 class WordMatchingInstrumentedTest {
+    @Test fun correctMatchingResumesPostponedCardAndPersistsCredit() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            val set = db.createSet("Postponed matching ${System.nanoTime()}", "")
+            val id = db.addCard(set, "根据", "gēnjù", "согласно", "")
+            val now = System.currentTimeMillis()
+            for (type in listOf(ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH, ExerciseType.SENTENCE_STEPS)) {
+                val before = db.getScheduledCardsByIds(listOf(id)).single()
+                db.saveScheduledCards(listOf(before.copy(status = CardStatus.LEARNING, cycleCorrect = 1,
+                    difficultUntil = now + 3_600_000L, repairPending = false)))
+                val updated = db.recordWordMatchingPair(id, id, CardScheduler(), now, allowLearned = true, exerciseType = type).single()
+                assertEquals(2, updated.cycleCorrect)
+                assertEquals(0L, updated.difficultUntil)
+                assertEquals(2, db.getScheduledCardsByIds(listOf(id)).single().cycleCorrect)
+                assertTrue(db.getCardLearningDetails(id).exerciseStats.any { it.exerciseType == type.name && it.correct > 0 })
+            }
+        } finally { sql.endTransaction(); db.close() }
+    }
+
     @Test fun distractorsAreLearnedCardsAndLoseBothCardsProgress() {
         val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
         val sql = db.writableDatabase
@@ -28,12 +49,37 @@ class WordMatchingInstrumentedTest {
             assertTrue(learned.containsAll(board.displayIds.toSet()-board.wordOrder.toSet()))
             val left = board.leftOrder.first { it !in board.wordOrder }
             val right = board.rightOrder.first { it !in board.wordOrder }
-            for(type in listOf(ExerciseType.WORD_MATCH,ExerciseType.WORD_PINYIN_MATCH)) {
-                db.saveScheduledCards(db.getScheduledCardsByIds(listOf(left,right)).map { it.copy(cycleCorrect=3,globalCorrectStreak=3) })
+            for(type in listOf(ExerciseType.WORD_MATCH,ExerciseType.WORD_PINYIN_MATCH,ExerciseType.SENTENCE_STEPS)) {
+                db.saveScheduledCards(db.getScheduledCardsByIds(listOf(left,right)).map {
+                    it.copy(status=if(it.cardId==left) CardStatus.LEARNING else CardStatus.REVIEW_WAITING,
+                        cycleCorrect=if(it.cardId==left) 4 else 0,globalCorrectStreak=10,
+                        nextReviewAt=if(it.cardId==right) now+3600000 else 0,totalErrors=0,cycleErrors=0)
+                })
+                val before = db.getScheduledCardsByIds(listOf(left,right))
+                val counts = matchingCycleCorrectCounts(before,5,now)
+                val wasLearned = learnedMatchingWordIds(before,now)
+                assertEquals(3,pendingMatchingCount(left,counts,wasLearned,5,left to right))
+                assertEquals(3,pendingMatchingCount(right,counts,wasLearned,5,left to right))
+                assertEquals(-3,WordMatchingBoard(listOf(left,right),listOf(right,left))
+                    .answerWithBalance(left,right,counts,wasLearned).balance)
+                assertEquals(-3,sequentialPhraseBalanceEvent(left,right,counts,wasLearned).change)
                 val changed = db.recordWordMatchingPair(left,right,CardScheduler(),now,exerciseType=type)
                 assertEquals(2,changed.size)
-                assertTrue(changed.all { it.cycleCorrect==0 && it.globalCorrectStreak==0 })
-                assertTrue(listOf(left,right).all { id -> db.getCardLearningDetails(id).exerciseStats.any { it.exerciseType==type.name && it.errors==1 } })
+                assertTrue(changed.all { it.status==CardStatus.LEARNING && it.cycleCorrect==3 && it.globalCorrectStreak==0 && it.nextReviewAt==0L })
+                assertTrue(db.loadDeferredDrillQueue().stackFailures.containsAll(listOf(left,right)))
+                val repeated = db.recordWordMatchingPair(left,right,CardScheduler(),now,exerciseType=type)
+                assertTrue(repeated.all { it.cycleCorrect==2 && it.totalErrors==2 })
+                assertTrue(listOf(left,right).all { id -> db.getCardLearningDetails(id).exerciseStats.any { it.exerciseType==type.name && it.errors==2 } })
+                val custom = SchedulerConfig(correctAnswersPerCycle=7,reviewStartingCorrectAnswers=4)
+                db.saveScheduledCards(repeated.map { it.copy(status=if(it.cardId==left) CardStatus.LEARNING else CardStatus.REVIEW_WAITING,
+                    cycleCorrect=1,nextReviewAt=if(it.cardId==right) now+3600000 else 0) })
+                val customStates = db.getScheduledCardsByIds(listOf(left,right))
+                assertEquals(4,pendingMatchingCount(right,matchingCycleCorrectCounts(customStates,7,now,4),
+                    learnedMatchingWordIds(customStates,now),7,left to right,4))
+                val customResult = db.recordWordMatchingPair(left,right,CardScheduler(custom),now,exerciseType=type).associateBy { it.cardId }
+                assertEquals(0,customResult.getValue(left).cycleCorrect)
+                assertEquals(4,customResult.getValue(right).cycleCorrect)
+                assertEquals(0,db.recordWordMatchingPair(left,right,CardScheduler(custom),now,exerciseType=type).first { it.cardId==left }.cycleCorrect)
             }
         } finally { sql.endTransaction(); db.close() }
     }
@@ -43,9 +89,9 @@ class WordMatchingInstrumentedTest {
             .answerWithBalance(1, 1, emptyMap())
         val restored = checkNotNull(parseMatchingBoard(matchingBoardJson(initial)))
         assertEquals(initial, restored)
-        assertEquals(-4, restored.balance)
+        assertEquals(-1, restored.balance)
         val mapped = checkNotNull(restored.remap { it + 20 })
-        assertEquals(-4, checkNotNull(parseMatchingBoard(matchingBoardJson(mapped))).balance)
+        assertEquals(-1, checkNotNull(parseMatchingBoard(matchingBoardJson(mapped))).balance)
         val oldJson = JSONObject().put("words", org.json.JSONArray(listOf(1L, 2L)))
             .put("translations", org.json.JSONArray(listOf(1L, 2L)))
             .put("matched", org.json.JSONArray(listOf(1L))).toString()
@@ -109,7 +155,7 @@ class WordMatchingInstrumentedTest {
             db.recordWordMatchingPair(ids[0], ids[1], scheduler, System.currentTimeMillis(), TrainingSession(ExerciseType.WORD_MATCH, ids, 0, board))
             ids.take(2).forEach { id ->
                 val details = db.getCardLearningDetails(id)
-                assertEquals(0, details.schedule.cycleCorrect)
+                assertEquals(3, details.schedule.cycleCorrect)
                 assertEquals(0, details.schedule.globalCorrectStreak)
                 assertEquals(4, details.schedule.totalCorrect)
                 assertEquals(1, details.exerciseStats.single { it.exerciseType == "WORD_MATCH" }.errors)

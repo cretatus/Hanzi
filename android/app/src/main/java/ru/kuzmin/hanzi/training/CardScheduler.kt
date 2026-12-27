@@ -81,6 +81,9 @@ data class SchedulerConfig(
  * The caller persists the returned card states after every answer.
  */
 class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
+    /** Recognition mistakes cost one cycle credit, or end a learned card's timer. */
+    fun answerMatchingError(card: ScheduledCard, now: Long): ScheduledCard = confusedChoiceResult(card, config, now)
+
     /** Changes a new or due review card into an active card. */
     fun beginCycle(card: ScheduledCard): ScheduledCard = when (card.status) {
         CardStatus.NEW -> card.copy(
@@ -202,6 +205,7 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
         reviewCardPriority: Map<Long, Int> = emptyMap(),
         conflicts: (ScheduledCard, ScheduledCard) -> Boolean = { _, _ -> false },
         currentActiveIds: Set<Long>? = null,
+        newDictionaryRanks: Map<Long, Int> = emptyMap(),
     ): List<ScheduledCard> {
         val result = mutableListOf<ScheduledCard>()
         val eligible = cards.filter { it.difficultUntil <= now }.map { resumeDifficultCard(it, now) }
@@ -239,7 +243,8 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
             // Normal curriculum cards keep their HSK/frequency ordering. Cards
             // explicitly returned from an exercise receive a timestamp and are
             // deliberately served only after all ordinary new cards.
-            compareBy<ScheduledCard> { if (it.enqueuedAt == 0L) 0 else 1 }
+            compareBy<ScheduledCard> { newDictionaryRanks[it.cardId] ?: Int.MAX_VALUE }
+                .thenBy { if (it.enqueuedAt == 0L) 0 else 1 }
                 .thenBy { if (it.enqueuedAt == 0L) newCardPriority[it.cardId] ?: Int.MAX_VALUE else Int.MAX_VALUE }
                 .thenBy { it.enqueuedAt }
                 .thenBy { it.cardId },
@@ -256,36 +261,43 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
         return result
     }
 
-    /**
-     * Dictionary words own their places, regardless of the shared active stack.
-     * Only genuinely vacant places may use shared due reviews or active cards;
-     * shared NEW cards never enter a dictionary-specific session.
-     */
+    /** Retain the current stack, then fill vacancies in local review, shared review, local new, shared new order. */
     fun buildLocalWorkingStack(
         cards: Collection<ScheduledCard>,
         localCardIds: Set<Long>,
         now: Long,
         currentActiveIds: Set<Long> = emptySet(),
         newCardPriority: Map<Long, Int> = emptyMap(),
+        dictionaryRanks: Map<Long, Int> = emptyMap(),
     ): List<ScheduledCard> {
-        val candidates = cards.distinctBy { it.cardId }
-        val localStack = buildWorkingStack(candidates.filter { it.cardId in localCardIds }, now, newCardPriority)
-        var remaining = config.workingStackSize - localStack.size
-        if (remaining == 0) return localStack
+        val retained = cards.distinctBy { it.cardId }.filter {
+            it.status == CardStatus.LEARNING && it.difficultUntil <= now &&
+                (it.cardId in currentActiveIds || it.cardId in localCardIds)
+        }.sortedWith(compareBy<ScheduledCard> { it.cardId !in localCardIds }.thenBy { it.cardId })
+            .take(config.workingStackSize)
+        val retainedIds = retained.mapTo(hashSetOf()) { it.cardId }
+        val vacancies = config.workingStackSize - retained.size
+        if (vacancies == 0) return retained
+        val next = localAdmissionOrder(cards, localCardIds, dictionaryRanks, now, newCardPriority, retainedIds)
+        return (retained + next.take(vacancies)).map { beginCycle(resumeDifficultCard(it, now)) }
+    }
 
-        val shared = candidates.filter { it.cardId !in localCardIds }
-        val due = CardScheduler(config.copy(workingStackSize = remaining, studyShare = 0.0))
-            .buildWorkingStack(shared.filter { it.status == CardStatus.REVIEW_WAITING }, now)
-        remaining -= due.size
-        val active = shared.asSequence()
-            .filter { it.status == CardStatus.LEARNING && it.difficultUntil <= now }
-            .map { resumeDifficultCard(it, now) }
-            .sortedWith(compareBy<ScheduledCard> { it.cardId !in currentActiveIds }.thenBy { it.cardId })
-            .take(remaining)
-            .toList()
-        // Do not reschedule this union: sorting all LEARNING cards together
-        // would allow low shared IDs to evict the dictionary's unfinished words.
-        return localStack + due + active
+    internal fun localAdmissionOrder(cards: Collection<ScheduledCard>, localIds: Set<Long>,
+        dictionaryRanks: Map<Long, Int>, now: Long, newCardPriority: Map<Long, Int> = emptyMap(),
+        excludedIds: Set<Long> = emptySet()): List<ScheduledCard> {
+        fun rank(id: Long) = if (id in localIds) -1 else dictionaryRanks.getValue(id)
+        val eligible = cards.distinctBy { it.cardId }.filter {
+            it.cardId !in excludedIds && it.difficultUntil <= now &&
+                (it.cardId in localIds || it.cardId in dictionaryRanks)
+        }
+        val reviews = eligible.filter {
+            it.status == CardStatus.LEARNING || it.status == CardStatus.REVIEW_WAITING && it.nextReviewAt <= now
+        }
+        val fresh = eligible.filter { it.status == CardStatus.NEW }.sortedWith(
+            compareBy<ScheduledCard> { rank(it.cardId) }.thenBy { it.enqueuedAt != 0L }
+                .thenBy { if (it.enqueuedAt == 0L) newCardPriority[it.cardId] ?: Int.MAX_VALUE else Int.MAX_VALUE }
+                .thenBy { it.enqueuedAt }.thenBy { it.cardId })
+        return selectReviews(reviews, reviews.size, reviews.associate { it.cardId to rank(it.cardId) }) + fresh
     }
 
     /** One shuffled round: every active card is shown no more than once. */

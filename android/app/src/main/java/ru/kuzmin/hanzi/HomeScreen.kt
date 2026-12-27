@@ -642,6 +642,19 @@ internal fun DetailedStatisticsDialog(stats: DetailedLearningStats, dismiss: () 
         text = {
             Column(Modifier.heightIn(max = 620.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PeriodStatisticsSection(tr("Сегодня", "Today"), stats.today)
+                val review = stats.dailyReview
+                Text(tr("Прогресс дня: ${review.learned}/${review.total}", "Daily progress: ${review.learned}/${review.total}"),
+                    fontWeight = FontWeight.Medium)
+                Text(tr("Выучено сегодня: ${review.learned}", "Learned today: ${review.learned}"))
+                Text(tr("По таймеру сегодня: ${review.scheduledTotal} (истекло: ${review.expired}, ожидается: ${review.pending})",
+                    "Scheduled today: ${review.scheduledTotal} (expired: ${review.expired}, remaining: ${review.pending})"))
+                Text(tr("Досрочно из-за ошибок: ${review.earlyErrors}", "Ended early due to errors: ${review.earlyErrors}"))
+                if (review.earlyOther > 0) Text(tr("Другие досрочные переходы: ${review.earlyOther}",
+                    "Other early returns: ${review.earlyOther}"))
+                Text(tr("Одна карточка в общем числе учитывается один раз, даже если попадает в несколько групп.",
+                    "Each card is counted once in the total, even if it belongs to multiple groups."),
+                    style = MaterialTheme.typography.bodySmall)
+                Text(tr("Завтра по таймеру: ${review.tomorrow}", "Scheduled for tomorrow: ${review.tomorrow}"))
                 HorizontalDivider(); PeriodStatisticsSection(tr("7 дней", "7 days"), stats.week, true)
                 HorizontalDivider(); PeriodStatisticsSection(tr("30 дней", "30 days"), stats.month, true)
                 HorizontalDivider(); PeriodStatisticsSection(tr("За всё время", "All time"), stats.allTime)

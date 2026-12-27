@@ -1,0 +1,2094 @@
+{
+  "versionBefore": 38,
+  "versionAfter": 39,
+  "sourceRecords": 1912,
+  "newPhrases": 1622,
+  "enrichedExisting": 3,
+  "totalPhrases": 3185,
+  "summary": {
+    "HSK-1": {
+      "cards": 300,
+      "before_at_least_5": 27,
+      "after_at_least_5": 85,
+      "missing_phrases": 648,
+      "global_before_at_least_5": 131,
+      "global_after_at_least_5": 225,
+      "added": 221,
+      "enriched": 0
+    },
+    "HSK-2": {
+      "cards": 199,
+      "before_at_least_5": 2,
+      "after_at_least_5": 38,
+      "missing_phrases": 557,
+      "global_before_at_least_5": 31,
+      "global_after_at_least_5": 103,
+      "added": 214,
+      "enriched": 1
+    },
+    "HSK-3": {
+      "cards": 499,
+      "before_at_least_5": 4,
+      "after_at_least_5": 183,
+      "missing_phrases": 647,
+      "global_before_at_least_5": 34,
+      "global_after_at_least_5": 267,
+      "added": 1187,
+      "enriched": 2
+    }
+  },
+  "statuses": {
+    "added": 1622,
+    "deferred": 189,
+    "duplicate_source": 26,
+    "duplicate_existing": 75
+  },
+  "sources": [
+    {
+      "name": "phrase_HSK-1.docx",
+      "sha256": "5dd015df2a688a5e572be255f232c41cd75bf0a4de042f565e62cdb0f5c23fb5"
+    },
+    {
+      "name": "phrase_HSK-2.docx",
+      "sha256": "453c3d3255e9deaef5c8ac3e6d37d8d5fd8ab6db3cc769f03b77b3ea875ae8b2"
+    },
+    {
+      "name": "phrase_HSK-3.docx",
+      "sha256": "f586271bd18208e62d3396c02ec7731bc7b64d457aa11eb5384d26266b018869"
+    }
+  ],
+  "corrections": [
+    {
+      "id": "H1:38",
+      "before": {
+        "translation": "Половина яблока — моя."
+      },
+      "after": {
+        "translation": "Половина яблок — мои."
+      }
+    },
+    {
+      "id": "H1:72",
+      "before": {
+        "translation": "Я вижу учителя."
+      },
+      "after": {
+        "translation": "Я встречаюсь с учителем."
+      }
+    },
+    {
+      "id": "H1:75",
+      "before": {
+        "translation": "Ты видишь его?"
+      },
+      "after": {
+        "translation": "Ты встретишься с ним?"
+      }
+    },
+    {
+      "id": "H1:81",
+      "before": {
+        "translation": "Она встречает друга."
+      },
+      "after": {
+        "translation": "Она встречается с другом."
+      }
+    },
+    {
+      "id": "H1:84",
+      "before": {
+        "translation": "Мы встречаем учителя."
+      },
+      "after": {
+        "translation": "Мы встречаемся с учителем."
+      }
+    },
+    {
+      "id": "H1:433",
+      "before": {
+        "translation": "Снег большой."
+      },
+      "after": {
+        "translation": "Идёт сильный снег."
+      }
+    },
+    {
+      "id": "H3:71",
+      "before": {
+        "translation": "Этот довольно хороший."
+      },
+      "after": {
+        "translation": "Этот вариант лучше."
+      }
+    },
+    {
+      "id": "H3:139",
+      "before": {
+        "translation": "Пожалуйста, вымой руки чисто."
+      },
+      "after": {
+        "translation": "Пожалуйста, тщательно вымой руки."
+      }
+    },
+    {
+      "id": "H3:282",
+      "before": {
+        "translation": "Врач осматривает тело."
+      },
+      "after": {
+        "translation": "Врач проводит медицинский осмотр."
+      }
+    },
+    {
+      "id": "H3:510",
+      "before": {
+        "translation": "Этот отрезок дороги близкий."
+      },
+      "after": {
+        "translation": "Этот участок пути короткий."
+      }
+    },
+    {
+      "id": "H3:512",
+      "before": {
+        "translation": "Я послушал кусок новостей."
+      },
+      "after": {
+        "translation": "Я прослушал фрагмент новостей."
+      }
+    },
+    {
+      "id": "H3:562",
+      "before": {
+        "translation": "Это тётя из нашей семьи."
+      },
+      "after": {
+        "translation": "Это наша помощница по хозяйству."
+      }
+    },
+    {
+      "id": "H3:676",
+      "before": {
+        "translation": "Этот семестр очень занятой."
+      },
+      "after": {
+        "translation": "В этом семестре очень много дел."
+      }
+    },
+    {
+      "id": "H3:707",
+      "before": {
+        "translation": "Больше практики может улучшить."
+      },
+      "after": {
+        "translation": "Благодаря практике можно улучшить навыки."
+      }
+    },
+    {
+      "id": "H3:717",
+      "before": {
+        "content": "老师说明白。",
+        "pinyin": "Lǎoshī shuō míngbai."
+      },
+      "after": {
+        "content": "老师说得很明白。",
+        "pinyin": "Lǎoshī shuō de hěn míngbai."
+      }
+    },
+    {
+      "id": "H3:815",
+      "before": {
+        "translation": "Это особенно красивое."
+      },
+      "after": {
+        "translation": "Это особенно красиво."
+      }
+    },
+    {
+      "id": "H3:880",
+      "before": {
+        "translation": "Пожалуйста, подожди светофор."
+      },
+      "after": {
+        "translation": "Пожалуйста, дождись сигнала светофора."
+      }
+    },
+    {
+      "id": "H3:886",
+      "before": {
+        "translation": "Он тренирует теннис."
+      },
+      "after": {
+        "translation": "Он занимается теннисом."
+      }
+    },
+    {
+      "id": "H3:1146",
+      "before": {
+        "translation": "На доске есть слова."
+      },
+      "after": {
+        "translation": "На доске написаны иероглифы."
+      }
+    },
+    {
+      "id": "H3:1379",
+      "before": {
+        "translation": "Контроль билетов там."
+      },
+      "after": {
+        "translation": "Пункт проверки билетов — там."
+      }
+    },
+    {
+      "id": "H3:1433",
+      "before": {
+        "content": "老师满意他的作业。",
+        "pinyin": "Lǎoshī mǎnyì tā de zuòyè."
+      },
+      "after": {
+        "content": "老师对他的作业很满意。",
+        "pinyin": "Lǎoshī duì tā de zuòyè hěn mǎnyì."
+      }
+    },
+    {
+      "id": "H3:1579",
+      "before": {
+        "content": "他买了一个电子书。",
+        "pinyin": "Tā mǎi le yí ge diànzǐshū."
+      },
+      "after": {
+        "content": "他买了一本电子书。",
+        "pinyin": "Tā mǎi le yì běn diànzǐshū."
+      }
+    },
+    {
+      "id": "H3:1652",
+      "before": {
+        "content": "他买了一个信用卡。",
+        "pinyin": "Tā mǎi le yí ge xìnyòngkǎ."
+      },
+      "after": {
+        "content": "他办了一张信用卡。",
+        "pinyin": "Tā bàn le yì zhāng xìnyòngkǎ."
+      }
+    },
+    {
+      "id": "H3:1657",
+      "before": {
+        "translation": "Нам надо жить здорово."
+      },
+      "after": {
+        "translation": "Нам нужно вести здоровый образ жизни."
+      }
+    },
+    {
+      "id": "H3:1668",
+      "before": {
+        "translation": "О нём я не очень знаю."
+      },
+      "after": {
+        "translation": "Я не очень много знаю о нём."
+      }
+    },
+    {
+      "id": "H3:1728",
+      "before": {
+        "translation": "Мы пользуемся заботой всех."
+      },
+      "after": {
+        "translation": "О нас все заботятся."
+      }
+    },
+    {
+      "id": "H3:1963",
+      "before": {
+        "translation": "Позапрошлый год он женился."
+      },
+      "after": {
+        "translation": "В позапрошлом году он женился."
+      }
+    },
+    {
+      "id": "H3:1964",
+      "before": {
+        "translation": "Позапрошлый год я ещё учился."
+      },
+      "after": {
+        "translation": "В позапрошлом году я ещё учился."
+      }
+    },
+    {
+      "id": "H3:1965",
+      "before": {
+        "translation": "Позапрошлый год мы виделись."
+      },
+      "after": {
+        "translation": "В позапрошлом году мы виделись."
+      }
+    },
+    {
+      "id": "H3:1976",
+      "before": {
+        "translation": "Здесь стало парком."
+      },
+      "after": {
+        "translation": "Это место превратилось в парк."
+      }
+    },
+    {
+      "id": "H3:2025",
+      "before": {
+        "content": "她得到了一个新工作。",
+        "pinyin": "Tā dédào le yí ge xīn gōngzuò."
+      },
+      "after": {
+        "content": "她得到了新的工作。",
+        "pinyin": "Tā dédào le xīn de gōngzuò."
+      }
+    },
+    {
+      "id": "H3:2247",
+      "before": {
+        "translation": "Я увидел его только сейчас."
+      },
+      "after": {
+        "translation": "Я увидел его только что."
+      }
+    }
+  ],
+  "warnings": [
+    {
+      "id": "H1:21",
+      "source": "phrase_HSK-1.docx",
+      "target": "中学",
+      "content": "我是中学生。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H1:89",
+      "source": "phrase_HSK-1.docx",
+      "target": "小学",
+      "content": "我是小学生。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H1:673",
+      "source": "phrase_HSK-1.docx",
+      "target": "病",
+      "content": "我生病了。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H1:920",
+      "source": "phrase_HSK-1.docx",
+      "target": "分",
+      "content": "我学习十分钟。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H2:142",
+      "source": "phrase_HSK-2.docx",
+      "target": "考",
+      "content": "我们今天考试。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H2:271",
+      "source": "phrase_HSK-2.docx",
+      "target": "游",
+      "content": "我想去旅游。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H2:272",
+      "source": "phrase_HSK-2.docx",
+      "target": "游",
+      "content": "我们明天去旅游。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H2:273",
+      "source": "phrase_HSK-2.docx",
+      "target": "游",
+      "content": "他去中国旅游。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H2:274",
+      "source": "phrase_HSK-2.docx",
+      "target": "游",
+      "content": "旅游很有意思。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H2:275",
+      "source": "phrase_HSK-2.docx",
+      "target": "游",
+      "content": "她不喜欢旅游。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:242",
+      "source": "phrase_HSK-3.docx",
+      "target": "国家",
+      "content": "中国是一个大国。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:247",
+      "source": "phrase_HSK-3.docx",
+      "target": "声",
+      "content": "他的声音很好听。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:650",
+      "source": "phrase_HSK-3.docx",
+      "target": "园",
+      "content": "公园很近。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:652",
+      "source": "phrase_HSK-3.docx",
+      "target": "园",
+      "content": "校园很大。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:692",
+      "source": "phrase_HSK-3.docx",
+      "target": "市",
+      "content": "我去超市买东西。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:1234",
+      "source": "phrase_HSK-3.docx",
+      "target": "子",
+      "content": "我有一个儿子。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:1235",
+      "source": "phrase_HSK-3.docx",
+      "target": "子",
+      "content": "孩子在学校。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:1236",
+      "source": "phrase_HSK-3.docx",
+      "target": "子",
+      "content": "这个孩子很可爱。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:1237",
+      "source": "phrase_HSK-3.docx",
+      "target": "子",
+      "content": "他的儿子五岁。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:1247",
+      "source": "phrase_HSK-3.docx",
+      "target": "室",
+      "content": "老师在办公室。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:1295",
+      "source": "phrase_HSK-3.docx",
+      "target": "忘记",
+      "content": "别忘了带书。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:2058",
+      "source": "phrase_HSK-3.docx",
+      "target": "北",
+      "content": "冬天北方很冷。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:2071",
+      "source": "phrase_HSK-3.docx",
+      "target": "电",
+      "content": "电脑在桌子上。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:2127",
+      "source": "phrase_HSK-3.docx",
+      "target": "得分",
+      "content": "他得了三分。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:2198",
+      "source": "phrase_HSK-3.docx",
+      "target": "急",
+      "content": "妈妈很着急。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:2233",
+      "source": "phrase_HSK-3.docx",
+      "target": "牛",
+      "content": "牛奶很好喝。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    },
+    {
+      "id": "H3:2289",
+      "source": "phrase_HSK-3.docx",
+      "target": "长",
+      "content": "校长来了。",
+      "reason": "Заявленное целевое слово не является отдельным собираемым словом; связаны реальные слова фразы"
+    }
+  ],
+  "uniqueCoverageSummary": {
+    "HSK-1": {
+      "unique_cards": 300,
+      "added": 221,
+      "global_before": 131,
+      "global_after": 225,
+      "own_dictionary_after": 85,
+      "below_five": 75
+    },
+    "HSK-2": {
+      "unique_cards": 197,
+      "added": 214,
+      "global_before": 30,
+      "global_after": 101,
+      "own_dictionary_after": 38,
+      "below_five": 96
+    },
+    "HSK-3": {
+      "unique_cards": 499,
+      "added": 1187,
+      "global_before": 34,
+      "global_after": 267,
+      "own_dictionary_after": 183,
+      "below_five": 232
+    }
+  },
+  "remainingUnderFive": 403,
+  "coverageDefinition": "Distinct Chinese phrase text; lexical links with fully segmentable words or validated target-specific boundaries. Counts use Hanzi plus tone-insensitive pinyin, like app identity consolidation.",
+  "scopeNote": "New phrases contain only cards from their own and preceding HSK levels. English source was not provided; empty English uses existing Russian fallback. Original Word files unchanged.",
+  "deferred": [
+    {
+      "id": "H1:27",
+      "source": "phrase_HSK-1.docx",
+      "target": "中学",
+      "content": "中学在学校里。",
+      "status": "deferred",
+      "reason": "Неудачный учебный образец: средняя школа находится внутри школы"
+    },
+    {
+      "id": "H1:95",
+      "source": "phrase_HSK-1.docx",
+      "target": "小学",
+      "content": "小学在学校里。",
+      "status": "deferred",
+      "reason": "Неудачный учебный образец: начальная школа находится внутри школы"
+    },
+    {
+      "id": "H1:150",
+      "source": "phrase_HSK-1.docx",
+      "target": "不客气",
+      "content": "不客气！",
+      "status": "deferred",
+      "reason": "Для сборки необходимо минимум два словарных слова"
+    },
+    {
+      "id": "H1:206",
+      "source": "phrase_HSK-1.docx",
+      "target": "女士",
+      "content": "女士是老师。",
+      "status": "deferred",
+      "reason": "Неестественное употребление 女士 без определяющего контекста"
+    },
+    {
+      "id": "H1:220",
+      "source": "phrase_HSK-1.docx",
+      "target": "国",
+      "content": "中国是一个国。",
+      "status": "deferred",
+      "reason": "В значении страны здесь требуется 国家, отдельное 国 неудачно"
+    },
+    {
+      "id": "H1:226",
+      "source": "phrase_HSK-1.docx",
+      "target": "国",
+      "content": "国很大。",
+      "status": "deferred",
+      "reason": "Отдельное 国 вместо 国家 — неудачный образец"
+    },
+    {
+      "id": "H1:229",
+      "source": "phrase_HSK-1.docx",
+      "target": "国",
+      "content": "这个国很好。",
+      "status": "deferred",
+      "reason": "Отдельное 国 вместо 国家 — неудачный образец"
+    },
+    {
+      "id": "H1:248",
+      "source": "phrase_HSK-1.docx",
+      "target": "外",
+      "content": "外很冷。",
+      "status": "deferred",
+      "reason": "В значении снаружи требуется 外面/外边, не отдельное 外"
+    },
+    {
+      "id": "H1:307",
+      "source": "phrase_HSK-1.docx",
+      "target": "椅子",
+      "content": "这个椅子很小。",
+      "status": "deferred",
+      "reason": "Для стула нужен нормативный классификатор 把, а не 个"
+    },
+    {
+      "id": "H1:596",
+      "source": "phrase_HSK-1.docx",
+      "target": "唱",
+      "content": "她唱得很好。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H1:885",
+      "source": "phrase_HSK-1.docx",
+      "target": "好听",
+      "content": "这首歌很好听。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H2:17",
+      "source": "phrase_HSK-2.docx",
+      "target": "快乐",
+      "content": "祝你生日快乐！",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H2:292",
+      "source": "phrase_HSK-2.docx",
+      "target": "姓",
+      "content": "我姓王。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H2:294",
+      "source": "phrase_HSK-2.docx",
+      "target": "姓",
+      "content": "他姓李。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H2:295",
+      "source": "phrase_HSK-2.docx",
+      "target": "姓",
+      "content": "她姓张。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H2:296",
+      "source": "phrase_HSK-2.docx",
+      "target": "姓",
+      "content": "我爸爸姓王。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:11",
+      "source": "phrase_HSK-3.docx",
+      "target": "以后",
+      "content": "以后我想去北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:41",
+      "source": "phrase_HSK-3.docx",
+      "target": "而且",
+      "content": "他会汉语，而且会英语。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:44",
+      "source": "phrase_HSK-3.docx",
+      "target": "以前",
+      "content": "以前我住在北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:127",
+      "source": "phrase_HSK-3.docx",
+      "target": "刻",
+      "content": "请等一刻钟。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:134",
+      "source": "phrase_HSK-3.docx",
+      "target": "离开",
+      "content": "他明天离开北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:150",
+      "source": "phrase_HSK-3.docx",
+      "target": "银行卡",
+      "content": "我用银行卡付钱。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:174",
+      "source": "phrase_HSK-3.docx",
+      "target": "不同",
+      "content": "我们的想法不同。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:206",
+      "source": "phrase_HSK-3.docx",
+      "target": "决定",
+      "content": "我决定去北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:210",
+      "source": "phrase_HSK-3.docx",
+      "target": "不但",
+      "content": "他不但会汉语，还会英语。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:278",
+      "source": "phrase_HSK-3.docx",
+      "target": "来自",
+      "content": "他来自北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:279",
+      "source": "phrase_HSK-3.docx",
+      "target": "来自",
+      "content": "这封信来自北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:303",
+      "source": "phrase_HSK-3.docx",
+      "target": "男生",
+      "content": "男生在操场上。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:311",
+      "source": "phrase_HSK-3.docx",
+      "target": "箱子",
+      "content": "这个箱子很重。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:319",
+      "source": "phrase_HSK-3.docx",
+      "target": "行",
+      "content": "行，没问题。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:343",
+      "source": "phrase_HSK-3.docx",
+      "target": "银行",
+      "content": "我去银行取钱。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:347",
+      "source": "phrase_HSK-3.docx",
+      "target": "马路",
+      "content": "马路很宽。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:376",
+      "source": "phrase_HSK-3.docx",
+      "target": "除了",
+      "content": "除了汉语，他还会英语。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:425",
+      "source": "phrase_HSK-3.docx",
+      "target": "丢",
+      "content": "我丢了钥匙。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:511",
+      "source": "phrase_HSK-3.docx",
+      "target": "段",
+      "content": "请读这段话。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:547",
+      "source": "phrase_HSK-3.docx",
+      "target": "最近",
+      "content": "他最近去北京了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:557",
+      "source": "phrase_HSK-3.docx",
+      "target": "运动会",
+      "content": "运动会很热闹。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:587",
+      "source": "phrase_HSK-3.docx",
+      "target": "选",
+      "content": "他选了红衣服。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:597",
+      "source": "phrase_HSK-3.docx",
+      "target": "难过",
+      "content": "这个消息让我难过。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:602",
+      "source": "phrase_HSK-3.docx",
+      "target": "习惯",
+      "content": "他不习惯北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:625",
+      "source": "phrase_HSK-3.docx",
+      "target": "南方",
+      "content": "南方很暖和。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:632",
+      "source": "phrase_HSK-3.docx",
+      "target": "只有",
+      "content": "只有努力学习，才能成功。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:635",
+      "source": "phrase_HSK-3.docx",
+      "target": "只要",
+      "content": "只要努力，就会成功。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:646",
+      "source": "phrase_HSK-3.docx",
+      "target": "员",
+      "content": "她是售货员。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:667",
+      "source": "phrase_HSK-3.docx",
+      "target": "好久",
+      "content": "他好久没来。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:677",
+      "source": "phrase_HSK-3.docx",
+      "target": "学期",
+      "content": "我们学期末考试。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:690",
+      "source": "phrase_HSK-3.docx",
+      "target": "市",
+      "content": "北京市很大。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:691",
+      "source": "phrase_HSK-3.docx",
+      "target": "市",
+      "content": "这个城市很美。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:695",
+      "source": "phrase_HSK-3.docx",
+      "target": "影响",
+      "content": "天气影响心情。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:731",
+      "source": "phrase_HSK-3.docx",
+      "target": "机会",
+      "content": "我有机会去北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:792",
+      "source": "phrase_HSK-3.docx",
+      "target": "酒",
+      "content": "一瓶酒多少钱？",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:801",
+      "source": "phrase_HSK-3.docx",
+      "target": "照片",
+      "content": "照片在墙上。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:816",
+      "source": "phrase_HSK-3.docx",
+      "target": "特别",
+      "content": "我特别想去北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:855",
+      "source": "phrase_HSK-3.docx",
+      "target": "矿泉水",
+      "content": "我买了两瓶矿泉水。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:858",
+      "source": "phrase_HSK-3.docx",
+      "target": "矿泉水",
+      "content": "矿泉水很凉。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:863",
+      "source": "phrase_HSK-3.docx",
+      "target": "秋天",
+      "content": "秋天树叶黄了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:867",
+      "source": "phrase_HSK-3.docx",
+      "target": "空调",
+      "content": "空调在墙上。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:882",
+      "source": "phrase_HSK-3.docx",
+      "target": "红绿灯",
+      "content": "红绿灯亮了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:899",
+      "source": "phrase_HSK-3.docx",
+      "target": "经过",
+      "content": "经过三年，他毕业了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:906",
+      "source": "phrase_HSK-3.docx",
+      "target": "结婚",
+      "content": "结婚以后他们住北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:916",
+      "source": "phrase_HSK-3.docx",
+      "target": "羊",
+      "content": "这只羊很白。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:921",
+      "source": "phrase_HSK-3.docx",
+      "target": "老",
+      "content": "这棵树很老。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:952",
+      "source": "phrase_HSK-3.docx",
+      "target": "节日",
+      "content": "这个节日很热闹。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:963",
+      "source": "phrase_HSK-3.docx",
+      "target": "蓝",
+      "content": "天空很蓝。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:965",
+      "source": "phrase_HSK-3.docx",
+      "target": "蓝",
+      "content": "蓝色的花很好看。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:984",
+      "source": "phrase_HSK-3.docx",
+      "target": "西南",
+      "content": "西南很暖和。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1044",
+      "source": "phrase_HSK-3.docx",
+      "target": "路口",
+      "content": "请在前面的路口停。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1060",
+      "source": "phrase_HSK-3.docx",
+      "target": "过节",
+      "content": "过节的时候很热闹。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1090",
+      "source": "phrase_HSK-3.docx",
+      "target": "铅笔",
+      "content": "请给我一支铅笔。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1092",
+      "source": "phrase_HSK-3.docx",
+      "target": "铅笔",
+      "content": "这支铅笔很短。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1095",
+      "source": "phrase_HSK-3.docx",
+      "target": "难听",
+      "content": "这首歌很难听。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1104",
+      "source": "phrase_HSK-3.docx",
+      "target": "难看",
+      "content": "难看的电影没人看。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1110",
+      "source": "phrase_HSK-3.docx",
+      "target": "难题",
+      "content": "这个难题不难。",
+      "status": "deferred",
+      "reason": "Противоречивый учебный образец: эта трудная задача нетрудная"
+    },
+    {
+      "id": "H3:1116",
+      "source": "phrase_HSK-3.docx",
+      "target": "雨衣",
+      "content": "他的雨衣是蓝色的。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1128",
+      "source": "phrase_HSK-3.docx",
+      "target": "香蕉",
+      "content": "他买了两根香蕉。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1132",
+      "source": "phrase_HSK-3.docx",
+      "target": "马",
+      "content": "这匹马很大。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1137",
+      "source": "phrase_HSK-3.docx",
+      "target": "鸡",
+      "content": "鸡在院子里。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1175",
+      "source": "phrase_HSK-3.docx",
+      "target": "啤酒",
+      "content": "我买了两瓶啤酒。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1176",
+      "source": "phrase_HSK-3.docx",
+      "target": "啤酒",
+      "content": "啤酒很凉。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1193",
+      "source": "phrase_HSK-3.docx",
+      "target": "四季",
+      "content": "四季都很美。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1211",
+      "source": "phrase_HSK-3.docx",
+      "target": "太阳",
+      "content": "太阳很亮。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1212",
+      "source": "phrase_HSK-3.docx",
+      "target": "太阳",
+      "content": "我喜欢晒太阳。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1217",
+      "source": "phrase_HSK-3.docx",
+      "target": "头发",
+      "content": "我的头发黑了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1218",
+      "source": "phrase_HSK-3.docx",
+      "target": "头发",
+      "content": "他去理发了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1249",
+      "source": "phrase_HSK-3.docx",
+      "target": "室",
+      "content": "这个室很干净。",
+      "status": "deferred",
+      "reason": "室 не используется здесь как самостоятельное название комнаты"
+    },
+    {
+      "id": "H3:1253",
+      "source": "phrase_HSK-3.docx",
+      "target": "害怕",
+      "content": "孩子害怕黑。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1271",
+      "source": "phrase_HSK-3.docx",
+      "target": "年级",
+      "content": "他和我同年级。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1339",
+      "source": "phrase_HSK-3.docx",
+      "target": "旧",
+      "content": "旧房子没人住。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1355",
+      "source": "phrase_HSK-3.docx",
+      "target": "有关",
+      "content": "我们讨论有关学习的问题。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1357",
+      "source": "phrase_HSK-3.docx",
+      "target": "有关",
+      "content": "这本书与中国有关。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1360",
+      "source": "phrase_HSK-3.docx",
+      "target": "有名",
+      "content": "北京很有名。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1363",
+      "source": "phrase_HSK-3.docx",
+      "target": "有名",
+      "content": "长城很有名。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1369",
+      "source": "phrase_HSK-3.docx",
+      "target": "极",
+      "content": "我极想去北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1384",
+      "source": "phrase_HSK-3.docx",
+      "target": "楼梯",
+      "content": "楼梯很窄。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1390",
+      "source": "phrase_HSK-3.docx",
+      "target": "毛",
+      "content": "猫的毛很软。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1392",
+      "source": "phrase_HSK-3.docx",
+      "target": "毛",
+      "content": "羊毛很暖。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1393",
+      "source": "phrase_HSK-3.docx",
+      "target": "毛",
+      "content": "羽毛很轻。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1429",
+      "source": "phrase_HSK-3.docx",
+      "target": "游客",
+      "content": "游客喜欢北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1434",
+      "source": "phrase_HSK-3.docx",
+      "target": "满意",
+      "content": "这个结果大家满意。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1444",
+      "source": "phrase_HSK-3.docx",
+      "target": "照",
+      "content": "我照了一张相。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1451",
+      "source": "phrase_HSK-3.docx",
+      "target": "或者",
+      "content": "你要茶或者咖啡？",
+      "status": "deferred",
+      "reason": "В вопросе выбора между чаем и кофе требуется 还是, а не 或者"
+    },
+    {
+      "id": "H3:1489",
+      "source": "phrase_HSK-3.docx",
+      "target": "饱",
+      "content": "这顿饭吃得很饱。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1493",
+      "source": "phrase_HSK-3.docx",
+      "target": "后年",
+      "content": "后年我大学毕业。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1494",
+      "source": "phrase_HSK-3.docx",
+      "target": "后年",
+      "content": "后年我们再去北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1501",
+      "source": "phrase_HSK-3.docx",
+      "target": "打扫",
+      "content": "妈妈在打扫厨房。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1508",
+      "source": "phrase_HSK-3.docx",
+      "target": "尝",
+      "content": "这个汤你尝尝。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1513",
+      "source": "phrase_HSK-3.docx",
+      "target": "初中",
+      "content": "他初中毕业了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1531",
+      "source": "phrase_HSK-3.docx",
+      "target": "报纸",
+      "content": "我买了一份报纸。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1532",
+      "source": "phrase_HSK-3.docx",
+      "target": "报纸",
+      "content": "这份报纸很有名。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1536",
+      "source": "phrase_HSK-3.docx",
+      "target": "方便面",
+      "content": "方便面在厨房。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1547",
+      "source": "phrase_HSK-3.docx",
+      "target": "请求",
+      "content": "我有一个请求。",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:1548",
+      "source": "phrase_HSK-3.docx",
+      "target": "请求",
+      "content": "他请求老师帮助。",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:1549",
+      "source": "phrase_HSK-3.docx",
+      "target": "请求",
+      "content": "这个请求不难。",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:1550",
+      "source": "phrase_HSK-3.docx",
+      "target": "请求",
+      "content": "我请求你告诉我。",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:1554",
+      "source": "phrase_HSK-3.docx",
+      "target": "春天",
+      "content": "春天很暖和。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1566",
+      "source": "phrase_HSK-3.docx",
+      "target": "该",
+      "content": "你该早点儿睡。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1571",
+      "source": "phrase_HSK-3.docx",
+      "target": "地图",
+      "content": "地图在墙上。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1608",
+      "source": "phrase_HSK-3.docx",
+      "target": "世界",
+      "content": "我想去世界各地。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1626",
+      "source": "phrase_HSK-3.docx",
+      "target": "主要",
+      "content": "汉语是我主要的学习内容。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1627",
+      "source": "phrase_HSK-3.docx",
+      "target": "主要",
+      "content": "他主要在北京工作。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1628",
+      "source": "phrase_HSK-3.docx",
+      "target": "主要",
+      "content": "这本书的主要内容很好。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1632",
+      "source": "phrase_HSK-3.docx",
+      "target": "以上",
+      "content": "以上是我的想法。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1633",
+      "source": "phrase_HSK-3.docx",
+      "target": "以上",
+      "content": "三公斤以上要付钱。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1644",
+      "source": "phrase_HSK-3.docx",
+      "target": "休假",
+      "content": "我想休假去北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1649",
+      "source": "phrase_HSK-3.docx",
+      "target": "信用卡",
+      "content": "我用信用卡付钱。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1661",
+      "source": "phrase_HSK-3.docx",
+      "target": "充斥",
+      "content": "街上充斥着人。",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:1662",
+      "source": "phrase_HSK-3.docx",
+      "target": "充斥",
+      "content": "这个房间充斥着烟。",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:1663",
+      "source": "phrase_HSK-3.docx",
+      "target": "充斥",
+      "content": "报纸上充斥着广告。",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:1664",
+      "source": "phrase_HSK-3.docx",
+      "target": "充斥",
+      "content": "这里充斥着声音。",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:1699",
+      "source": "phrase_HSK-3.docx",
+      "target": "几乎",
+      "content": "我们几乎同时到。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1705",
+      "source": "phrase_HSK-3.docx",
+      "target": "勺子",
+      "content": "我用勺子喝汤。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1712",
+      "source": "phrase_HSK-3.docx",
+      "target": "南",
+      "content": "南方很暖和。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1722",
+      "source": "phrase_HSK-3.docx",
+      "target": "叔叔",
+      "content": "叔叔在北京工作。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1730",
+      "source": "phrase_HSK-3.docx",
+      "target": "受到",
+      "content": "他受到批评了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1747",
+      "source": "phrase_HSK-3.docx",
+      "target": "司机",
+      "content": "请告诉司机在哪儿停。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1759",
+      "source": "phrase_HSK-3.docx",
+      "target": "高铁",
+      "content": "我坐高铁去北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1767",
+      "source": "phrase_HSK-3.docx",
+      "target": "半天",
+      "content": "半天时间不够。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1784",
+      "source": "phrase_HSK-3.docx",
+      "target": "灯",
+      "content": "这个灯很亮。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1807",
+      "source": "phrase_HSK-3.docx",
+      "target": "裙子",
+      "content": "她穿了一条红裙子。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1813",
+      "source": "phrase_HSK-3.docx",
+      "target": "耳机",
+      "content": "他戴着耳机。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1830",
+      "source": "phrase_HSK-3.docx",
+      "target": "听说",
+      "content": "听说你要去北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1844",
+      "source": "phrase_HSK-3.docx",
+      "target": "不久",
+      "content": "不久天亮了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1851",
+      "source": "phrase_HSK-3.docx",
+      "target": "比如",
+      "content": "北京有很多动物，比如大熊猫。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1855",
+      "source": "phrase_HSK-3.docx",
+      "target": "爱人",
+      "content": "他和爱人去北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1868",
+      "source": "phrase_HSK-3.docx",
+      "target": "公斤",
+      "content": "他重七十公斤。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1873",
+      "source": "phrase_HSK-3.docx",
+      "target": "后天",
+      "content": "后天我们去北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1874",
+      "source": "phrase_HSK-3.docx",
+      "target": "后天",
+      "content": "后天你有空吗？",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1878",
+      "source": "phrase_HSK-3.docx",
+      "target": "衬衫",
+      "content": "这件衬衫很白。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1896",
+      "source": "phrase_HSK-3.docx",
+      "target": "出生",
+      "content": "我出生在北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1911",
+      "source": "phrase_HSK-3.docx",
+      "target": "大熊猫",
+      "content": "大熊猫是黑白色的。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1946",
+      "source": "phrase_HSK-3.docx",
+      "target": "冰",
+      "content": "请给我一杯冰水。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1952",
+      "source": "phrase_HSK-3.docx",
+      "target": "冰箱",
+      "content": "冰箱在厨房。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1959",
+      "source": "phrase_HSK-3.docx",
+      "target": "刮",
+      "content": "大风刮了一夜。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1962",
+      "source": "phrase_HSK-3.docx",
+      "target": "前年",
+      "content": "前年我去了北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:1980",
+      "source": "phrase_HSK-3.docx",
+      "target": "大衣",
+      "content": "这件大衣很暖。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2024",
+      "source": "phrase_HSK-3.docx",
+      "target": "得到",
+      "content": "我们得到了好消息。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2054",
+      "source": "phrase_HSK-3.docx",
+      "target": "北",
+      "content": "北京在北边。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2062",
+      "source": "phrase_HSK-3.docx",
+      "target": "大人",
+      "content": "这个孩子像大人。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2064",
+      "source": "phrase_HSK-3.docx",
+      "target": "大人",
+      "content": "我小时候想当大人。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2068",
+      "source": "phrase_HSK-3.docx",
+      "target": "电",
+      "content": "手机没电了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2069",
+      "source": "phrase_HSK-3.docx",
+      "target": "电",
+      "content": "电灯亮了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2082",
+      "source": "phrase_HSK-3.docx",
+      "target": "不用",
+      "content": "不用谢。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2090",
+      "source": "phrase_HSK-3.docx",
+      "target": "东方",
+      "content": "东方天亮了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2117",
+      "source": "phrase_HSK-3.docx",
+      "target": "草地",
+      "content": "草地很绿。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2125",
+      "source": "phrase_HSK-3.docx",
+      "target": "得分",
+      "content": "我们队得分了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2126",
+      "source": "phrase_HSK-3.docx",
+      "target": "得分",
+      "content": "这场比赛谁得分？",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2133",
+      "source": "phrase_HSK-3.docx",
+      "target": "久",
+      "content": "我很久没见他。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2135",
+      "source": "phrase_HSK-3.docx",
+      "target": "久",
+      "content": "他很久没来。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2140",
+      "source": "phrase_HSK-3.docx",
+      "target": "以外",
+      "content": "除了汉语以外，他会说英语。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2153",
+      "source": "phrase_HSK-3.docx",
+      "target": "假期",
+      "content": "暑假是我最喜欢的假期。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2166",
+      "source": "phrase_HSK-3.docx",
+      "target": "哭",
+      "content": "小孩哭了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2180",
+      "source": "phrase_HSK-3.docx",
+      "target": "开花",
+      "content": "这棵树开花了。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2201",
+      "source": "phrase_HSK-3.docx",
+      "target": "总",
+      "content": "我们班总共有二十人。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2202",
+      "source": "phrase_HSK-3.docx",
+      "target": "总",
+      "content": "这些书总共多少钱？",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2203",
+      "source": "phrase_HSK-3.docx",
+      "target": "总",
+      "content": "我总共买了三个苹果。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2215",
+      "source": "phrase_HSK-3.docx",
+      "target": "月亮",
+      "content": "月亮很亮。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2218",
+      "source": "phrase_HSK-3.docx",
+      "target": "月亮",
+      "content": "今天的月亮很圆。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2230",
+      "source": "phrase_HSK-3.docx",
+      "target": "牛",
+      "content": "这头牛很大。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2240",
+      "source": "phrase_HSK-3.docx",
+      "target": "球场",
+      "content": "球场上有许多人。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2243",
+      "source": "phrase_HSK-3.docx",
+      "target": "直到",
+      "content": "直到现在，他还没来。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2246",
+      "source": "phrase_HSK-3.docx",
+      "target": "直到",
+      "content": "直到今天，他还在北京。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2250",
+      "source": "phrase_HSK-3.docx",
+      "target": "瞧",
+      "content": "你瞧，那是谁？",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:2251",
+      "source": "phrase_HSK-3.docx",
+      "target": "瞧",
+      "content": "瞧，月亮！",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:2252",
+      "source": "phrase_HSK-3.docx",
+      "target": "瞧",
+      "content": "我瞧见一只猫。",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:2253",
+      "source": "phrase_HSK-3.docx",
+      "target": "瞧",
+      "content": "快瞧，老师来了。",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:2254",
+      "source": "phrase_HSK-3.docx",
+      "target": "瞧",
+      "content": "他瞧了我一眼。",
+      "status": "deferred",
+      "reason": "Целевое слово отсутствует в словаре указанного уровня"
+    },
+    {
+      "id": "H3:2265",
+      "source": "phrase_HSK-3.docx",
+      "target": "羽毛球",
+      "content": "羽毛球很轻。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2273",
+      "source": "phrase_HSK-3.docx",
+      "target": "角",
+      "content": "我在墙角看见猫。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    },
+    {
+      "id": "H3:2281",
+      "source": "phrase_HSK-3.docx",
+      "target": "路边",
+      "content": "不要把车停在路边。",
+      "status": "deferred",
+      "reason": "Фраза не разбирается полностью на карточки своего и предыдущих уровней"
+    }
+  ]
+}

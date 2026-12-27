@@ -65,10 +65,19 @@ class VoluntaryReviewUiInstrumentedTest {
             }
             waitForCard(b)
             assertEquals(before, db.getScheduledCardsByIds(before.keys).associateBy { it.cardId })
+            val confusedIds=mutableSetOf<Long>()
             fun answer(correct: Boolean) {
                 if (correct) rule.onNodeWithTag("training.answer.correct").performScrollTo().performClick()
-                else rule.onAllNodes(hasTestTag("training.answer.0") or hasTestTag("training.answer.1"))[0]
-                    .performScrollTo().performClick()
+                else {
+                    val option=rule.onAllNodes(hasTestTag("training.answer.0") or hasTestTag("training.answer.1"))[0]
+                    fun texts(node: androidx.compose.ui.semantics.SemanticsNode): List<String> =
+                        node.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }.map { it.text }+
+                            node.children.flatMap(::texts)
+                    val optionText=texts(option.fetchSemanticsNode()).joinToString("")
+                    db.getTextImportCards().filter { it.hanzi==optionText || it.pinyin==optionText || optionText in translationSenses(it.translation) }
+                        .forEach { confusedIds += it.id }
+                    option.performClick()
+                }
                 rule.onNodeWithTag("training.next").performClick()
             }
             answer(true)
@@ -91,9 +100,14 @@ class VoluntaryReviewUiInstrumentedTest {
             answer(true)
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("review.completed").fetchSemanticsNodes().isNotEmpty() }
             assertEquals(CardStatus.REVIEW_WAITING, db.getScheduledCardsByIds(listOf(d)).single().status)
-            assertEquals(session, db.getTrainingSession())
-            assertEquals(before.getValue(active), db.getScheduledCardsByIds(listOf(active)).single())
-            assertEquals(before.getValue(due), db.getScheduledCardsByIds(listOf(due)).single())
+            assertNull(db.getTrainingSession())
+            for(id in listOf(active,due)) {
+                val state=db.getScheduledCardsByIds(listOf(id)).single()
+                if(id in confusedIds) {
+                    assertEquals(CardStatus.LEARNING,state.status)
+                    assertEquals(before.getValue(id).totalErrors+1,state.totalErrors)
+                } else assertEquals(before.getValue(id),state)
+            }
             rule.onNodeWithText("← Назад").performClick()
             rule.onNodeWithTag("home.list").performScrollToNode(hasTestTag("dictionary.tile.$local"))
             rule.onNodeWithTag("dictionary.learn.$local").performClick()
@@ -101,7 +115,7 @@ class VoluntaryReviewUiInstrumentedTest {
             waitForCard(c)
             answer(true)
             waitForCard(b) // Local dictionary exhausted: continue with the global ranking.
-            assertEquals(session, db.getTrainingSession())
+            assertNull(db.getTrainingSession())
         } finally {
             clear()
             db.close()

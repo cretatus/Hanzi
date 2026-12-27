@@ -4,6 +4,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SentenceSlotsTest {
+    @Test fun checkRequiresTheCurrentEditablePositionsNotOnlyTheWordCount() {
+        val task=SentenceOrderTask(listOf("我","的","茶","的"),setOf(0,2,3),
+            listOf("0|我","2|茶","3|的","x0|你"),"我的茶的")
+        assertFalse(SentenceSlots(mapOf(0 to "0|我",1 to "2|茶",3 to "3|的")).isComplete(task))
+        assertFalse(SentenceSlots(mapOf(0 to "0|我",2 to "2|茶")).isComplete(task))
+        assertFalse(SentenceSlots(mapOf(0 to "0|我",2 to "2|茶",3 to "old|的")).isComplete(task))
+        assertFalse(SentenceSlots(mapOf(0 to "0|我",2 to "0|我",3 to "3|的")).isComplete(task))
+        assertTrue(SentenceSlots(mapOf(0 to "0|我",2 to "2|茶",3 to "3|的")).isComplete(task))
+        // A valid distractor may fill a slot: completeness does not pre-judge correctness.
+        assertTrue(SentenceSlots(mapOf(0 to "0|我",2 to "x0|你",3 to "3|的")).isComplete(task))
+    }
+
     @Test fun swipeMovesTheWholeGroupIntoTheNearestGapAndUndoFollowsTheWord() {
         val task=SentenceOrderTask((0..6).map { "слово$it" },(0..6).toSet(),(0..6).map { "$it|слово$it" },"")
         val initial=SentenceSlots(mapOf(0 to "0|слово0",2 to "2|слово2",3 to "3|слово3",4 to "4|слово4",6 to "6|слово6"),listOf(0,2,4,6,3))

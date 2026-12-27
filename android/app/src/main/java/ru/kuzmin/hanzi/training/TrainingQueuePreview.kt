@@ -14,6 +14,10 @@ internal data class TrainingQueuePreview(
     val otherIds: List<Long>,
 )
 
+/** An embedded correction displays its parent's stack, including an external corrected word. */
+internal fun correctionQueueContext(parent: TrainingQueueContext, correctionId: Long): TrainingQueueContext =
+    parent.copy(stackIds = (parent.stackIds + correctionId).distinct())
+
 internal fun trainingQueuePreview(context: TrainingQueueContext, currentId: Long, repeatCurrent: Boolean): TrainingQueuePreview {
     val stack = context.stackIds.distinct()
     val active = stack.toSet()

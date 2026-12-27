@@ -31,6 +31,7 @@ class FirstReviewExerciseUiInstrumentedTest {
         fun clear() { rule.runOnUiThread { rule.activity.setContent {} }; rule.waitForIdle() }
         try {
             var set = db.createSet("First review fixture", "")
+            db.saveStudyOrder(db.getStudyOrder().map { it.copy(enabled=it.setId==set) })
             val words = (0 until 7).map { (0x9F90 + it).toChar().toString().repeat(2) }
             var ids = words.mapIndexed { i, word -> db.addCard(set, word,
                 "test${('a'.code + i).toChar()}", "значение$i", "") }
@@ -93,8 +94,8 @@ class FirstReviewExerciseUiInstrumentedTest {
             assertEquals(3, db.getScheduledCardsByIds(listOf(ids[0])).single().cycleCorrect)
             assertTrue(db.getScheduledCardsByIds(listOf(ids[0])).single().reviewFirstPending)
             ids.forEach { id ->
-                rule.onNodeWithTag("matching.word.$id").performScrollTo().performClick()
-                rule.onNodeWithTag("matching.translation.$id").performScrollTo().performClick()
+                rule.onNodeWithTag("matching.word.$id").performClick()
+                rule.onNodeWithTag("matching.translation.$id").performClick()
             }
             val afterMatching = db.getScheduledCardsByIds(listOf(ids[0])).single()
             assertEquals(4, afterMatching.cycleCorrect)
@@ -116,7 +117,7 @@ class FirstReviewExerciseUiInstrumentedTest {
             db.saveTrainingSession(TrainingSession(ExerciseType.WORD_MATCH, listOf(ids[0]), 0))
             mount()
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.question").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithTag("training.answer.correct").performScrollTo().performClick()
+            rule.onNodeWithTag("training.answer.correct").performClick()
             rule.onNodeWithTag("training.next").performClick()
             rule.waitUntil(20_000) { !db.getScheduledCardsByIds(listOf(ids[0])).single().reviewFirstPending }
             rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.next").fetchSemanticsNodes().isEmpty() }

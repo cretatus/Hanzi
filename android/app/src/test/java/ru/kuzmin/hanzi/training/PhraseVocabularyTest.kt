@@ -10,6 +10,18 @@ import kotlin.random.Random
 import ru.kuzmin.hanzi.data.*
 
 class PhraseVocabularyTest {
+    @Test fun numbersStayInTemplateAndNeverJoinWordsAcrossTheirBoundary() {
+        val vocabulary = PhraseVocabulary(listOf("第", "到", "题", "第一", "一", "1", "３"))
+        val source = "第1到3题，第3.5题。"
+        val expected = listOf("第", "到", "题", "第", "题")
+        assertEquals(expected, vocabulary.words(source))
+        assertEquals(expected, vocabulary.wordsWithBoundaries(source, listOf("第", "1", "到", "3", "题", "第", "3.5", "题")))
+        assertEquals(listOf("", "1", "3", "，", "3.5", "。"), sentenceOrderSeparators(source, expected))
+        assertFalse("1" in vocabulary.distractorWords)
+        assertEquals(listOf("第", "一"), vocabulary.words("第1一"))
+        assertEquals(listOf("第一"), vocabulary.words("第一"))
+        assertEquals(listOf("第", "一"), vocabulary.wordsContaining("第1一", "一"))
+    }
     @Test fun phraseAvailabilityRequiresKnownWordsAndAUsableCardToken() {
         val card = HanziCard(1, "茶", "chá", "чай")
         val phrase = DictionaryPhrase(setId=1,textKey="available",number=1,content="我喝茶。",

@@ -1,5 +1,6 @@
 package ru.kuzmin.hanzi
 
+import android.content.ContextWrapper
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.OutlinedButton
@@ -8,11 +9,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import ru.kuzmin.hanzi.training.*
 import ru.kuzmin.hanzi.data.*
 import ru.kuzmin.hanzi.ui.theme.HanziTheme
@@ -35,6 +39,63 @@ class SentenceSlotsUiInstrumentedTest {
         }
         rule.onNodeWithTag("training.order.separator.1",useUnmergedTree=true).assertTextEquals("，")
         rule.onNodeWithTag("training.order.separator.7",useUnmergedTree=true).assertTextEquals("。")
+        templateAndPlacedTokensSurviveDataRefreshBeforeCheck()
+    }
+
+    private fun templateAndPlacedTokensSurviveDataRefreshBeforeCheck() {
+        val target=InstrumentationRegistry.getInstrumentation().targetContext
+        val dir=File(target.cacheDir,"template-refresh-${System.nanoTime()}").apply { mkdirs() }
+        val context=object:ContextWrapper(target) { override fun getDatabasePath(name:String)=File(dir,name) }
+        val db=HanziDatabase(context)
+        try {
+            val set=db.createSet("Stable template","")
+            val words=listOf("我","想","喝","一","杯","热","茶","你","呢")
+            val ids=words.mapIndexed { i,w -> db.addCard(set,w,"reading$i","слово$i","") }
+            val states=db.getScheduledCardsByIds(ids).map { it.copy(status=CardStatus.LEARNING) }
+            db.saveScheduledCards(states)
+            db.savePhrase(DictionaryPhrase(setId=set,textKey="stable",number=1,content="我想喝一杯热茶，你呢？",
+                pinyin="",translation="Я хочу выпить горячего чаю, а ты?",construction="",
+                exerciseData=mapOf(ExerciseType.SENTENCE_ORDER to PhraseExerciseData("","",orderingTokens=words))),ids)
+            db.saveTrainingSession(TrainingSession(ExerciseType.SENTENCE_ORDER,listOf(ids.first()),0,activeCardIds=ids))
+            var cards by mutableStateOf(db.getCardsByIds(ids))
+            rule.runOnUiThread { rule.activity.setContent { HanziTheme {
+                Training(cards,states,1,null,null,null,LocalTrainingMode.WORDS,false,emptyList(),PhraseVocabulary(),
+                    SchedulerConfig(workingStackSize=ids.size),3,false,"ru",db,SystemTrainingClock,{}, {},
+                    includeUserPhrasesInMainTraining=true)
+            } } }
+            fun tags(prefix:String)=rule.onAllNodes(SemanticsMatcher(prefix) {
+                it.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith(prefix)
+            }).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }
+            fun slots()=tags("training.order.slot.").sorted()
+            fun slotText()=slots().associateWith { tag ->
+                rule.onNodeWithTag(tag).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Text) { emptyList() }
+                    .joinToString(" ") { it.text }
+            }
+            rule.waitUntil(20_000) { slots().size==3 }
+            val mask=slots()
+            val positions=mask.map { it.substringAfterLast('.').toInt() }.sorted()
+            positions.take(2).forEach { rule.onNodeWithTag("training.order.token.$it").performScrollTo().performClick() }
+            rule.onNodeWithTag("training.order.slot.${positions.first()}").performTouchInput { swipeRight() }
+            val placed=slotText()
+            val tokens=tags("training.order.token.")
+            rule.onNodeWithTag("training.order.check").assertIsNotEnabled()
+            repeat(3) { revision ->
+                // Emulate an asynchronous vocabulary refresh while the learner is moving words.
+                rule.runOnIdle { cards=cards.map { it.copy(note="refresh-$revision") } }
+                rule.waitForIdle()
+                assertEquals(mask,slots())
+                assertEquals(placed,slotText())
+                assertEquals(tokens,tags("training.order.token."))
+                rule.onNodeWithTag("training.order.check").assertIsNotEnabled()
+            }
+            tokens.forEach { rule.onNodeWithTag(it).performScrollTo().performClick() }
+            rule.onNodeWithTag("training.order.check").assertIsEnabled()
+            rule.onNodeWithTag("training.order.undo").performClick()
+            rule.onNodeWithTag("training.order.check").assertIsNotEnabled()
+        } finally {
+            rule.runOnUiThread { rule.activity.setContent {} };rule.waitForIdle()
+            db.close();dir.deleteRecursively()
+        }
     }
     @Test fun writingAudioCanReplayAndRepeatedCharacterStartsWithAnEmptyCanvas() {
         val char=WritingCharacter("甲",listOf("M 0 0 L 10 10 Z"),listOf(listOf(Offset(0f,0f),Offset(10f,10f))))

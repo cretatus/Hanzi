@@ -24,13 +24,13 @@ class DeferredDrillQueueTest {
         assertEquals(emptyList<OrdinaryMatchingRetry>(), done.afterOrdinaryAnswer(3, ExerciseType.HANZI_TO_PINYIN, true, setOf(1)).ordinary)
     }
 
-    @Test fun retryTemporarilyDisplacesOneCardWithoutChangingItsState() {
+    @Test fun retryTemporarilyEnlargesStackWithoutDisplacingOtherCards() {
         val a = ScheduledCard(1, CardStatus.LEARNING, cycleCorrect = 3)
         val b = ScheduledCard(2, CardStatus.LEARNING, cycleCorrect = 2)
         val failed = ScheduledCard(3, CardStatus.LEARNING, cycleCorrect = 0)
         val stack = listOf(a,b)
         assertEquals(stack, prioritizeMatchingRetryStack(stack, stack + failed, listOf(OrdinaryMatchingRetry(3,1)), 2))
-        assertEquals(listOf(a,failed), prioritizeMatchingRetryStack(stack, stack + failed, listOf(OrdinaryMatchingRetry(3,0)), 2))
+        assertEquals(listOf(a,b,failed), prioritizeMatchingRetryStack(stack, stack + failed, listOf(OrdinaryMatchingRetry(3,0)), 2))
         assertEquals(2, b.cycleCorrect)
         assertEquals(listOf(failed), prioritizeMatchingRetryStack(emptyList(), listOf(failed), listOf(OrdinaryMatchingRetry(3)), 2))
     }

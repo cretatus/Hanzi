@@ -30,6 +30,33 @@ private fun MatchingTestScreen(content: @Composable () -> Unit) {
 }
 
 class WordMatchingUiInstrumentedTest {
+    @Test fun completedDecoysRevealLeftWordAndAiKeepsBothOriginalColumns() {
+        val cards = listOf(HanziCard(1,"猫","māo","кот"), HanziCard(2,"狗","gǒu","собака"),
+            HanziCard(3,"牛","niú","корова"), HanziCard(4,"马","mǎ","лошадь"))
+        val board = mutableStateOf(WordMatchingBoard(listOf(1,2),listOf(2,1),
+            leftLayout=listOf(1,3,2), rightLayout=listOf(4,2,1)))
+        val pinyin = mutableStateOf(false)
+        rule.runOnUiThread { rule.activity.setContent { MatchingTestScreen {
+            WordMatchingExercise(cards,null,board.value,false,{}, {}, {}, {},
+                { _,_,after -> board.value=after; true }, {}, {}, pinyinMode=pinyin.value)
+        } } }
+        rule.onNodeWithTag("matching.translation.4").assertTextContains("лошадь")
+        for (id in 1L..2L) {
+            rule.onNodeWithTag("matching.word.$id").performClick()
+            rule.onNodeWithTag("matching.translation.$id").performClick()
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("matching.saving").fetchSemanticsNodes().isEmpty() }
+        }
+        rule.onNodeWithTag("matching.translation.4").assertTextContains("корова")
+        rule.onNodeWithTag("training.ai").performClick()
+        rule.onNodeWithTag("training.ai.check").performClick()
+        val clipboard = rule.activity.getSystemService(android.content.ClipboardManager::class.java)
+            .primaryClip!!.getItemAt(0).text.toString()
+        cards.forEach { assertTrue(clipboard.contains("\"${it.hanzi}\";\"${it.pinyin}\";\"${it.translation}\"")) }
+        rule.runOnIdle { pinyin.value=true }
+        rule.onNodeWithTag("matching.translation.4").assertTextContains("niú")
+        rule.onNodeWithTag("matching.translation.4").assertTextContains("корова")
+    }
+
     @Test fun balanceUpdatesForEachPairWithoutRevealingTheRightAnswer() {
         val words = listOf("我", "你", "他", "好", "喝", "茶", "水", "猫")
         val cards = words.mapIndexed { i, hanzi -> HanziCard(i + 1L, hanzi, "pin$i", "перевод$i") }
@@ -39,7 +66,7 @@ class WordMatchingUiInstrumentedTest {
         rule.runOnUiThread { rule.activity.setContent { MatchingTestScreen {
             WordMatchingExercise(cards, null, board.value, false, {}, {}, {}, {},
                 onPair = { left, right, after ->
-                    if (left != right) { counts[left] = 0; counts[right] = 0 }
+                    if (left != right) { counts[left] = (counts.getValue(left)-1).coerceAtLeast(0); counts[right] = (counts.getValue(right)-1).coerceAtLeast(0) }
                     board.value = after
                     true
                 }, onNext = {}, onUnavailable = {}, correctCounts = counts.toMap())
@@ -47,8 +74,10 @@ class WordMatchingUiInstrumentedTest {
         rule.onNodeWithTag("exercise.status").assertTextContains("+0", substring = true)
         rule.onNodeWithTag("matching.word.1").performClick()
         rule.onNodeWithTag("matching.translation.2").performClick()
-        rule.waitUntil(20_000) { board.value.balance == -5 }
-        rule.onNodeWithTag("exercise.status").assertTextContains("-5", substring = true)
+        rule.waitUntil(20_000) { board.value.balance == -2 }
+        rule.onNodeWithTag("exercise.status").assertTextContains("-2", substring = true)
+        rule.onNodeWithTag("matching.count.1",useUnmergedTree=true).assertTextEquals("2")
+        rule.onNodeWithTag("matching.count.2",useUnmergedTree=true).assertTextEquals("1")
         rule.onNodeWithTag("exercise.status").performClick()
         val details = rule.onNodeWithTag("exercise.progress.details").fetchSemanticsNode()
             .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
@@ -57,8 +86,8 @@ class WordMatchingUiInstrumentedTest {
         rule.onNodeWithText("Закрыть").performClick()
         rule.onNodeWithTag("matching.word.1").performClick()
         rule.onNodeWithTag("matching.translation.1").performClick()
-        rule.waitUntil(20_000) { board.value.balance == -4 }
-        rule.onNodeWithTag("exercise.status").assertTextContains("-4", substring = true)
+        rule.waitUntil(20_000) { board.value.balance == -1 }
+        rule.onNodeWithTag("exercise.status").assertTextContains("-1", substring = true)
     }
 
     @Test fun delayedPairSaveShowsFeedbackWithoutBlockingAndFailureRollsBack() {
@@ -222,7 +251,7 @@ class WordMatchingUiInstrumentedTest {
                 WordMatchingExercise(cards, 1, board.value, false, {}, {}, {}, { board.value = it },
                     { left, right, after ->
                         counts.value = counts.value + listOf(left, right).distinct().associateWith {
-                            if (left == right) counts.value.getValue(it) + 1 else 0
+                            if (left == right) counts.value.getValue(it) + 1 else (counts.value.getValue(it)-1).coerceAtLeast(0)
                         }
                         board.value = after
                         true
@@ -250,11 +279,11 @@ class WordMatchingUiInstrumentedTest {
         rule.onNodeWithTag("matching.count.1", useUnmergedTree = true).assertTextEquals("4")
         rule.onNodeWithTag("matching.word.1").performScrollTo().performClick()
         rule.onNodeWithTag("matching.translation.2").performScrollTo().performClick()
-        rule.onNodeWithTag("matching.count.1", useUnmergedTree = true).assertTextEquals("0")
-        rule.onNodeWithTag("matching.count.2", useUnmergedTree = true).assertTextEquals("0")
+        rule.onNodeWithTag("matching.count.1", useUnmergedTree = true).assertTextEquals("3")
+        rule.onNodeWithTag("matching.count.2", useUnmergedTree = true).assertTextEquals("3")
         rule.onNodeWithTag("matching.word.1").performScrollTo().performClick()
         rule.onNodeWithTag("matching.translation.1").performScrollTo().performClick()
-        rule.onNodeWithTag("matching.count.1", useUnmergedTree = true).assertTextEquals("1")
+        rule.onNodeWithTag("matching.count.1", useUnmergedTree = true).assertTextEquals("4")
         rule.onNodeWithTag("matching.word.4").performScrollTo().performClick()
         rule.onNodeWithTag("matching.translation.4").performScrollTo().performClick()
         rule.onNodeWithTag("matching.word.4").performScrollTo()
@@ -308,6 +337,7 @@ class WordMatchingUiInstrumentedTest {
         val baseline = db.exportProgressSnapshot()
         try {
             val set = db.createSet("Matching training UI ${System.nanoTime()}", "")
+            db.saveStudyOrder(db.getStudyOrder().map { it.copy(enabled=it.setId==set) })
             val ids = listOf("猫", "狗", "马", "鱼", "鸟", "牛", "羊", "兔").mapIndexed { i, word -> db.addCard(set, word, "test", "match $i", "") }
             db.saveScheduledCards(db.getScheduledCardsByIds(ids).map { it.copy(status = CardStatus.LEARNING, cycleCorrect = 4) })
             db.saveTrainingSession(TrainingSession(ExerciseType.WORD_MATCH, ids, 0, WordMatchingBoard(ids, ids.reversed())))

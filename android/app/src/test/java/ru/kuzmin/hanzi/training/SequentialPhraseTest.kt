@@ -11,7 +11,7 @@ class SequentialPhraseTest {
     @Test fun learnedCorrectAnswersDoNotIncreaseBalance() {
         assertEquals(0,sequentialPhraseBalanceEvent(1,1,mapOf(1L to 5),setOf(1L)).change)
         assertEquals(1,sequentialPhraseBalanceEvent(2,2,mapOf(2L to 3),setOf(1L)).change)
-        assertEquals(-8,sequentialPhraseBalanceEvent(1,2,mapOf(1L to 5,2L to 3),setOf(1L)).change)
+        assertEquals(-3,sequentialPhraseBalanceEvent(1,2,mapOf(1L to 5,2L to 3),setOf(1L)).change)
     }
     @Test fun optimizedSelectionPreservesSimilarityAndAvailability() {
         val pool = (0 until 150).map { i ->
@@ -39,16 +39,16 @@ class SequentialPhraseTest {
         assertFalse(sequentialPhraseAvailable(listOf(words[0], words[0]), emptyList(), listOf(pool[0])))
     }
 
-    @Test fun balanceIncludesBothResetCountersAndRepeatedWords() {
+    @Test fun balanceIncludesBothPenaltiesAndRepeatedWords() {
         val events = listOf(
             sequentialPhraseBalanceEvent(1, 2, mapOf(1L to 3, 2L to 2)),
             sequentialPhraseBalanceEvent(1, 1, emptyMap()),
             sequentialPhraseBalanceEvent(2, 2, emptyMap()),
             sequentialPhraseBalanceEvent(1, 1, emptyMap()),
         )
-        assertEquals(-2, events.sumOf { it.change })
-        assertEquals(3, events.first().leftLost)
-        assertEquals(2, events.first().rightLost)
+        assertEquals(1, events.sumOf { it.change })
+        assertEquals(1, events.first().leftLost)
+        assertEquals(1, events.first().rightLost)
     }
 
     @Test fun choosesKnownWordsInOrderAndKeepsRepeatedWords() {
