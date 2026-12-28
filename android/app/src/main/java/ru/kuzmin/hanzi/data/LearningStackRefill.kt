@@ -57,11 +57,11 @@ private fun HanziDatabase.dbStackIds(): Set<Long> = getTrainingSession()?.active
 internal fun HanziDatabase.recordCleanPhraseRecognition(question: TrainingQuestion, config: SchedulerConfig,
     now: Long, attemptKey: String, activeIds: Set<Long> = emptySet()): Map<Long,ScheduledCard> {
     val phrase = question.phrase ?: return emptyMap()
-    if (question.type!=ExerciseType.SENTENCE_ORDER && question.type!=ExerciseType.SENTENCE_STEPS) return emptyMap()
+    if (question.type!=ExerciseType.SENTENCE_ORDER && !question.type.isSequential) return emptyMap()
     val task = question.sentenceOrderTask
-    val actualIds = if (question.type==ExerciseType.SENTENCE_STEPS) question.sequentialSteps.map { it.target.id }
+    val actualIds = if (question.type.isSequential) question.sequentialSteps.map { it.target.id }
         else getSentenceOrderCreditedCardIds(phrase.id,task?.words.orEmpty().toSet())
-    val options = if (question.type==ExerciseType.SENTENCE_STEPS) question.sequentialSteps.flatMap { it.options }
+    val options = if (question.type.isSequential) question.sequentialSteps.flatMap { it.options }
         else (task?.tokens.orEmpty().map { it.substringAfter('|') }.toSet()-task?.words.orEmpty().toSet())
             .flatMap(::findCardsByHanzi)
     val states = getScheduledCardsByIds((actualIds+options.map { it.id }).distinct()).associateBy { it.cardId }

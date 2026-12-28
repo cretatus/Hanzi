@@ -22,7 +22,7 @@ internal fun phraseDistractorSuccess(card: ScheduledCard, config: SchedulerConfi
     if (card.status==CardStatus.NEW || card.difficultUntil>now) return card
     val scheduler = CardScheduler(config)
     val active = scheduler.beginCycle(card)
-    if (active.cycleCorrect>=config.correctAnswersPerCycle-1) return active.copy(cycleCorrect=config.correctAnswersPerCycle-1)
+    if (active.cycleCorrect>=config.correctAnswersPerCycle-1) return active
     return scheduler.answer(active,true,now)
 }
 

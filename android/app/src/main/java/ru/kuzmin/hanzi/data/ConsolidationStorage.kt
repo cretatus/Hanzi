@@ -39,7 +39,7 @@ internal fun seedCurrentTimers(sql: SQLiteDatabase) {
         SELECT card_id,next_review_at,enqueued_at FROM card_scheduler WHERE status IN ('REVIEW_WAITING','LEARNING') AND next_review_at>0""")
 }
 
-internal data class StoredScheduleSummary(val first: String, val second: Int, val third: Int, val dueAt: Long, val interval: Long, val errors: Int, val repairPending: Boolean = false, val difficultUntil: Long = 0)
+internal data class StoredScheduleSummary(val first: String, val second: Int, val third: Int, val dueAt: Long, val interval: Long, val errors: Int, val repairPending: Boolean = false, val difficultUntil: Long = 0, val hadExerciseDebts: Boolean = false)
 
 internal fun recordTimerChange(sql: SQLiteDatabase, before: StoredScheduleSummary?, card: ScheduledCard, now: Long, learned: Boolean) {
     val timed = card.status == CardStatus.REVIEW_WAITING && card.nextReviewAt > 0
@@ -158,7 +158,7 @@ internal fun HanziDatabase.answerIndividual(scheduler: CardScheduler, card: Sche
     val prepared = prepareConsolidation(card).copy(masteryComplete = after.complete,
         practicePending = !after.complete || consolidationPlan(card.cardId,false).writing.isNotEmpty())
     return scheduler.answerConsolidation(
-        prepared,correct,now,
+        scheduler.prepareExerciseAnswer(prepared,type,correct),correct,now,
         before.complete || type in before.unfinishedTypes || type == ExerciseType.WRITE_HANZI || type == ExerciseType.SENTENCE_ORDER,credit)
         .copy(reviewFirstPending = false)
 }

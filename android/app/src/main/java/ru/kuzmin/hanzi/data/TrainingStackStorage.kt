@@ -4,6 +4,7 @@ import ru.kuzmin.hanzi.training.*
 
 /** Discard only the exercise plan; answers, word states and timers remain durable. */
 internal fun HanziDatabase.clearTrainingPlan() = withAnswerTransaction {
+    recoverPendingCardFailure()
     writableDatabase.delete("training_session",null,null)
     writableDatabase.delete("application_settings","key=? OR key LIKE ?",
         arrayOf(DEFERRED_DRILL_KEY,"study:session:%"))
@@ -21,8 +22,10 @@ internal fun HanziDatabase.buildTrainingStack(controller: TrainingSessionControl
     val validQueuedIds = getCardsByIds(queuedIds.toList()).filter { card ->
         card.hanzi.trim().let { it.isNotEmpty() && !it.all(Char::isDigit) }
     }.mapTo(hashSetOf()) { it.id }
-    val failureStates = getScheduledCardsByIds(queue.stackFailures).filter { it.cardId in validQueuedIds }
-    val all = (candidates + failureStates).filter { it.cardId !in queuedIds || it.cardId in validQueuedIds }.associateBy { it.cardId }.values
+    // A resumed plan describes IDs, never the authoritative scheduler state.
+    // Refresh the retained words (including a debt closed in another mode).
+    val currentQueuedStates = getScheduledCardsByIds(queuedIds).filter { it.cardId in validQueuedIds }
+    val all = (candidates + currentQueuedStates).filter { it.cardId !in queuedIds || it.cardId in validQueuedIds }.associateBy { it.cardId }.values
     val retained = retainLearningStack(activeIds.filter { it in validQueuedIds },queue.stackFailures,all,now)
     // Embedded series still follow their own plan; the parent owns the word stack.
     controller.fixedStack(all,drillIds.filter { it in validQueuedIds },phraseIds,config.workingStackSize)?.let {

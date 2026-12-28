@@ -15,7 +15,7 @@ class AnswerPolicyTest {
     @Test fun ordinaryCreditAndSpecialCases() {
         assertEquals(CardAnswerRoute.INDIVIDUAL,route(CardAnswerMode.ORDINARY))
         assertEquals(CardAnswerRoute.UNCHANGED,route(CardAnswerMode.ORDINARY,type=SENTENCE_STEPS))
-        assertEquals(CardAnswerRoute.CLEAR_FIRST_REVIEW,route(CardAnswerMode.ORDINARY,type=SENTENCE_TRANSLATION,correct=false))
+        assertEquals(CardAnswerRoute.INDIVIDUAL,route(CardAnswerMode.ORDINARY,type=SENTENCE_TRANSLATION,correct=false))
         assertEquals(CardAnswerRoute.HINT,route(CardAnswerMode.ORDINARY,type=WRITE_HANZI,credit=-1))
         assertEquals(CardAnswerRoute.MATCHING,route(CardAnswerMode.EXTRA_SERIES,learned))
     }

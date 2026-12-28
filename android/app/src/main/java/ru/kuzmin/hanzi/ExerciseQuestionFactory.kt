@@ -98,7 +98,7 @@ internal fun makeQuestion(
         ExerciseType.WORD_ASSEMBLY, ExerciseType.HANZI_COMPONENTS -> { current -> current.hanzi }
         ExerciseType.SENTENCE_GAP, ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_TRANSLATION, ExerciseType.SENTENCE_MATCH,
         ExerciseType.MINI_TEXT, ExerciseType.COLLOCATION, ExerciseType.CONFUSABLE_WORDS,
-        ExerciseType.SENTENCE_ERROR, ExerciseType.SENTENCE_STEPS, ExerciseType.KEYBOARD_PHRASE -> { current -> current.translation }
+        ExerciseType.SENTENCE_ERROR, ExerciseType.SENTENCE_STEPS, ExerciseType.SENTENCE_WRITING, ExerciseType.KEYBOARD_PHRASE -> { current -> current.translation }
     }
     val correct = answer(card)
     val distractors = ru.kuzmin.hanzi.training.selectWordAnswerCards(card, type, answer,
@@ -116,7 +116,7 @@ internal fun makeQuestion(
         ExerciseType.WORD_ASSEMBLY, ExerciseType.HANZI_COMPONENTS -> card.translation
         ExerciseType.SENTENCE_GAP, ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_TRANSLATION, ExerciseType.SENTENCE_MATCH,
         ExerciseType.MINI_TEXT, ExerciseType.COLLOCATION, ExerciseType.CONFUSABLE_WORDS,
-        ExerciseType.SENTENCE_ERROR, ExerciseType.SENTENCE_STEPS, ExerciseType.KEYBOARD_PHRASE -> ""
+        ExerciseType.SENTENCE_ERROR, ExerciseType.SENTENCE_STEPS, ExerciseType.SENTENCE_WRITING, ExerciseType.KEYBOARD_PHRASE -> ""
     }
     return TrainingQuestion(card, type, question, correct, options, optionCards = options.associateWith { optionCards.getValue(it) })
 }
@@ -129,6 +129,7 @@ internal val contextExerciseTypes = listOf(
     ExerciseType.SENTENCE_ORDER,
     ExerciseType.SENTENCE_TRANSLATION,
     ExerciseType.SENTENCE_STEPS,
+    ExerciseType.SENTENCE_WRITING,
     ExerciseType.SENTENCE_MATCH,
     ExerciseType.MINI_TEXT,
     ExerciseType.COLLOCATION,
@@ -142,7 +143,7 @@ internal fun linkedPhrases(
     exerciseType: ExerciseType? = null,
 ): List<DictionaryPhrase> = phrasePool.filter { phrase ->
     card.id in phrase.linkedCardIds && phrase.content.contains(card.hanzi.trim().replace(Regex("\\d+$"), "")) &&
-        (exerciseType == null || exerciseType.isAssemblyExercise() || exerciseType == ExerciseType.SENTENCE_STEPS || (exerciseType in phrase.exerciseTypes &&
+        (exerciseType == null || exerciseType.isAssemblyExercise() || exerciseType?.isSequential == true || (exerciseType in phrase.exerciseTypes &&
             (exerciseType in phrase.cardExerciseData[phraseExerciseCardKey(card)].orEmpty() || exerciseType in phrase.exerciseData)))
 }
 
@@ -161,7 +162,7 @@ internal fun contextExerciseAvailable(
             phraseCanBeRead(phrase, knownPhraseCards) &&
                 (type != ExerciseType.SENTENCE_TRANSLATION || translationExerciseAvailable(phrase.translation)) &&
                 (type != ExerciseType.SENTENCE_ORDER || phraseOrderWords(phrase, knownPhraseCards, card).orEmpty().size >= 2) &&
-                (type != ExerciseType.SENTENCE_STEPS || phraseWords(phrase, knownPhraseCards).orEmpty().size >= 2)
+                (!type.isSequential || phraseWords(phrase, knownPhraseCards).orEmpty().size >= 2)
         }) return false
     return when (type) {
         ExerciseType.CONFUSABLE_WORDS -> linked.any {

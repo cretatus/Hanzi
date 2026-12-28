@@ -16,6 +16,7 @@ import ru.kuzmin.hanzi.training.TrainingClock
 import ru.kuzmin.hanzi.training.PhraseUnlockPlanner
 import ru.kuzmin.hanzi.training.PhraseNewCard
 import ru.kuzmin.hanzi.training.answerPhraseMatching
+import ru.kuzmin.hanzi.training.answerSequentialChoice
 import ru.kuzmin.hanzi.training.PhraseVocabulary
 import ru.kuzmin.hanzi.training.PhraseWordResolver
 import ru.kuzmin.hanzi.training.learnedMatchingWordIds
@@ -29,7 +30,7 @@ import ru.kuzmin.hanzi.training.withAnnualReview
 class HanziDatabase(
     private val appContext: Context,
     private val clock: TrainingClock = SystemTrainingClock,
-) : SQLiteOpenHelper(appContext, "hanzi.db", null, 58) {
+) : SQLiteOpenHelper(appContext, "hanzi.db", null, 59) {
     internal val consolidationCache = ConsolidationCache()
     internal val consolidationContext get() = appContext
     internal fun consolidationNow() = clock.nowMillis()
@@ -43,7 +44,7 @@ class HanziDatabase(
          * sets.  The catalogue itself is still deliberately absent from a
          * backup: it always comes from the APK being restored into.
          */
-        private const val PROGRESS_EXPORT_VERSION = 28
+        private const val PROGRESS_EXPORT_VERSION = 29
         private val PHRASE_EXERCISE_TYPES = setOf(
             ExerciseType.SENTENCE_GAP,
             ExerciseType.SENTENCE_ORDER,
@@ -143,6 +144,11 @@ class HanziDatabase(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 59 && newVersion >= 59) {
+            if (oldVersion < 58) onUpgrade(db, oldVersion, 58)
+            addColumnIfMissing(db, "card_scheduler", "exercise_debts TEXT NOT NULL DEFAULT ''")
+            return
+        }
         if (oldVersion < 58 && newVersion >= 58) {
             if (oldVersion < 57) onUpgrade(db, oldVersion, 57)
             addColumnIfMissing(db, "phrase_order_progress", "last_assembly_result INTEGER NOT NULL DEFAULT -1")
@@ -281,6 +287,7 @@ class HanziDatabase(
             addColumnIfMissing(db, "phrase_order_progress", "keyboard_gap_count INTEGER NOT NULL DEFAULT 1")
             addColumnIfMissing(db, "card_scheduler", "difficult_until INTEGER NOT NULL DEFAULT 0")
             addColumnIfMissing(db, "card_scheduler", "repair_pending INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(db, "card_scheduler", "exercise_debts TEXT NOT NULL DEFAULT ''")
             val attemptHasType = db.rawQuery("PRAGMA table_info(phrase_training_attempts)",null).use { c ->
                 val name=c.getColumnIndexOrThrow("name")
                 var found=false
@@ -591,6 +598,7 @@ class HanziDatabase(
                 enqueued_at INTEGER NOT NULL DEFAULT 0,
                 learning_origin TEXT NOT NULL DEFAULT 'NONE',
                 review_first_pending INTEGER NOT NULL DEFAULT 0,
+                exercise_debts TEXT NOT NULL DEFAULT '',
                 FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
             )
         """.trimIndent())
@@ -2528,6 +2536,9 @@ class HanziDatabase(
             db.delete("phrase_learning_progress", null, null)
             db.delete("phrase_order_progress", null, null)
             db.delete("application_settings", "key LIKE 'study:assembly-cycle:%'", null)
+            db.delete("application_settings", "key = 'study:first-learning-writing'", null)
+            db.delete("application_settings", "key LIKE 'study:guided-writing:%'", null)
+            db.delete("application_settings", "key LIKE 'study:keyboard-phrase-last:%'", null)
             db.delete("phrase_card_training_progress", null, null)
             db.delete("successful_review_events", null, null)
             db.setTransactionSuccessful()
@@ -2579,6 +2590,7 @@ class HanziDatabase(
 
     /** Produces an indented JSON backup of user data and changed system-card state. */
     fun exportProgressSnapshot(): String {
+        recoverPendingCardFailure()
         val tables = JSONObject()
         val db = readableDatabase
         val queries = mapOf(
@@ -3215,7 +3227,7 @@ class HanziDatabase(
         sql.beginTransaction()
         try {
             val current = getScheduledCardsByIds(listOf(cardId)).single()
-            val updated = scheduler.answerVoluntaryReview(current, correct, clock.nowMillis())
+            val updated = scheduler.answerVoluntaryReview(scheduler.prepareExerciseAnswer(current,type,correct), correct, clock.nowMillis())
             saveScheduledCards(listOf(updated))
             recordAnswer(cardId, correct, exerciseType = type.name, attemptKey = "voluntary-review:${System.nanoTime()}")
             sql.setTransactionSuccessful()
@@ -3245,11 +3257,11 @@ class HanziDatabase(
             }
         }.toSet()
 
-    fun recordAnswer(cardId: Long, correct: Boolean, correctCredit: Int = 1, exerciseType: String = "", attemptKey: String = "") {
+    fun recordAnswer(cardId: Long, correct: Boolean, correctCredit: Int = 1, exerciseType: String = "", attemptKey: String = "",
+        answeredAt: Long = clock.nowMillis()) {
         val db = writableDatabase
         db.execSQL("INSERT OR IGNORE INTO card_progress(card_id) VALUES(?)", arrayOf(cardId))
         val column = if (correct) "correct_answers" else "wrong_answers"
-        val answeredAt = clock.nowMillis()
         val increment: Long = if (correct) correctCredit.toLong() else 1L
         db.execSQL("UPDATE card_progress SET $column = $column + ?, last_practiced_at = ? WHERE card_id = ?", arrayOf(increment, answeredAt, cardId))
         val setId = db.rawQuery("SELECT set_id FROM card_set_entries WHERE card_id = ? LIMIT 1", arrayOf(cardId.toString())).use { cursor ->
@@ -3276,6 +3288,7 @@ class HanziDatabase(
         session: TrainingSession? = null,
         allowLearned: Boolean = false,
         exerciseType: ExerciseType = ExerciseType.WORD_MATCH,
+        previouslyLearned: Set<Long> = emptySet(),
     ): List<ScheduledCard> {
         val db = writableDatabase
         db.beginTransaction()
@@ -3290,9 +3303,14 @@ class HanziDatabase(
             val updated = old.map { previous ->
                 val resumed = if (correct && previous.difficultUntil > 0) previous.copy(difficultUntil = 0) else previous
                 val after = cardMastery(previous.cardId, exerciseType to correct)
-                val prepared = resumed.copy(masteryComplete=after.complete,
+                val debtType = if (exerciseType.isSequential && !correct && previous.cardId != left)
+                    ExerciseType.HANZI_TO_TRANSLATION else exerciseType
+                val debtState = if (!correct && resumed.status != CardStatus.NEW)
+                    scheduler.prepareExerciseAnswer(resumed,debtType,false) else resumed
+                val prepared = debtState.copy(masteryComplete=after.complete,
                     practicePending = !after.complete || !previous.writingComplete)
-                if (!correct) scheduler.answerMatchingError(prepared, now)
+                if (exerciseType == ExerciseType.SENTENCE_STEPS) scheduler.answerSequentialChoice(prepared, correct, now, previous.cardId in previouslyLearned)
+                else if (!correct) scheduler.answerMatchingError(prepared, now)
                 else if (allowLearned) scheduler.answerPhraseMatching(prepared, true, now)
                 else scheduler.answer(prepared, correct, now)
             }

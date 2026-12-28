@@ -248,6 +248,7 @@ internal fun WritingAnswerField(
     onCompleted: (Int) -> Unit,
     onHint: () -> Unit = {},
     startWithHint: Boolean = false,
+    phraseWriting: Boolean = false,
 ) {
     var guidedMode by remember(character.hanzi) { mutableStateOf(startWithHint) }
     var guidedVerification by remember(character.hanzi) { mutableStateOf(false) }
@@ -256,6 +257,8 @@ internal fun WritingAnswerField(
     var activeLine by remember(character.hanzi) { mutableStateOf(emptyList<Offset>()) }
     var canvasSize by remember(character.hanzi) { mutableStateOf(IntSize.Zero) }
     var feedback by remember(character.hanzi) { mutableStateOf("") }
+    var failedStroke by remember(character.hanzi) { mutableStateOf(false) }
+    var mistakes by remember(character.hanzi) { mutableIntStateOf(0) }
     val targetStrokeCount = requiredTailStrokes.coerceIn(1, character.strokes.size)
     val targetStartIndex = character.strokes.size - targetStrokeCount
     val targetMedians = if (guidedMode) character.medians else character.medians.drop(targetStartIndex)
@@ -267,7 +270,10 @@ internal fun WritingAnswerField(
         if (matchesExpectedStroke(points, stroke, canvasSize)) {
             lines = lines + listOf(points)
             if (lines.size == targetMedians.size) {
-                if (!guidedVerification) {
+                if (phraseWriting) {
+                    completed = true
+                    onCompleted(-1)
+                } else if (!guidedVerification) {
                     guidedVerification = true
                     clear()
                     feedback = "Trace complete"
@@ -303,6 +309,27 @@ internal fun WritingAnswerField(
         guidedVerification = false
         clear()
         feedback = "Hint"
+        failedStroke = false
+    }
+    fun finishPhraseStroke(points: List<Offset>) {
+        val stroke = targetMedians.getOrNull(lines.size).orEmpty()
+        if (points.size < 2 || stroke.isEmpty() || canvasSize == IntSize.Zero) return
+        if (matchesExpectedStroke(points, stroke, canvasSize)) {
+            lines = lines + listOf(points)
+            if (lines.size == targetMedians.size) {
+                completed = true
+                onCompleted(1)
+            }
+        } else {
+            mistakes++
+            if (mistakes >= ru.kuzmin.hanzi.training.DRAWING_CHAIN_HINT_AFTER_ERRORS) {
+                showHint()
+                feedback = "Automatic hint"
+            } else {
+                failedStroke = true
+                feedback = "Stroke error"
+            }
+        }
     }
     fun skip() {
         completed = true
@@ -313,15 +340,17 @@ internal fun WritingAnswerField(
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Box(
-                Modifier.fillMaxWidth().height(290.dp).padding(10.dp)
+                Modifier.fillMaxWidth().height(if (phraseWriting) 235.dp else 290.dp).padding(10.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .onSizeChanged { canvasSize = it }
-                    .pointerInput(character.hanzi, guidedMode, guidedVerification, completed, lines.size) {
+                    .pointerInput(character.hanzi, guidedMode, guidedVerification, completed, lines.size, failedStroke, phraseWriting) {
                         detectDragGestures(
-                            onDragStart = { point -> if (!completed) activeLine = listOf(point) },
-                            onDrag = { change, _ -> if (!completed) { change.consume(); activeLine = activeLine + change.position } },
+                            onDragStart = { point -> if (!completed && !failedStroke) activeLine = listOf(point) },
+                            onDrag = { change, _ -> if (!completed && !failedStroke) { change.consume(); activeLine = activeLine + change.position } },
                             onDragEnd = {
-                                if (guidedMode) finishGuided(activeLine)
+                                if (completed || failedStroke) Unit
+                                else if (guidedMode) finishGuided(activeLine)
+                                else if (phraseWriting) finishPhraseStroke(activeLine)
                                 else if (activeLine.size > 1) lines = lines + listOf(activeLine)
                                 activeLine = emptyList()
                             },
@@ -347,19 +376,22 @@ internal fun WritingAnswerField(
                             }
                         }
                     }
-                    if (guidedMode || completed) {
+                    if (guidedMode || completed || phraseWriting) {
                         character.strokes.forEachIndexed { index, pathData ->
-                            val shouldShow = if (guidedMode) !guidedVerification || index < lines.size else index >= targetStartIndex
+                            val shouldShow = if (guidedMode) !guidedVerification || index < lines.size
+                                else if (phraseWriting && !completed) index < lines.size || failedStroke && index == lines.size
+                                else index >= targetStartIndex
                             val isCurrent = guidedMode && !guidedVerification && index == lines.size && !completed
                             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                                 style = Paint.Style.FILL
-                                color = if (completed) 0x55466A9F else if (isCurrent) 0x453C89C9 else 0x1C000000
+                                color = if (phraseWriting && failedStroke && index == lines.size) 0x99C62828.toInt()
+                                    else if (completed || phraseWriting && !guidedMode) 0x55466A9F else if (isCurrent) 0x453C89C9 else 0x1C000000
                             }
                             if (shouldShow) PathParser.createPathFromPathData(pathData)?.let { native.drawPath(it, paint) }
                         }
                     }
                     native.restoreToCount(saved)
-                    (lines + listOfNotNull(activeLine.takeIf { it.isNotEmpty() })).forEach { line ->
+                    ((if (phraseWriting && !guidedMode) emptyList() else lines) + listOfNotNull(activeLine.takeIf { it.isNotEmpty() })).forEach { line ->
                         line.zipWithNext().forEach { (from, to) -> drawLine(Color(0xFF245A9B), from, to, 11f, StrokeCap.Round) }
                     }
                     if (guidedMode && !guidedVerification && !completed) {
@@ -376,7 +408,14 @@ internal fun WritingAnswerField(
             Text(tr("Осталось черт: $remaining из ${targetMedians.size}", "Strokes remaining: $remaining of ${targetMedians.size}"),
                 color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (!completed && !guidedMode) {
+        if (!completed && phraseWriting && !guidedMode) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (failedStroke) OutlinedButton(onClick = { clear(); failedStroke = false }, modifier = Modifier.weight(1f)) {
+                    Text(tr("Снова", "Again"))
+                }
+                OutlinedButton(onClick = ::showHint, modifier = Modifier.weight(1f)) { Text(tr("Подсказка", "Hint")) }
+            }
+        } else if (!completed && !guidedMode) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = ::checkFreeAttempt, enabled = lines.isNotEmpty(), modifier = Modifier.weight(1f)) {
                     Text(tr("Проверить", "Check"))
@@ -393,16 +432,18 @@ internal fun WritingAnswerField(
             Text(if (guidedVerification) tr("Теперь напишите иероглиф самостоятельно. После каждой черты появится образец.",
                 "Now write the character yourself. Each stroke appears after you draw it.")
             else tr("Подсказка: обведите иероглиф по трафарету.", "Hint: trace the whole character."), color = MaterialTheme.colorScheme.primary)
-            OutlinedButton(onClick = ::skip, modifier = Modifier.fillMaxWidth()) { Text(tr("Пропустить", "Skip")) }
+            if (!phraseWriting) OutlinedButton(onClick = ::skip, modifier = Modifier.fillMaxWidth()) { Text(tr("Пропустить", "Skip")) }
         }
         if (feedback.isNotBlank() && !completed) Text(when (feedback) {
+            "Stroke error" -> tr("Ошибка. Посмотрите на черту и попробуйте снова.", "Incorrect stroke. Look at it and try again.")
+            "Automatic hint" -> tr("Три ошибки. Обведите иероглиф по образцу.", "Three mistakes. Trace the character.")
             "Correct" -> tr("Верно", "Correct")
             "Next stroke" -> tr("Верно. Следующая черта.", "Correct. Next stroke.")
             "Trace complete" -> tr("Теперь нарисуйте иероглиф без трафарета.", "Now draw the character without the guide.")
             "Trace again" -> tr("Ошибка. Снова обведите иероглиф по трафарету.", "Incorrect. Trace the character again.")
             "Try again" -> tr("Попробуйте ещё раз.", "Try again.")
             else -> tr("Подсказка добавлена.", "A hint was added.")
-        }, color = if (feedback == "Try again" || feedback == "Trace again") MaterialTheme.colorScheme.error else Color(0xFF187A3F))
+        }, color = if (feedback in setOf("Try again", "Trace again", "Stroke error", "Automatic hint")) MaterialTheme.colorScheme.error else Color(0xFF187A3F))
     }
 }
 

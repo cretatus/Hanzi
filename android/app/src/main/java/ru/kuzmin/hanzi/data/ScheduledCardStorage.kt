@@ -11,7 +11,7 @@ private fun scheduleColumns(alias: String): String = listOf(
     "card_id", "status", "repeat_level", "cycle_correct", "cycle_errors", "global_correct_streak",
     "review_interval_millis", "next_review_at", "successful_review_cycles", "total_presentations", "total_correct",
     "total_errors", "enqueued_at", "learning_origin", "review_first_pending", "clean_cycles", "consolidation_step",
-    "difficult_until", "repair_pending"
+    "difficult_until", "repair_pending", "exercise_debts"
 ).joinToString(", ") { "$alias.$it" }
 
 private fun Cursor.readScheduledCard(): ScheduledCard = ScheduledCard(
@@ -23,6 +23,7 @@ private fun Cursor.readScheduledCard(): ScheduledCard = ScheduledCard(
     totalErrors = getInt(11), enqueuedAt = getLong(12),
     learningOrigin = LearningOrigin.valueOf(getString(13)), reviewFirstPending = getInt(14) != 0,
     cleanCycles = getInt(15), consolidationStep = getInt(16), difficultUntil = getLong(17), repairPending = getInt(18) != 0,
+    exerciseDebts = decodeExerciseDebts(getString(19)),
 )
 
 internal fun HanziDatabase.readScheduledCards(setId: Long): List<ScheduledCard> = readableDatabase.rawQuery("""
@@ -101,10 +102,10 @@ internal fun HanziDatabase.writeScheduledCards(cards: Collection<ScheduledCard>)
         cards.forEach { incoming ->
             val card = incoming.withAnnualReview(consolidationNow())
             val previous = db.rawQuery(
-                "SELECT status, successful_review_cycles, total_presentations, next_review_at, review_interval_millis, total_errors, repair_pending, difficult_until FROM card_scheduler WHERE card_id = ?",
+                "SELECT status, successful_review_cycles, total_presentations, next_review_at, review_interval_millis, total_errors, repair_pending, difficult_until, exercise_debts FROM card_scheduler WHERE card_id = ?",
                 arrayOf(card.cardId.toString()),
             ).use { cursor ->
-                if (cursor.moveToFirst()) StoredScheduleSummary(cursor.getString(0), cursor.getInt(1), cursor.getInt(2), cursor.getLong(3), cursor.getLong(4), cursor.getInt(5), cursor.getInt(6)!=0, cursor.getLong(7)) else null
+                if (cursor.moveToFirst()) StoredScheduleSummary(cursor.getString(0), cursor.getInt(1), cursor.getInt(2), cursor.getLong(3), cursor.getLong(4), cursor.getInt(5), cursor.getInt(6)!=0, cursor.getLong(7), cursor.getString(8).isNotBlank()) else null
             }
             val now = consolidationNow()
             if (previous?.first == CardStatus.NEW.name && card.status == CardStatus.LEARNING) {
@@ -116,17 +117,23 @@ internal fun HanziDatabase.writeScheduledCards(cards: Collection<ScheduledCard>)
                     SQLiteDatabase.CONFLICT_IGNORE,
                 )
             }
+            val answeredNow = card.totalPresentations > (previous?.third ?: 0) ||
+                previous?.hadExerciseDebts == true && card.exerciseDebts.isEmpty()
             val completedAnswer = previous?.first == CardStatus.LEARNING.name &&
-                card.totalPresentations > (previous?.third ?: 0) &&
+                answeredNow &&
                 (card.status == CardStatus.MASTERED || card.status == CardStatus.REVIEW_WAITING && card.nextReviewAt > now)
             if ((previous?.second ?: 0) == 0 && card.successfulReviewCycles > 0 || completedAnswer) {
                 // Manual 8/32-day deferral leaves this counter at zero,
                 // so it is intentionally excluded from learned words.
-                db.insertWithOnConflict(
+                val milestone = db.insertWithOnConflict(
                     "learning_events", null,
                     valuesOf("card_id" to card.cardId, "event_type" to "LEARNED_WORD", "happened_at" to now),
                     SQLiteDatabase.CONFLICT_IGNORE,
                 )
+                if (milestone != -1L && previous != null && answeredNow &&
+                    (previous.first == CardStatus.LEARNING.name || previous.first == CardStatus.NEW.name)) {
+                    enqueueFirstLearningWriting(card.cardId)
+                }
             }
             val completedCycles = (card.successfulReviewCycles - (previous?.second ?: 0)).coerceAtLeast(0)
             recordTimerChange(db,previous,card,now,completedAnswer)
@@ -153,6 +160,7 @@ internal fun HanziDatabase.writeScheduledCards(cards: Collection<ScheduledCard>)
                 "review_first_pending" to if (card.reviewFirstPending) 1 else 0,
                 "clean_cycles" to card.cleanCycles, "consolidation_step" to card.consolidationStep,
                 "difficult_until" to card.difficultUntil,
+                "exercise_debts" to encodeExerciseDebts(card.exerciseDebts),
                 "repair_pending" to if (card.status == CardStatus.LEARNING && card.difficultUntil == 0L && (card.repairPending || previous?.repairPending == true || (previous != null && card.totalErrors > previous.errors && card.cycleErrors >= 2))) 1 else 0,
             ), SQLiteDatabase.CONFLICT_REPLACE)
         }

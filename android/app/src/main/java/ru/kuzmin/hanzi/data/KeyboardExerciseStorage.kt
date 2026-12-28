@@ -2,11 +2,15 @@ package ru.kuzmin.hanzi.data
 
 import ru.kuzmin.hanzi.training.*
 
-internal fun HanziDatabase.keyboardWordEligible(cardId: Long): Boolean {
-    if(cardId !in getPreviouslyLearnedCardIds(listOf(cardId))) return false
-    val successes = readableDatabase.rawQuery("SELECT DISTINCT exercise_type FROM training_answers WHERE card_id=? AND is_correct=1",
-        arrayOf(cardId.toString())).use { c -> buildSet { while(c.moveToNext()) add(c.getString(0)) } }
-    return basicTranslationTypes.all { it.name in successes }
+internal fun HanziDatabase.keyboardWordEligible(cardId: Long): Boolean =
+    cardId in getPreviouslyLearnedCardIds(listOf(cardId))
+
+/** Use content identity rather than a database ID so rotation survives backup import. */
+internal fun HanziDatabase.lastPhraseExerciseWasKeyboard(phrase: DictionaryPhrase): Boolean =
+    studyValue("keyboard-phrase-last:" + phraseContentKey(phrase.content)) == "1"
+
+internal fun HanziDatabase.recordPhraseKeyboardRotation(phrase: DictionaryPhrase, keyboard: Boolean) {
+    saveStudyValue("keyboard-phrase-last:" + phraseContentKey(phrase.content), if (keyboard) "1" else null)
 }
 
 internal fun HanziDatabase.getKeyboardPhraseLevels(): Map<Long,Int> = readableDatabase.rawQuery("""

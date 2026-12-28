@@ -8,6 +8,65 @@ import ru.kuzmin.hanzi.data.SequentialPhraseStep
 import ru.kuzmin.hanzi.data.cardHanziKey
 
 class SequentialPhraseTest {
+    @Test fun drawingChainKeepsWordsAndRequiresStrokeDataForEveryGlyph() {
+        val a = HanziCard(1, "我", "wǒ", "я")
+        val b = HanziCard(2, "学习", "xuéxí", "учиться")
+        val other = HanziCard(3, "学习", "xuéxí", "другой перевод")
+        val words = listOf("我", "学习", "我")
+        val steps = drawnPhraseSteps(words, listOf(a,b), listOf(other), setOf("我","学","习"))!!
+        assertEquals(listOf(1L,2L,1L), steps.map { it.target.id })
+        assertTrue(steps.all { it.options == listOf(it.target) })
+        assertNull(drawnPhraseSteps(words, listOf(a,b), emptyList(), setOf("我","学")))
+        assertEquals(3, DRAWING_CHAIN_HINT_AFTER_ERRORS)
+    }
+
+    @Test fun drawingChainPenalizesHintsNotStrokeRetries() {
+        val scheduler = CardScheduler(SchedulerConfig(correctAnswersPerCycle=5,reviewStartingCorrectAnswers=3))
+        val active = ScheduledCard(1, CardStatus.LEARNING, cycleCorrect=4)
+        val failed = scheduler.answerDrawnPhraseWord(active, 2, 1000, false)
+        assertEquals(2, failed.cycleCorrect)
+        assertEquals(1, failed.totalErrors)
+        assertEquals(0, scheduler.answerDrawnPhraseWord(active, 10, 1000, false).cycleCorrect)
+        val correct = scheduler.answerDrawnPhraseWord(active.copy(cycleCorrect=2), 0, 1000, false)
+        assertEquals(3, correct.cycleCorrect)
+        assertEquals(0, correct.totalErrors)
+    }
+
+    @Test fun firstHintEndsLearnedTimerAndRemainingHintsReduceReviewCredit() {
+        val scheduler = CardScheduler(SchedulerConfig(correctAnswersPerCycle=5,reviewStartingCorrectAnswers=3))
+        val learned = ScheduledCard(1, CardStatus.REVIEW_WAITING,nextReviewAt=100000,reviewIntervalMillis=100000)
+        assertEquals(3, scheduler.answerDrawnPhraseWord(learned, 1, 1000, true).cycleCorrect)
+        val failed = scheduler.answerDrawnPhraseWord(learned, 2, 1000, true)
+        assertEquals(CardStatus.LEARNING, failed.status)
+        assertEquals(2, failed.cycleCorrect)
+        assertEquals(0L, failed.nextReviewAt)
+        assertEquals(2, scheduler.answerDrawnPhraseWord(failed, 0, 1001, true).cycleCorrect)
+        assertEquals(CardStatus.REVIEW_WAITING, scheduler.answerDrawnPhraseWord(learned, 0, 1000, true).status)
+    }
+    @Test fun finalAnswerKeepsChoicesUntilNext() {
+        val navigation = ru.kuzmin.hanzi.SequentialPhraseNavigation()
+        navigation.solved.value = true
+        assertFalse(navigation.next(1))
+        assertEquals(1, navigation.index.intValue)
+        assertFalse(navigation.finished.value)
+        navigation.solved.value = true
+        assertFalse(navigation.finished.value)
+        assertTrue(navigation.next(1))
+        assertTrue(navigation.finished.value)
+        assertFalse(navigation.next(1))
+    }
+    @Test fun previouslyLearnedWordKeepsTwoMissingPointsAfterCorrectingChain() {
+        val scheduler = CardScheduler(SchedulerConfig(correctAnswersPerCycle=5,reviewStartingCorrectAnswers=3))
+        val learned = ScheduledCard(1,CardStatus.REVIEW_WAITING,nextReviewAt=100000,reviewIntervalMillis=100000)
+        val failed = scheduler.answerSequentialChoice(learned,false,1000,true)
+        assertEquals(3,failed.cycleCorrect)
+        val corrected = scheduler.answerSequentialChoice(failed,true,1001,true)
+        assertEquals(CardStatus.LEARNING,corrected.status)
+        assertEquals(3,corrected.cycleCorrect)
+        assertEquals(3,scheduler.answerSequentialChoice(corrected,true,1002,true).cycleCorrect)
+        assertEquals(0,sequentialPhraseBalanceEvent(1,1,mapOf(1L to 3),emptySet(),previouslyLearned=setOf(1L)).change)
+        assertEquals(4,scheduler.answerSequentialChoice(corrected,true,1003,false).cycleCorrect)
+    }
     @Test fun learnedCorrectAnswersDoNotIncreaseBalance() {
         assertEquals(0,sequentialPhraseBalanceEvent(1,1,mapOf(1L to 5),setOf(1L)).change)
         assertEquals(1,sequentialPhraseBalanceEvent(2,2,mapOf(2L to 3),setOf(1L)).change)

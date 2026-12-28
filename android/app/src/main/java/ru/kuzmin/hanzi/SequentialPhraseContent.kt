@@ -26,14 +26,24 @@ internal class SequentialPhraseNavigation {
     val index = mutableIntStateOf(0)
     val solved = mutableStateOf(false)
     val failed = mutableStateOf(false)
+    val finished = mutableStateOf(false)
     val detail = mutableStateOf<HanziCard?>(null)
     val balanceEvents = mutableStateListOf<ru.kuzmin.hanzi.training.MatchingBalanceEvent>()
+    val previouslyLearned = mutableSetOf<Long>()
+    val debtWords = mutableSetOf<Long>()
 
-    fun next() {
+    fun next(lastIndex: Int): Boolean {
+        if (!solved.value || finished.value) return false
+        if (index.intValue == lastIndex) {
+            finished.value = true
+            detail.value = null
+            return true
+        }
         index.intValue++
         solved.value = false
         failed.value = false
         detail.value = null
+        return false
     }
 }
 
@@ -41,8 +51,11 @@ internal class SequentialPhraseNavigation {
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (String) -> Unit,
-    onAttempt: suspend (HanziCard, HanziCard) -> Boolean, onFinished: () -> Unit,
-    modifier: Modifier = Modifier, navigation: SequentialPhraseNavigation = remember(question) { SequentialPhraseNavigation() }) {
+    onAttempt: suspend (HanziCard, HanziCard) -> Boolean,
+    modifier: Modifier = Modifier, navigation: SequentialPhraseNavigation = remember(question) { SequentialPhraseNavigation() },
+    writingCharacters: Map<String, WritingCharacter> = emptyMap(),
+    onWrittenWord: suspend (HanziCard, List<Pair<String, Int>>, Int) -> Boolean = { _, _, _ -> false },
+    onWritingChainComplete: () -> Unit = {}) {
     val steps = question.sequentialSteps
     val index by navigation.index
     var solved by navigation.solved
@@ -54,18 +67,19 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
     val scope = rememberCoroutineScope()
     val step = steps.getOrNull(index) ?: return
     val rejected = remember(question,index) { mutableStateListOf<Long>() }
-    val complete = solved && index == steps.lastIndex
+    val complete = navigation.finished.value
+    val drawing = question.type == ru.kuzmin.hanzi.data.ExerciseType.SENTENCE_WRITING
     val separators = remember(question) { sentenceOrderSeparators(question.phrase?.content ?: question.correctAnswer,
         steps.map { cardHanziKey(it.target.hanzi) }) }
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val minimumChoices = (48 * step.options.size + 6 * (step.options.size - 1).coerceAtLeast(0)).dp
-        val upperHeight = if (complete) maxHeight else
+        val upperHeight = if (complete) maxHeight else if (drawing) 120.dp.coerceAtMost(maxHeight / 3) else
             (maxHeight - minimumChoices - 6.dp).coerceAtLeast(0.dp).coerceAtMost(224.dp)
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxWidth().height(upperHeight),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (!complete) Text(tr("Следующее слово: ${step.target.translation}", "Next word: ${step.target.translation}"),
+                if (!complete) Text(if (drawing) "${step.target.translation} — ${step.target.pinyin}" else tr("Следующее слово: ${step.target.translation}", "Next word: ${step.target.translation}"),
                     style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("sentence.steps.prompt"))
                 val phraseScroll = rememberScrollState()
                 LaunchedEffect(index, solved, complete) {
@@ -115,7 +129,49 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
                 if (saveFailed) Text(tr("Не удалось сохранить ответ. Попробуйте ещё раз.", "Could not save your answer. Try again."),
                     color = MaterialTheme.colorScheme.error)
             }
-            if (!complete) {
+            if (!complete && drawing) {
+                key(index) {
+                    val word = cardHanziKey(step.target.hanzi).map { it.toString() }
+                    var characterIndex by remember { mutableIntStateOf(0) }
+                    var hints by remember { mutableIntStateOf(0) }
+                    val successful = remember { mutableStateListOf<Pair<String, Int>>() }
+                    fun saveWord() {
+                        if (saving) return
+                        saving = true
+                        saveFailed = false
+                        scope.launch {
+                            try {
+                                if (onWrittenWord(step.target, successful.toList(), hints)) {
+                                    pronounce(step.target.hanzi)
+                                    solved = true
+                                    if (navigation.next(steps.lastIndex)) onWritingChainComplete()
+                                } else saveFailed = true
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { saveFailed = true }
+                            finally { saving = false }
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(word.mapIndexed { i, glyph -> if (i < characterIndex) glyph else "□" }.joinToString(" "),
+                            fontSize = 30.sp, modifier = Modifier.testTag("sentence.writing.mask"))
+                        val character = word.getOrNull(characterIndex)?.let(writingCharacters::get)
+                        if (character != null) key(characterIndex) {
+                            WritingAnswerField(character, character.strokes.size,
+                                modifier = Modifier.fillMaxWidth(), phraseWriting = true,
+                                onCompleted = { credit ->
+                                    if (credit > 0) successful.add(character.hanzi to character.strokes.size) else hints++
+                                    characterIndex++
+                                    if (characterIndex == word.size) saveWord()
+                                })
+                        }
+                        if (saving) CircularProgressIndicator()
+                        if (saveFailed && characterIndex == word.size) Button(onClick = ::saveWord) {
+                            Text(tr("Повторить сохранение", "Retry saving"))
+                        }
+                    }
+                }
+            } else if (!complete) {
                 Spacer(Modifier.height(6.dp))
                 Column(Modifier.fillMaxWidth().weight(1f).testTag("training.choice.options"),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -138,10 +194,6 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
                                     if (onAttempt(step.target, option)) {
                                         if (correct) {
                                             solved = true
-                                            if (index == steps.lastIndex) {
-                                                detail = null
-                                                onFinished()
-                                            }
                                         } else {
                                             rejected.add(option.id)
                                             failed = true

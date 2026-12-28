@@ -123,6 +123,7 @@ enum class ExerciseType(val title: String, val prompt: String) {
     SENTENCE_ORDER("Сборка предложения", "Расположите фрагменты в правильном порядке."),
     SENTENCE_TRANSLATION("Перевод фразы", "Соберите перевод в исходном порядке."),
     SENTENCE_STEPS("Фраза по словам", "Выбирайте слова по порядку."),
+    SENTENCE_WRITING("Фраза по словам — рисование", "Напишите слова по порядку."),
     SENTENCE_MATCH("Соотнесение частей", "Выберите подходящее окончание фразы."),
     MINI_TEXT("Мини-текст", "Прочитайте текст и выберите верное утверждение."),
     COLLOCATION("Словосочетание", "Выберите подходящее слово в выражении."),
@@ -133,6 +134,8 @@ enum class ExerciseType(val title: String, val prompt: String) {
     KEYBOARD_PHRASE("Фраза → ввод пропусков", "Введите пропущенные слова."),
     HANZI_COMPONENTS("Сборка иероглифа", "Соберите иероглиф из частей."),
     HANZI_TO_TONE_GRID("Иероглиф → все тоны", "Выберите тоны всех слогов.");
+
+    val isSequential: Boolean get() = this == SENTENCE_STEPS || this == SENTENCE_WRITING
 }
 
 enum class WritingPromptSource { PINYIN, TRANSLATION, AUDIO }

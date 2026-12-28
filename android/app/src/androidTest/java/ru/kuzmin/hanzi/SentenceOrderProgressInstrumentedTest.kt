@@ -134,7 +134,7 @@ class SentenceOrderProgressInstrumentedTest {
             repeat(8) { database.recordSentenceOrderAnswer(phraseId, true, true, 9) }
             val level = database.getSentenceOrderLevels().getValue(phraseId)
             database.recordSentenceOrderAnswer(phraseId, false, true, 9)
-            assertEquals(level - 1, database.getSentenceOrderLevels()[phraseId])
+            assertEquals((level - 2).coerceAtLeast(0), database.getSentenceOrderLevels()[phraseId])
             assertEquals(0, database.getSentenceOrderStreaks()[phraseId])
             assertTrue(pending())
             database.recordSentenceOrderAnswer(phraseId, true, true, 9)
@@ -149,7 +149,7 @@ class SentenceOrderProgressInstrumentedTest {
             assertFalse(pending())
             assertTrue(phraseId in database.getFullAssemblyPhraseIds())
             assertEquals(phraseId, database.getTrainingSession()!!.sentenceRetryPhraseId)
-            assertEquals(level, database.getSentenceOrderLevels()[phraseId])
+            assertEquals((level - 2).coerceAtLeast(0) + 1, database.getSentenceOrderLevels()[phraseId])
             database.recordPhraseAnswer(phraseId, false)
             database.recordSentenceOrderAnswer(phraseId, false, fullAssembly = true)
             assertTrue(pending())

@@ -21,12 +21,14 @@ internal data class TrainingSessionController(val local: Boolean, val phrases: B
     fun prioritizeRetry(round: List<Long>, retryId: Long?): List<Long> =
         if (retryId == null) round else listOf(retryId) + round.filterNot { it == retryId }
 
-    /** Preserve pending order; create a new round only when all remaining cards were served. */
+    /** Ordinary training selects the oldest presentation across the whole active stack. */
     fun continueRound(scheduler: CardScheduler, round: List<Long>, activeIds: List<Long>,
-        previous: Long?, random: Random, immediateRetry: Long? = null): List<Long> {
+        previous: Long?, random: Random, immediateRetry: Long? = null,
+        lastSeen: Map<Long, Long> = emptyMap()): List<Long> {
         val remaining = round.filter { it in activeIds }
-        return if (immediateRetry != null) listOf(immediateRetry) + remaining
-        else remaining.ifEmpty { scheduler.nextRound(activeIds, previous, random) }
+        val ordered = if (embedded || phrases || voluntary) remaining.ifEmpty { scheduler.nextRound(activeIds, previous, random) }
+        else oldestStackRound(activeIds, remaining, lastSeen, previous)
+        return if (immediateRetry != null) listOf(immediateRetry) + ordered.filterNot { it == immediateRetry } else ordered
     }
 
     fun fixedStack(candidates: Collection<ScheduledCard>, drillIds: List<Long>,
@@ -43,6 +45,14 @@ internal data class TrainingSessionController(val local: Boolean, val phrases: B
             pendingRepair()?.let { CardCorrection(it, ExerciseType.HANZI_TO_TRANSLATION) }
         } else null
     }
+}
+
+/** Include newly admitted cards immediately; preserve queue order for equal timestamps. */
+internal fun oldestStackRound(activeIds: List<Long>, pending: List<Long>, lastSeen: Map<Long, Long>,
+    previous: Long? = null): List<Long> {
+    val active = activeIds.toSet()
+    return (pending + activeIds).distinct().filter { it in active }.sortedWith(
+        compareBy<Long> { lastSeen[it] ?: 0L }.thenBy { it == previous })
 }
 
 /** Close spellings, readings and translations must not compete in the main stack. */

@@ -129,6 +129,7 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
                 }, onNext={ perform { it.nextBoard() } }, onUnavailable={ error="Недостаточно однозначных знакомых слов" },
                 requiredIds=state.board.wordOrder, pinyinMode=c.boardPinyin(), hanziFontMode=settings.hanziFontMode,
                 correctCounts=matchingCycleCorrectCounts(boardStates,settings.wordCorrectAnswersRequired,System.currentTimeMillis(),settings.reviewStartingCorrectAnswers),
+                scheduledStates=boardStates.associateBy { it.cardId },
                 learnedIds=learnedMatchingWordIds(boardStates,System.currentTimeMillis()),aiTemplates=settings.aiPromptTemplates,
                 correctAnswersRequired=settings.wordCorrectAnswersRequired, database=db,heading=title,
                 reviewStartingCorrectAnswers=settings.reviewStartingCorrectAnswers,

@@ -7,7 +7,7 @@ fun sentenceOrderLevelAfterAnswer(level: Int, wordCount: Int, correct: Boolean, 
     val fullAssemblyLevel = (wordCount - 3).coerceAtLeast(0)
     val maximum = fullAssemblyLevel + 5
     val current = level.coerceIn(0, maximum)
-    if (!correct) return (current - 1).coerceAtLeast(0)
+    if (!correct) return (current - 2).coerceAtLeast(0)
     // Distractors still grow one at a time, only after a successful full assembly.
     if (current >= fullAssemblyLevel) return (current + 1).coerceAtMost(maximum)
     return (current.toLong() + correctStreak.coerceAtLeast(1).toLong())

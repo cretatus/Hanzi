@@ -33,6 +33,30 @@ internal fun HanziDatabase.recordAssemblyCycleSuccess(card: HanziCard, cycle: Lo
 internal fun rotationAnchorKey(card: HanziCard): String = java.util.Base64.getUrlEncoder().withoutPadding()
     .encodeToString((cardHanziKey(card.hanzi) + "\u0000" + cardReadingKey(card.pinyin)).toByteArray(Charsets.UTF_8))
 
+internal fun HanziDatabase.lastGuidedWritingCharacter(card: HanziCard): String? =
+    studyValue("guided-writing:" + rotationAnchorKey(card))
+
+internal fun HanziDatabase.recordGuidedWritingCharacter(card: HanziCard, hanzi: String) {
+    saveStudyValue("guided-writing:" + rotationAnchorKey(card), hanzi)
+}
+
+/** Record actual presentations without changing answer counters. Stable keys survive backup imports. */
+internal fun HanziDatabase.recordTrainingPresentation(cards: Collection<HanziCard>) {
+    val now = consolidationNow()
+    cards.distinctBy { it.id }.forEach { card ->
+        saveStudyValue("training-seen:" + rotationAnchorKey(card), now.toString())
+    }
+}
+
+/** Historical answers and boards also count, including progress made before this setting existed. */
+internal fun HanziDatabase.trainingLastSeen(ids: List<Long>): Map<Long, Long> {
+    val answered = getMatchingLastSeen(ids)
+    return getCardsByIds(ids).associate { card ->
+        card.id to maxOf(answered[card.id] ?: 0L,
+            studyValue("training-seen:" + rotationAnchorKey(card))?.toLongOrNull() ?: 0L)
+    }
+}
+
 /** Reuses exported answer history. Shared records from one question count as one attempt. */
 internal fun HanziDatabase.rotationHistory(cardId: Long): RotationHistory {
     val db = readableDatabase

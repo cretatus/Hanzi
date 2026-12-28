@@ -35,9 +35,9 @@ class SequentialPhraseUiInstrumentedTest {
             Column(Modifier.fillMaxSize()) {
                 SequentialPhraseContent(question, { spoken+=it }, { target, selected ->
                     attempts += target.id to selected.id; true
-                }, { finished = true }, modifier = Modifier.weight(1f).fillMaxWidth(), navigation = navigation)
-                if (navigation.solved.value && navigation.index.intValue < question.sequentialSteps.lastIndex) {
-                    Button(onClick = navigation::next,
+                }, modifier = Modifier.weight(1f).fillMaxWidth(), navigation = navigation)
+                if (navigation.solved.value && !navigation.finished.value) {
+                    Button(onClick = { finished = navigation.next(question.sequentialSteps.lastIndex) },
                         modifier = Modifier.fillMaxWidth().height(48.dp).testTag("sentence.steps.next")) { Text("Далее") }
                 }
             }
@@ -66,6 +66,10 @@ class SequentialPhraseUiInstrumentedTest {
         rule.onNodeWithTag("sentence.steps.option.2").assertIsEnabled()
         rule.onNodeWithTag("sentence.steps.option.2").performClick()
         rule.waitForIdle()
+        rule.onNodeWithTag("sentence.steps.translation").assertDoesNotExist()
+        rule.onNodeWithText("wǒ · я").assertExists()
+        rule.onNodeWithText("nǐ · ты").assertExists()
+        rule.onNodeWithTag("sentence.steps.next").performClick()
         assertTrue(finished)
         rule.onNodeWithTag("sentence.steps.translation").assertExists()
         rule.onNodeWithTag("sentence.steps.option.1").assertDoesNotExist()

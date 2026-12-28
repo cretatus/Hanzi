@@ -21,7 +21,7 @@ data class RotationOrdinals(val byId: Map<Long, Long>, val current: Long)
 fun rotationOrdinals(events: List<RotationEvent>): RotationOrdinals {
     val byId = HashMap<Long, Long>()
     val byKey = HashMap<String, Long>()
-    val grouped = setOf("WORD_MATCH", "WORD_PINYIN_MATCH", "SENTENCE_STEPS")
+    val grouped = setOf("WORD_MATCH", "WORD_PINYIN_MATCH", "SENTENCE_STEPS", "SENTENCE_WRITING")
     var ordinal = 0L
     var previousGroup: String? = null
     var groupOrdinal = 0L
@@ -88,7 +88,11 @@ fun selectRotatingExercise(
         val recentErrors = answers.count { !it.correct && now - it.answeredAt in 0..(30L * 86_400_000L) }
         val priority = (when {
             pending && !needsDelayedCheck -> 120 + min(ageDays, 20) + min((recentErrors - 1).coerceAtLeast(0), 4) * 3
-            last == null -> 100
+            last == null -> when (type) {
+                in keyboardTypes -> 115
+                in basicTranslationTypes -> 110
+                else -> 100
+            }
             else -> 20 + min(ageDays, 60)
         }) - if (type == previousType && underLimit.size > 1) 15 else 0
         Triple(type, priority, when {

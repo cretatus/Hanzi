@@ -1,5 +1,7 @@
 package ru.kuzmin.hanzi.training
 
+import ru.kuzmin.hanzi.data.ExerciseType
+
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.random.Random
@@ -49,6 +51,7 @@ data class ScheduledCard(
     val masteryComplete: Boolean = true,
     val difficultUntil: Long = 0,
     val repairPending: Boolean = false,
+    val exerciseDebts: List<ExerciseType> = emptyList(),
 )
 
 data class SchedulerConfig(
@@ -81,6 +84,21 @@ data class SchedulerConfig(
  * The caller persists the returned card states after every answer.
  */
 class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
+    /** FIFO governs selection, not evidence: a real success can close its own debt early. */
+    internal fun prepareExerciseAnswer(card: ScheduledCard, type: ExerciseType, correct: Boolean,
+        closeDebt: Boolean = true): ScheduledCard = when {
+        !correct -> card.withExerciseFailure(type)
+        closeDebt && type in card.exerciseDebts -> card.copy(exerciseDebts = card.exerciseDebts.filterNot { it == type })
+        else -> card
+    }
+
+    /** Some group answers have already earned their points before the complete phrase is checked. */
+    internal fun completeExerciseDebt(card: ScheduledCard, type: ExerciseType, now: Long): ScheduledCard {
+        val updated = prepareExerciseAnswer(card,type,true)
+        return if (updated != card && updated.exerciseDebts.isEmpty() &&
+            updated.status == CardStatus.LEARNING && updated.cycleCorrect >= config.correctAnswersPerCycle)
+            finishCycle(updated,now) else updated
+    }
     /** Recognition mistakes cost one cycle credit, or end a learned card's timer. */
     fun answerMatchingError(card: ScheduledCard, now: Long): ScheduledCard = confusedChoiceResult(card, config, now)
 
@@ -133,7 +151,7 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
             )
         }
         return when {
-            answered.cycleCorrect < config.correctAnswersPerCycle -> answered
+            answered.cycleCorrect < config.correctAnswersPerCycle || answered.exerciseDebts.isNotEmpty() -> answered
             else -> finishCycle(answered, now)
         }
     }
@@ -170,6 +188,7 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
         reviewFirstPending = false,
         cleanCycles = 0,
         consolidationStep = 0,
+        exerciseDebts = emptyList(),
     )
 
     /** Schedules a manually mastered card for a future review at [intervalMillis]. */
@@ -190,6 +209,7 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
             reviewFirstPending = false,
             cleanCycles = 0,
             consolidationStep = 0,
+            exerciseDebts = emptyList(),
         )
     }
 

@@ -4,6 +4,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class KeyboardAndDifficultQueueTest {
+    @Test fun dictionaryPhraseTypingAlternatesWithAssemblyAndRespectsRetry() {
+        val order = ru.kuzmin.hanzi.data.ExerciseType.SENTENCE_ORDER
+        val chain = ru.kuzmin.hanzi.data.ExerciseType.SENTENCE_STEPS
+        val keyboard = ru.kuzmin.hanzi.data.ExerciseType.KEYBOARD_PHRASE
+        assertEquals(order, selectDedicatedPhraseExercise(order, false, false))
+        assertEquals(keyboard, selectDedicatedPhraseExercise(order, true, false))
+        assertEquals(chain, selectDedicatedPhraseExercise(chain, true, true))
+        assertEquals(chain, selectDedicatedPhraseExercise(chain, true, false, previous=keyboard))
+        assertEquals(order, selectDedicatedPhraseExercise(chain, true, false, retry=order))
+        assertEquals(keyboard, selectDedicatedPhraseExercise(chain, true, true, retry=keyboard))
+        assertEquals(order, selectDedicatedPhraseExercise(chain, false, true, retry=keyboard))
+    }
     @Test fun correctionsAlternateScoredAndGuidedPerCard() {
         val type=ru.kuzmin.hanzi.data.ExerciseType.WORD_MATCH
         var q=DeferredDrillQueue().recordCorrection(1,type).recordCorrection(2,type).recordCorrection(1,type)

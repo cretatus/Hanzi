@@ -8,9 +8,45 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import ru.kuzmin.hanzi.data.HanziDatabase
+import ru.kuzmin.hanzi.data.firstLearningWritingQueue
+import ru.kuzmin.hanzi.data.advanceFirstLearningWriting
+import ru.kuzmin.hanzi.training.CardStatus
+import ru.kuzmin.hanzi.training.ScheduledCard
 import ru.kuzmin.hanzi.training.MutableTrainingClock
 
 class SharedWritingProgressInstrumentedTest {
+    @Test fun firstLearningQueuesWritingOnceAndKeepsPositionInBackup() {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(target.cacheDir, "first-writing-${System.nanoTime()}").apply { mkdirs() }
+        val context = object : ContextWrapper(target) {
+            override fun getDatabasePath(name: String) = File(directory, name)
+        }
+        val db = HanziDatabase(context, MutableTrainingClock(100))
+        try {
+            val set = db.createSet("First writing fixture", "")
+            val id = db.addCard(set, "木头", "mùtou", "древесина", "")
+            val learning = ScheduledCard(id, CardStatus.LEARNING, cycleCorrect=4, totalPresentations=4)
+            val learned = learning.copy(status=CardStatus.REVIEW_WAITING, nextReviewAt=2000,
+                successfulReviewCycles=1, totalPresentations=5)
+            db.saveScheduledCards(listOf(learning))
+            assertTrue(db.firstLearningWritingQueue().isEmpty())
+            db.saveScheduledCards(listOf(learned))
+            val entry = db.firstLearningWritingQueue().single()
+            assertEquals("木头", entry.hanzi)
+            db.advanceFirstLearningWriting(entry, 2)
+            val backup = db.exportProgressSnapshot()
+            assertEquals(1, db.firstLearningWritingQueue().single().completed)
+            db.importProgressSnapshot(backup)
+            val remaining = db.firstLearningWritingQueue().single()
+            assertEquals(1, remaining.completed)
+            db.advanceFirstLearningWriting(remaining, 2)
+            assertTrue(db.firstLearningWritingQueue().isEmpty())
+            val restoredId = db.findCardsByHanzi("木头").first { it.pinyin == entry.pinyin }.id
+            db.saveScheduledCards(listOf(learning.copy(cardId=restoredId, successfulReviewCycles=1, totalPresentations=6)))
+            db.saveScheduledCards(listOf(learned.copy(cardId=restoredId, successfulReviewCycles=2, totalPresentations=7)))
+            assertTrue(db.firstLearningWritingQueue().isEmpty())
+        } finally { db.close(); directory.deleteRecursively() }
+    }
     @Test fun migrationSharedUpdatesAndLegacyBackupKeepTheBestCharacterProgress() {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(target.cacheDir, "shared-writing-${System.nanoTime()}").apply { mkdirs() }

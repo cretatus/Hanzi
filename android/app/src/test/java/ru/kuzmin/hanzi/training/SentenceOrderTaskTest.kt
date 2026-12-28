@@ -75,11 +75,11 @@ class SentenceOrderTaskTest {
         assertFalse(task.hasDistractors)
         assertEquals(6, task.difficultyLevel)
         val easier = makeSentenceOrderTask(words, "我", sentenceOrderLevelAfterAnswer(task.difficultyLevel, words.size, false), words, random = Random(0))
-        assertEquals(8, easier.answerSize)
+        assertEquals(7, easier.answerSize)
         val limited = makeSentenceOrderTask(words, "我", 100, listOf("他"), random = Random(0))
         assertEquals(7, limited.difficultyLevel)
         val withoutExtra = makeSentenceOrderTask(words, "我", sentenceOrderLevelAfterAnswer(limited.difficultyLevel, words.size, false), listOf("他"), random = Random(0))
-        assertEquals(9, withoutExtra.answerSize)
+        assertEquals(8, withoutExtra.answerSize)
         assertFalse(withoutExtra.hasDistractors)
     }
 
@@ -134,12 +134,13 @@ class SentenceOrderTaskTest {
 
     @Test fun defaultStepAndErrorsClampAndRemoveDistractorsBeforeGaps() {
         val level = sentenceOrderLevelAfterAnswer(3, 9, false)
-        assertEquals(2, level)
-        assertEquals(5, task(level).answerSize) // Six gaps become five, not three.
+        assertEquals(1, level)
+        assertEquals(4, task(level).answerSize)
         assertEquals(0, sentenceOrderLevelAfterAnswer(0, 9, false))
+        assertEquals(0, sentenceOrderLevelAfterAnswer(1, 9, false))
         assertEquals(11, sentenceOrderLevelAfterAnswer(100, 9, true))
-        assertEquals(10, sentenceOrderLevelAfterAnswer(100, 9, false))
-        assertEquals(4, task(10).tokens.size - task(10).answerSize)
+        assertEquals(9, sentenceOrderLevelAfterAnswer(100, 9, false))
+        assertEquals(3, task(9).tokens.size - task(9).answerSize)
         assertEquals(5, sentenceOrderLevelAfterAnswer(5, 2, true))
     }
 
@@ -164,19 +165,19 @@ class SentenceOrderTaskTest {
         assertEquals(14, sentenceOrderLevelAfterAnswer(14, 12, true, 100))
     }
 
-    @Test fun errorRemovesOneGapAndNextSuccessfulStreakStartsAtOne() {
-        for ((before, after) in listOf(3 to 3, 4 to 3, 6 to 5, 9 to 8)) {
+    @Test fun errorRemovesTwoGapsAndNextSuccessfulStreakStartsAtOne() {
+        for ((before, after) in listOf(3 to 3, 4 to 3, 6 to 4, 9 to 7)) {
             val easier = sentenceOrderLevelAfterAnswer(before - 3, 12, false, 100)
             assertEquals(after, easier + 3)
             val next = sentenceOrderLevelAfterAnswer(easier, 12, true, 1)
             assertEquals(after + 1, next + 3)
         }
         var level = sentenceOrderLevelAfterAnswer(3, 12, false)
-        assertEquals(5, level + 3)
+        assertEquals(4, level + 3)
         level = sentenceOrderLevelAfterAnswer(level, 12, true, 1)
-        assertEquals(6, level + 3)
+        assertEquals(5, level + 3)
         level = sentenceOrderLevelAfterAnswer(level, 12, true, 2)
-        assertEquals(8, level + 3)
+        assertEquals(7, level + 3)
     }
 
     @Test fun newPhraseQueueCountsUniquePhrasesAndOnlyFullAssemblyCompletesThem() {

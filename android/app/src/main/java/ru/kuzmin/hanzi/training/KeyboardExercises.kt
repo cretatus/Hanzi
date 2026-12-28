@@ -16,3 +16,12 @@ internal fun keyboardAnswerKey(value: String, pinyin: Boolean): String {
 
 internal fun nextKeyboardGapCount(used: Int, total: Int, correct: Boolean): Int =
     (used + if(correct) 1 else -1).coerceIn(1,total.coerceAtLeast(1))
+
+/** Alternate the available keyboard phrase with the existing assembly/chain sequence. */
+internal fun selectDedicatedPhraseExercise(preferred: ExerciseType, keyboardAvailable: Boolean,
+    lastWasKeyboard: Boolean, retry: ExerciseType? = null, previous: ExerciseType? = null): ExerciseType = when {
+    retry == ExerciseType.KEYBOARD_PHRASE && keyboardAvailable -> retry
+    retry != null -> ExerciseType.SENTENCE_ORDER
+    keyboardAvailable && !lastWasKeyboard && previous != ExerciseType.KEYBOARD_PHRASE -> ExerciseType.KEYBOARD_PHRASE
+    else -> preferred
+}

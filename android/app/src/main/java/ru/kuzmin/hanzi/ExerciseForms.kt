@@ -215,7 +215,7 @@ internal fun ColumnScope.ExerciseAnswerBody(
                 style = MaterialTheme.typography.bodyMedium)
         }
     } else {
-        if (!type.isAssemblyExercise() && question.phrase?.content?.contains(question.correctAnswer) == false) {
+        if (!type.isAssemblyExercise() && type != ExerciseType.KEYBOARD_PHRASE && question.phrase?.content?.contains(question.correctAnswer) == false) {
             Text(question.phrase.content, fontSize = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
         Text(
@@ -337,8 +337,8 @@ internal fun ExerciseResultLine(
     val type = question.type
     val fixedWordChoices = question.usesFixedWordChoices()
     val isCorrect = selected == question.correctAnswer
-    if (fixedWordChoices || type == ExerciseType.SENTENCE_STEPS || selected != null || isAdvancing || advanceError != null) Box(
-        Modifier.fillMaxWidth().then(if (fixedWordChoices || type == ExerciseType.SENTENCE_STEPS) Modifier.height(32.dp) else Modifier.heightIn(min = 32.dp)).testTag("training.result"),
+    if (fixedWordChoices || type.isSequential || selected != null || isAdvancing || advanceError != null) Box(
+        Modifier.fillMaxWidth().then(if (fixedWordChoices || type.isSequential) Modifier.height(32.dp) else Modifier.heightIn(min = 32.dp)).testTag("training.result"),
         contentAlignment = Alignment.Center,
     ) {
         if (isAdvancing) Text(

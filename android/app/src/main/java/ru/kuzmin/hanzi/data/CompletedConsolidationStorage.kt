@@ -10,10 +10,17 @@ internal fun normalizeCompletedConsolidationStorage(db: SQLiteDatabase, now: Lon
         else 5 to 86_400_000L
     }
     data class Completed(val id: Long,val interval: Long,val completedAt: Long,val oldDue: Long)
+    // This repair also runs inside historical migrations before the debt column exists.
+    val hasDebts = db.rawQuery("PRAGMA table_info(card_scheduler)",null).use { c ->
+        val name = c.getColumnIndexOrThrow("name")
+        var found = false
+        while(c.moveToNext()) if(c.getString(name)=="exercise_debts") found = true
+        found
+    }
     val completed=db.rawQuery("""SELECT s.card_id,s.review_interval_millis,s.next_review_at,
         (SELECT MAX(a.answered_at) FROM training_answers a WHERE a.card_id=s.card_id AND a.is_correct=1)
         FROM card_scheduler s WHERE s.status='LEARNING' AND s.clean_cycles>=3 AND s.consolidation_step>0
-        AND s.cycle_errors=0 AND s.cycle_correct>=?""",arrayOf(settings.first.toString())).use { c ->
+        AND s.cycle_errors=0 AND s.cycle_correct>=? ${if(hasDebts) "AND s.exercise_debts=''" else ""}""",arrayOf(settings.first.toString())).use { c ->
         buildList { while(c.moveToNext()) add(Completed(c.getLong(0),
             c.getLong(1).takeIf { it>0 }?.coerceAtMost(ANNUAL_REVIEW_INTERVAL_MILLIS)
                 ?: settings.second.coerceAtMost(ANNUAL_REVIEW_INTERVAL_MILLIS),

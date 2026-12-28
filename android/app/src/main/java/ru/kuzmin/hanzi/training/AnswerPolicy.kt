@@ -12,8 +12,7 @@ internal fun cardAnswerRoute(mode: CardAnswerMode, card: ScheduledCard, type: Ex
     mode == CardAnswerMode.VOLUNTARY || mode == CardAnswerMode.DIAGNOSTIC && card.isAvailableForVoluntaryReview(now) -> CardAnswerRoute.VOLUNTARY
     type == ExerciseType.WRITE_HANZI && credit == -1 -> CardAnswerRoute.HINT
     mode == CardAnswerMode.ORDINARY || mode == CardAnswerMode.EXTRA_SERIES -> when {
-        type == ExerciseType.SENTENCE_STEPS -> CardAnswerRoute.UNCHANGED // each step already applied
-        type == ExerciseType.SENTENCE_TRANSLATION && !correct -> CardAnswerRoute.CLEAR_FIRST_REVIEW
+        type.isSequential -> CardAnswerRoute.UNCHANGED // each step already applied
         mode == CardAnswerMode.EXTRA_SERIES && card.status != CardStatus.LEARNING -> CardAnswerRoute.MATCHING
         else -> CardAnswerRoute.INDIVIDUAL
     }

@@ -10,6 +10,16 @@ class ExerciseRotationTest {
     private val pinyin = ExerciseType.HANZI_TO_PINYIN
     private val minute = 60_000L
 
+    @Test fun unseenBasicAndKeyboardWinOverOtherUnseenExercises() {
+        val keyboard = ExerciseType.KEYBOARD_HANZI
+        assertEquals(meaning, selectRotatingExercise(listOf(tones, meaning), emptyList(), minute, 0, 0)?.type)
+        assertEquals(keyboard, selectRotatingExercise(listOf(meaning, tones, keyboard), emptyList(), minute, 0, 0)?.type)
+        val history = listOf(RotationAnswer(keyboard, true, minute, 1))
+        assertEquals(meaning, selectRotatingExercise(listOf(meaning, keyboard), history, 2 * minute, 0, 6)?.type)
+        val failed = listOf(RotationAnswer(tones, false, minute, 1))
+        assertEquals(tones, selectRotatingExercise(listOf(tones, keyboard), failed, 2 * minute, 0, 6)?.type)
+    }
+
     @Test fun unseenWinsOverOldSuccessButErrorGetsPriorityAfterSpacing() {
         val history = listOf(RotationAnswer(meaning, true, minute, 1),
             RotationAnswer(tones, false, 2 * minute, 2))

@@ -65,7 +65,7 @@ internal fun HanziDatabase.cardMastery(cardId: Long, pendingAnswer: Pair<Exercis
         val prepared = phrase.exerciseData.keys + phrase.cardExerciseData[phraseAssemblyCardKey(card)].orEmpty().keys
         types += prepared.intersect(phrase.exerciseTypes)
     }
-    types += consolidationCache.masteryTypes[cardId].orEmpty().intersect(ru.kuzmin.hanzi.training.keyboardTypes + ExerciseType.HANZI_COMPONENTS)
+    types += consolidationCache.masteryTypes[cardId].orEmpty().intersect(ru.kuzmin.hanzi.training.keyboardTypes + ExerciseType.HANZI_COMPONENTS + ExerciseType.SENTENCE_WRITING)
     val results = readableDatabase.rawQuery("""
         SELECT a.exercise_type, a.is_correct FROM training_answers a
         JOIN (SELECT MAX(id) id FROM training_answers WHERE card_id=? GROUP BY exercise_type) last ON last.id=a.id

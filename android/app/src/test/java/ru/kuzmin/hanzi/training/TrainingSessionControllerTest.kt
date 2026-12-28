@@ -37,14 +37,16 @@ class TrainingSessionControllerTest {
         assertEquals(saved,main.snapshot(saved.copy(activeCardIds=null),listOf(1,2,3)))
     }
 
-    @Test fun nextRoundRetainsUnansweredCardsAndImmediateCorrection() {
+    @Test fun nextRoundUsesOldestPresentationAcrossStackAndPreservesImmediateCorrection() {
         val scheduler = CardScheduler()
         val active = listOf(1L,2L,3L)
-        assertEquals(listOf(3L,2L),main.continueRound(scheduler,listOf(3,9,2),active,1,Random(1)))
-        assertEquals(listOf(1L,3L),main.continueRound(scheduler,listOf(3,9),active,1,Random(1),1))
-        val next = main.continueRound(scheduler,listOf(9),active,1,Random(1))
-        assertEquals(active.toSet(),next.toSet())
-        assertNotEquals(1L,next.first())
+        val seen = mapOf(1L to 30L, 2L to 10L, 3L to 20L)
+        assertEquals(listOf(2L,3L,1L),main.continueRound(scheduler,listOf(3,9,2),active,1,Random(1),lastSeen=seen))
+        assertEquals(listOf(1L,2L,3L),main.continueRound(scheduler,listOf(3,9),active,1,Random(1),1,seen))
+        val next = main.continueRound(scheduler,listOf(9),active+4L,1,Random(1),lastSeen=seen)
+        assertEquals(listOf(4L,2L,3L,1L),next)
+        assertEquals(listOf(3L,2L,1L),main.continueRound(scheduler,listOf(3,2),active,1,Random(1)))
+        assertEquals(listOf(3L,2L),main.copy(embedded=true).continueRound(scheduler,listOf(3,2),active,1,Random(1),lastSeen=seen))
         assertTrue(main.continueRound(scheduler,emptyList(),emptyList(),1,Random(1)).isEmpty())
     }
 

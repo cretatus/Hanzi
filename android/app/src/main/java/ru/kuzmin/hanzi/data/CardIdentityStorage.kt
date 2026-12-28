@@ -5,6 +5,8 @@ import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import org.json.JSONArray
 import org.json.JSONObject
+import ru.kuzmin.hanzi.training.decodeExerciseDebts
+import ru.kuzmin.hanzi.training.encodeExerciseDebts
 
 /** Keep old exercise keys as well: saved prepared questions must survive a reading correction. */
 internal fun addPhraseExerciseReadingAlias(db: SQLiteDatabase, cardId: Long, card: HanziCard) {
@@ -124,6 +126,16 @@ private fun mergeCardRows(db: SQLiteDatabase, keep: Long, old: Long) {
         // Very old upgrade paths reconcile cards before this column is added.
         if (schedules.any { it.containsKey("review_first_pending") }) {
             winner.put("review_first_pending", if (schedules.any { (it.getAsInteger("review_first_pending") ?: 0) != 0 }) 1 else 0)
+        }
+        if (schedules.any { it.containsKey("exercise_debts") }) {
+            val debts = schedules.flatMap { decodeExerciseDebts(it.getAsString("exercise_debts")) }.distinct()
+            winner.put("exercise_debts", encodeExerciseDebts(debts))
+            if (debts.isNotEmpty()) {
+                winner.put("status","LEARNING")
+                winner.put("next_review_at",0L)
+                winner.put("cycle_correct", schedules.filter { decodeExerciseDebts(it.getAsString("exercise_debts")).isNotEmpty() }
+                    .maxOf { it.getAsInteger("cycle_correct") ?: 0 })
+            }
         }
         for (field in listOf("total_presentations", "total_correct", "total_errors")) winner.put(field, schedules.sumOf { it.getAsLong(field) })
         db.insertWithOnConflict("card_scheduler", null, winner, SQLiteDatabase.CONFLICT_REPLACE)

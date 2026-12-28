@@ -5,6 +5,23 @@ import org.junit.Test
 import ru.kuzmin.hanzi.data.WritingProgress
 
 class WritingSelectionTest {
+    @Test fun guidedWritingCyclesInWordOrderRegardlessOfOtherPractice() {
+        val available = setOf("学", "习", "者")
+        val word = "学习者"
+        assertEquals("学", nextGuidedWritingCharacter(word, available, null))
+        assertEquals("习", nextGuidedWritingCharacter(word, available, "学"))
+        assertEquals("者", nextGuidedWritingCharacter(word, available, "习"))
+        assertEquals("学", nextGuidedWritingCharacter(word, available, "者"))
+        assertEquals("习", nextGuidedWritingCharacter(word, available - "者", "学"))
+        assertEquals("学", nextGuidedWritingCharacter(word, available - "者", "者"))
+        assertEquals("看", nextGuidedWritingCharacter("看看", setOf("看"), "看"))
+        assertEquals(null, nextGuidedWritingCharacter(word, emptySet(), null))
+    }
+    @Test fun firstLearningPracticeUsesWordOrderAndAvailableUniqueCharacters() {
+        assertEquals(listOf("看", "书"), firstLearningWritingCharacters("看看书2", setOf("书", "看", "人")))
+        assertEquals(listOf("书"), firstLearningWritingCharacters("看书", setOf("书")))
+        assertEquals(emptyList<String>(), firstLearningWritingCharacters("看书", emptySet()))
+    }
     @Test fun largestUnlearnedGapTakesPriorityOverAge() {
         val progress = mapOf("木" to WritingProgress(4, 0), "林" to WritingProgress(2, 100))
         assertEquals("林", selectWritingCharacter(listOf("林", "木"), progress::getValue) { 8 })

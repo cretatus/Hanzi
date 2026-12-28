@@ -11,10 +11,20 @@ fun sequentialPhraseBalanceEvent(target: Long, choice: Long, counts: Map<Long, I
     sequentialPhraseBalanceEvent(target,choice,counts,emptySet())
 
 fun sequentialPhraseBalanceEvent(target: Long, choice: Long, counts: Map<Long, Int>, learned: Set<Long>,
-    reviewStartingCorrectAnswers: Int = 3): MatchingBalanceEvent =
-    if (target == choice) MatchingBalanceEvent(target, choice, correctCredit = if (target in learned) 0 else 1)
+    reviewStartingCorrectAnswers: Int = 3, previouslyLearned: Set<Long> = emptySet()): MatchingBalanceEvent =
+    if (target == choice) MatchingBalanceEvent(target, choice, correctCredit = if (target in learned || target in previouslyLearned) 0 else 1)
     else MatchingBalanceEvent(target, choice, matchingErrorLoss(counts[target] ?: 0,target in learned,reviewStartingCorrectAnswers),
         matchingErrorLoss(counts[choice] ?: 0,choice in learned,reviewStartingCorrectAnswers))
+
+/** A word knocked out of the learned state in this chain gets no cycle credit until the chain ends. */
+internal fun CardScheduler.answerSequentialChoice(card: ScheduledCard, correct: Boolean, now: Long,
+    previouslyLearned: Boolean): ScheduledCard = when {
+    !correct -> answerMatchingError(card, now)
+    previouslyLearned && card.status == CardStatus.LEARNING -> card.copy(
+        totalPresentations = card.totalPresentations + 1, totalCorrect = card.totalCorrect + 1,
+        globalCorrectStreak = card.globalCorrectStreak + 1)
+    else -> answerPhraseMatching(card, true, now)
+}
 
 private data class SequentialCandidate(val card: HanziCard, val hanzi: String, val reading: String,
     val characters: Set<Char>, val gloss: MatchingGlossKey)
@@ -92,3 +102,27 @@ fun sequentialPhraseAvailable(words: List<String>, linked: List<HanziCard>, know
 fun sequentialPhraseSteps(words: List<String>, linked: List<HanziCard>, known: List<HanziCard>,
     random: Random = Random.Default): List<SequentialPhraseStep>? =
     SequentialPhraseCandidates(linked, known).steps(words, random)
+
+/** Drawing requires a complete stroke model for every character, not alternate answers. */
+internal fun drawnPhraseSteps(words: List<String>, linked: List<HanziCard>, known: List<HanziCard>,
+    writable: Set<String>): List<SequentialPhraseStep>? {
+    if (words.size < 2) return null
+    val byWord = (linked + known).groupBy { cardHanziKey(it.hanzi) }
+    return words.map { word ->
+        val target = byWord[word]?.firstOrNull() ?: return null
+        if (target.translation.isBlank() || target.pinyin.isBlank() || word.isEmpty() ||
+            word.any { it.toString() !in writable }) return null
+        SequentialPhraseStep(target, listOf(target))
+    }
+}
+
+internal const val DRAWING_CHAIN_HINT_AFTER_ERRORS = 3
+
+/** Only hints cost word credit; individual stroke retries are not word answers. */
+internal fun CardScheduler.answerDrawnPhraseWord(card: ScheduledCard, hints: Int, now: Long,
+    previouslyLearned: Boolean): ScheduledCard {
+    require(hints >= 0)
+    if (hints == 0) return answerSequentialChoice(card, true, now, previouslyLearned)
+    val failed = answerMatchingError(card, now)
+    return failed.copy(cycleCorrect = (failed.cycleCorrect - (hints - 1)).coerceAtLeast(0))
+}

@@ -111,9 +111,9 @@ class SentenceOrderTemplateUiInstrumentedTest {
                 if(rule.onAllNodesWithTag("sentence.steps.option.${cards.first().id}").fetchSemanticsNodes().isEmpty()) return
                 cards.forEachIndexed { index,card ->
                     rule.onNodeWithTag("sentence.steps.option.${card.id}").performClick()
+                    rule.waitUntil(20_000) { rule.onAllNodesWithTag("sentence.steps.next").fetchSemanticsNodes().isNotEmpty() }
+                    rule.onNodeWithTag("sentence.steps.next").performClick()
                     if(index<cards.lastIndex) {
-                        rule.waitUntil(20_000) { rule.onAllNodesWithTag("sentence.steps.next").fetchSemanticsNodes().isNotEmpty() }
-                        rule.onNodeWithTag("sentence.steps.next").performClick()
                         rule.waitUntil(20_000) { rule.onAllNodesWithTag("sentence.steps.option.${cards[index+1].id}").fetchSemanticsNodes().isNotEmpty() }
                     }
                 }
@@ -143,18 +143,18 @@ class SentenceOrderTemplateUiInstrumentedTest {
             rule.onAllNodesWithTag("sentence.steps.next").assertCountEquals(0)
             // The second consecutive success advances directly from four gaps to six.
             rule.waitUntil(20_000) { tokenTags().size == 6 }
-            // An error reduces six gaps to five, without inflating the phrase count.
+            // An error reduces six gaps to four, without inflating the phrase count.
             submit(false)
             rule.awaitExerciseSeries("0/1")
             val wordCounts = cards.map { correctAnswers(it.id) }
             rule.onNodeWithTag("training.next").performClick()
-            rule.waitUntil(20_000) { tokenTags().size == 5 }
+            rule.waitUntil(20_000) { tokenTags().size == 4 }
             assertEquals(wordCounts, cards.map { correctAnswers(it.id) })
             assertEquals(0, database.getSentenceOrderStreaks()[phraseId])
             // An immediate correction is practice, not another independent level success.
             submit()
             rule.onNodeWithTag("training.next").performClick()
-            rule.waitUntil(20_000) { tokenTags().size==5 }
+            rule.waitUntil(20_000) { tokenTags().size==4 }
             assertEquals(0,database.getSentenceOrderStreaks()[phraseId])
             assertEquals(wordCounts,cards.map { correctAnswers(it.id) })
             for (size in 5..6) {

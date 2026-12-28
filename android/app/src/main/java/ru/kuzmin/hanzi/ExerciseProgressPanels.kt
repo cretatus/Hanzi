@@ -18,7 +18,8 @@ internal fun HanziDatabase.headerAnswerStates(answer: HeaderAnswer?,config: Sche
     if(answer==null) return emptyMap<Long,ScheduledCard>() to emptyMap()
     val q=answer.question
     val ids=if(answer.correct && q.phrase!=null) {
-        if(q.type==ExerciseType.SENTENCE_ORDER) getSentenceOrderCreditedCardIds(q.phrase.id,checkNotNull(q.sentenceOrderTask).missingWords)
+        if(q.type==ExerciseType.SENTENCE_ORDER || q.type==ExerciseType.KEYBOARD_PHRASE && answer.phraseOnly) getSentenceOrderCreditedCardIds(q.phrase.id,checkNotNull(q.sentenceOrderTask).missingWords)
+        else if(q.type==ExerciseType.KEYBOARD_PHRASE) listOf(q.card.id)
         else q.phrase.linkedCardIds
     } else listOf(q.card.id)
     val confused=if(!answer.correct && q.phrase==null && answer.mode!=CardAnswerMode.CORRECTION)
@@ -28,13 +29,15 @@ internal fun HanziDatabase.headerAnswerStates(answer: HeaderAnswer?,config: Sche
     val after=before.mapValues { (id,original) ->
         val state=if(id==q.card.id) anchor ?: original else original
         when {
-            id==confused?.id -> confusedChoiceResult(state,config,now)
+            id==confused?.id -> confusedChoiceResult(state,config,now).let { result ->
+                if(result != state) result.withExerciseFailure(q.type) else result
+            }
             q.type==ExerciseType.WRITE_HANZI && answer.credit==-1 -> writingHintResult(state)
-            answer.voluntary -> scheduler.answerVoluntaryReview(state,answer.correct,now)
-            !answer.correct && (answer.phraseOnly || q.type==ExerciseType.SENTENCE_TRANSLATION) -> state
-            q.phrase==null && q.type!=ExerciseType.WRITE_HANZI ->
+            answer.voluntary -> scheduler.answerVoluntaryReview(scheduler.prepareExerciseAnswer(state,q.type,answer.correct),answer.correct,now)
+            !answer.correct && answer.phraseOnly -> state
+            (q.phrase==null || q.type==ExerciseType.KEYBOARD_PHRASE && !answer.phraseOnly) && q.type!=ExerciseType.WRITE_HANZI ->
                 calculateCardAnswer(scheduler,state,answer.correct,now,q.type,answer.credit,answer.mode)
-            else -> scheduler.answerPhraseMatching(state,answer.correct,now)
+            else -> scheduler.answerPhraseMatching(scheduler.prepareExerciseAnswer(state,q.type,answer.correct),answer.correct,now)
         }
     }
     return before to after
@@ -44,7 +47,9 @@ internal fun HanziDatabase.headerAnswerStates(answer: HeaderAnswer?,config: Sche
 internal fun rememberCardProgressPanel(db: HanziDatabase,question: TrainingQuestion,revision: Any?,
     config: SchedulerConfig,now: Long,answer: HeaderAnswer?=null): ProgressPanel {
     val policy=db.consolidationCache.masteryTypes[question.card.id]
-    val panel by produceState(LoadingProgressPanel,db,question.card.id,revision,answer,policy) {
+    // produceState keeps its previous value when its producer keys change.
+    // A different card must never inherit the preceding card's counter.
+    val panel by key(db,question.card.id) { produceState(LoadingProgressPanel,db,question.card.id,revision,answer,policy) {
         value=withContext(Dispatchers.IO) {
             val card=question.card
             val base=db.getScheduledCardsByIds(listOf(card.id)).firstOrNull() ?: ScheduledCard(card.id)
@@ -54,23 +59,27 @@ internal fun rememberCardProgressPanel(db: HanziDatabase,question: TrainingQuest
             val prepared=base.copy(practicePending=!mastery.complete,masteryComplete=mastery.complete)
             val after=db.headerAnswerStates(answer,config,now,prepared).second[card.id] ?: base
             val count=if(after.status==CardStatus.REVIEW_WAITING && after.nextReviewAt>now) config.correctAnswersPerCycle else after.cycleCorrect
-            val consolidating=after.cleanCycles>=3 && !mastery.complete
-            ProgressPanel(if(consolidating) "${mastery.earned}/${mastery.total}" else "$count","Статус карточки",
+            val consolidating=after.cleanCycles>=3 && !mastery.complete && after.exerciseDebts.isEmpty()
+            ProgressPanel(if(consolidating) "${mastery.earned}/${mastery.total}" else after.cycleCounterLabel(count),"Статус карточки",
                 buildString {
                     appendLine("${card.hanzi} · ${card.pinyin}");appendLine(card.translation);appendLine()
                     appendLine(if(after.status==CardStatus.REVIEW_WAITING && after.nextReviewAt>now)
                         "Выучена. До повторения: ${cardReviewTimer(after.nextReviewAt-now)}" else "В обучении / на повторении")
                     appendLine("Правильных в текущем цикле: $count / ${config.correctAnswersPerCycle}")
+                    if(after.exerciseDebts.isNotEmpty()) {
+                        appendLine("Долгов: ${after.exerciseDebts.size}")
+                        after.exerciseDebts.forEachIndexed { index, type -> appendLine("${index+1}. ${type.title}") }
+                    }
                     appendLine("Фактическая серия без ошибок: ${after.globalCorrectStreak}")
                     appendLine("Всего верных ответов: ${after.totalCorrect}; ошибок: ${after.totalErrors}")
                     appendLine("Освоение: ${mastery.earned} / ${mastery.total}")
                     appendLine("Новые и сложные упражнения постепенно включаются в обычную тренировку.")
                 },tag=if(consolidating) "training.mastery" else "training.wordCycleCounter",
                 mastery=MasteryDetailsRequest(db,card.id,mastery,preview),
-                learned=after.status==CardStatus.MASTERED ||
-                    (after.status==CardStatus.REVIEW_WAITING && after.nextReviewAt>now))
+                learned=after.exerciseDebts.isEmpty() && (after.status==CardStatus.MASTERED ||
+                    (after.status==CardStatus.REVIEW_WAITING && after.nextReviewAt>now)))
         }
-    }
+    } }
     return panel
 }
 
@@ -167,6 +176,12 @@ internal fun rememberPhraseStatusPanel(db: HanziDatabase,q: TrainingQuestion,rev
             val phrase=q.phrase
             if(phrase==null || q.sentenceOrderTask==null) EmptyStatusPanel else {
                 val words=q.sentenceOrderTask.words.size
+                if (q.type == ExerciseType.KEYBOARD_PHRASE) {
+                    val used = q.sentenceOrderTask.answerSize
+                    val next = answer?.let { nextKeyboardGapCount(used,words,it.correct) } ?: used
+                    return@withContext ProgressPanel("$next/$words", "Ввод пропущенных слов",
+                        "Пропусков в текущем упражнении: $used\nПропусков в следующем: $next\nВсего слов: $words")
+                }
                 val base=db.getSentenceOrderLevels()[phrase.id] ?: 0
                 val level=if(answer==null) base else sentenceOrderLevelAfterAnswer(q.sentenceOrderTask.difficultyLevel,words,
                     answer.correct,if(answer.correct) (db.getSentenceOrderStreaks()[phrase.id] ?: 0)+1 else 0)

@@ -2,7 +2,6 @@ package ru.kuzmin.hanzi
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -59,6 +59,7 @@ internal fun WordMatchingExercise(
     headerPanels: (@Composable (WordMatchingBoard,Int) -> ExercisePanels)? = null,
     heading: String? = null,
     reviewStartingCorrectAnswers: Int = minOf(3, (correctAnswersRequired - 1).coerceAtLeast(0)),
+    scheduledStates: Map<Long, ScheduledCard> = emptyMap(),
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -78,9 +79,9 @@ internal fun WordMatchingExercise(
     BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp).testTag("matching.screen")) {
         val screenHeight = maxHeight
         val wordWidth = (maxWidth - 8.dp) * 0.38f
-        val wordTextWidth = with(density) { (wordWidth - 8.dp - 22.dp).roundToPx().coerceAtLeast(1) }
         fun written(card: HanziCard) = card.hanzi.replace(Regex("(?<=\\p{IsHan})\\d+$"), "")
-        fun wordFont(card: HanziCard, family: FontFamily, baseSize: Float): Float {
+        fun wordFont(card: HanziCard, family: FontFamily, baseSize: Float, badgeSpace: Dp): Float {
+            val wordTextWidth = with(density) { (wordWidth - 8.dp - badgeSpace).roundToPx().coerceAtLeast(1) }
             val naturalWidth = measurer.measure(written(card), TextStyle(fontSize = baseSize.sp, fontFamily = family)).size.width.coerceAtLeast(1)
             return baseSize * minOf(1f, (wordTextWidth - 2).coerceAtLeast(1).toFloat() / naturalWidth)
         }
@@ -131,6 +132,7 @@ internal fun WordMatchingExercise(
         var savingPair by remember(board.wordOrder) { mutableStateOf<Pair<Long, Long>?>(null) }
         var savingCounts by remember(board.wordOrder) { mutableStateOf<Map<Long,Int>>(emptyMap()) }
         var savingLearned by remember(board.wordOrder) { mutableStateOf<Set<Long>>(emptySet()) }
+        var savingStates by remember(board.wordOrder) { mutableStateOf<Map<Long,ScheduledCard>>(emptyMap()) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(feedbackRevision) { if (wrong != null) { delay(650); wrong = null } }
         fun select(id: Long, word: Boolean) {
@@ -144,7 +146,8 @@ internal fun WordMatchingExercise(
             val before = working
             // Counts normally arrive with the board. During initial asynchronous
             // loading, read the selected cards before calculating their losses.
-            val extraStates = if (database != null && (a !in correctCounts || b !in correctCounts))
+            val extraStates = if (database != null && (a !in correctCounts || b !in correctCounts ||
+                    a !in scheduledStates || b !in scheduledStates))
                 database.getScheduledCardsByIds(listOf(a,b)) else emptyList()
             val counts = matchingCycleCorrectCounts(extraStates,correctAnswersRequired,
                 database?.consolidationNow() ?: System.currentTimeMillis(),reviewStartingCorrectAnswers) + correctCounts
@@ -152,6 +155,7 @@ internal fun WordMatchingExercise(
             val after = before.answerWithBalance(a, b, counts,learned,reviewStartingCorrectAnswers)
             savingCounts = counts
             savingLearned = learned
+            savingStates = scheduledStates + extraStates.associateBy { it.cardId }
             savingPair = a to b
             working = after
             if (a == b) { wrong = null; message = "✓" }
@@ -250,11 +254,21 @@ internal fun WordMatchingExercise(
                                 disabledContentColor = Color(0xFF487557)),
                         ) {
                             if (word) Box(Modifier.fillMaxSize()) {
-                                Column(Modifier.fillMaxSize().padding(end = 22.dp),
+                                val badgeVisible = working.distractorCount == 0 || matched || working.complete
+                                val label = pendingMatchingLabel(id,
+                                    if(savingPair != null) savingCounts else correctCounts,
+                                    if(savingPair != null) savingLearned else learnedIds,
+                                    correctAnswersRequired,savingPair,reviewStartingCorrectAnswers,
+                                    (if(savingPair != null) savingStates else scheduledStates)[id],
+                                    if(pinyinMode) ru.kuzmin.hanzi.data.ExerciseType.WORD_PINYIN_MATCH else ru.kuzmin.hanzi.data.ExerciseType.WORD_MATCH)
+                                val badgeStyle = TextStyle(fontSize = if (label.length <= 2) 10.sp else 9.sp)
+                                val badgeWidth = with(density) { maxOf(20.dp,measurer.measure(label,badgeStyle).size.width.toDp()+8.dp) }
+                                val badgeSpace = if(badgeVisible) badgeWidth+2.dp else 22.dp
+                                Column(Modifier.fillMaxSize().padding(end = badgeSpace),
                                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                     Text(styledHanzi(written(byId.getValue(id)), hanziFamily), maxLines = 1, softWrap = false,
                                         modifier = Modifier.testTag("matching.hanzi.$id").semantics { handwrittenHanziStyle = handwritten },
-                                        style = TextStyle(fontSize = wordFont(byId.getValue(id), hanziFamily, if (handwritten) 29f else 28f).sp,
+                                        style = TextStyle(fontSize = wordFont(byId.getValue(id), hanziFamily, if (handwritten) 29f else 28f, badgeSpace).sp,
                                             lineHeight = 30.sp, letterSpacing = 0.sp,
                                             platformStyle = PlatformTextStyle(includeFontPadding = false)))
                                     if (matched && !pinyinMode) BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -279,15 +293,11 @@ internal fun WordMatchingExercise(
                                             style = fittedStyle)
                                     }
                                 }
-                                if(working.distractorCount == 0 || matched || working.complete) Box(Modifier.align(Alignment.TopEnd).size(20.dp).testTag("matching.badge.$id").background(
-                                    if (id in learnedIds) Color(0xFFA5D6A7) else MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                                if(badgeVisible) Box(Modifier.align(Alignment.TopEnd).width(badgeWidth).height(20.dp).testTag("matching.badge.$id").background(
+                                    if (id in learnedIds) Color(0xFFA5D6A7) else MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)),
                                     contentAlignment = Alignment.Center) {
-                                    val count = ru.kuzmin.hanzi.training.pendingMatchingCount(id,
-                                        if(savingPair != null) savingCounts else correctCounts,
-                                        if(savingPair != null) savingLearned else learnedIds,
-                                        correctAnswersRequired,savingPair,reviewStartingCorrectAnswers).toString()
-                                    Text(count, modifier = Modifier.testTag("matching.count.$id"), maxLines = 1,
-                                        style = TextStyle(fontSize = if (count.length <= 2) 10.sp else 8.sp),
+                                    Text(label, modifier = Modifier.testTag("matching.count.$id"), maxLines = 1,
+                                        style = badgeStyle,
                                         color = if (id in learnedIds) Color(0xFF14532D) else MaterialTheme.colorScheme.onPrimaryContainer)
                                 }
                             } else if(pinyinMode && (matched || working.complete)) Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center) {
