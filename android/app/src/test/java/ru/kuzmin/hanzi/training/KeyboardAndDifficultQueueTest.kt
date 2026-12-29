@@ -31,11 +31,15 @@ class KeyboardAndDifficultQueueTest {
         q=q.correctionAnswered(2,true,false)
         assertTrue(q.corrections.isEmpty())
     }
-    @Test fun gridUnlockRequiresThreeConsecutiveSimpleToneAnswers() {
-        assertFalse(toneGridUnlocked(listOf(true,true)))
-        assertFalse(toneGridUnlocked(listOf(true,false,true,true)))
-        assertTrue(toneGridUnlocked(listOf(true,true,true)))
-        assertTrue(toneGridUnlocked(listOf(false,true,true,true)))
+    @Test fun difficultCardPausesImmediatelyAtLimit() {
+        val before = ScheduledCard(1,status=CardStatus.LEARNING,cycleCorrect=3,cycleErrors=4,totalErrors=9)
+        val after = before.copy(cycleErrors=5,totalErrors=10,exerciseDebts=listOf(ru.kuzmin.hanzi.data.ExerciseType.WRITE_HANZI))
+        val paused = ru.kuzmin.hanzi.data.pauseDifficultCard(before,after,1000,5,2)
+        assertEquals(7_201_000L,paused.difficultUntil)
+        assertEquals(0,paused.cycleCorrect)
+        assertTrue(paused.exerciseDebts.isEmpty())
+        assertEquals(10,paused.totalErrors)
+        assertEquals(after,ru.kuzmin.hanzi.data.pauseDifficultCard(before,after,1000,6,2))
     }
     @Test fun keyboardAnswersKeepToneAndUmlaut() {
         assertEquals(keyboardAnswerKey("nǐ hǎo",true), keyboardAnswerKey("nǐhǎo",true))
@@ -59,16 +63,33 @@ class KeyboardAndDifficultQueueTest {
         assertEquals(listOf(2L),scheduler.buildWorkingStack(listOf(paused,new),999).map { it.cardId })
         val returned = scheduler.buildWorkingStack(listOf(paused,new),1000,currentActiveIds=emptySet()).single()
         assertEquals(1L,returned.cardId)
-        assertEquals(3,returned.cycleCorrect)
-        assertEquals(debts,returned.exerciseDebts)
+        assertEquals(0,returned.cycleCorrect)
+        assertTrue(returned.exerciseDebts.isEmpty())
         assertEquals(0,returned.cycleErrors)
         assertEquals(12,returned.totalErrors)
         assertEquals(7_200_000L,returned.reviewIntervalMillis)
         assertEquals(0L,returned.difficultUntil)
         val local = scheduler.buildLocalWorkingStack(listOf(paused,new),setOf(1L),1000).single()
-        assertEquals(3,local.cycleCorrect)
-        assertEquals(debts,local.exerciseDebts)
+        assertEquals(0,local.cycleCorrect)
+        assertTrue(local.exerciseDebts.isEmpty())
         assertEquals(0,local.cycleErrors)
         assertEquals(0L,local.difficultUntil)
+    }
+
+    @Test fun keyboardLevelsGrowTheSameSuffixAndThenHideTemplate() {
+        val units = listOf("wǒ","xǐ","huan")
+        assertEquals(listOf("huan"),KeyboardWordTask(units,1,true).missing)
+        assertEquals(listOf("xǐ","huan"),KeyboardWordTask(units,2,true).missing)
+        assertTrue(KeyboardWordTask(units,4,true).advanced)
+        assertEquals(4,nextKeyboardWordLevel(3,3,true))
+        assertEquals(3,nextKeyboardWordLevel(4,3,false))
+        assertEquals(1,nextKeyboardWordLevel(1,3,false))
+    }
+
+    @Test fun wrongTonesCostOnePerSyllableButWrongLettersReset() {
+        val task = KeyboardWordTask(listOf("nǐ","hǎo"),2,true)
+        assertEquals(-2,keyboardWordCredit(task,WRONG_KEYBOARD_PREFIX+"nī | hào"))
+        assertEquals(-1,keyboardWordCredit(task,WRONG_KEYBOARD_PREFIX+"nǐ | hào"))
+        assertEquals(1,keyboardWordCredit(task,WRONG_KEYBOARD_PREFIX+"mǐ | hǎo"))
     }
 }

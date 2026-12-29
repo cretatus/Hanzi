@@ -15,17 +15,17 @@ class ExerciseDebtsTest {
         var card = answer(active,HANZI_TO_TONES,false)
         card = answer(card,PINYIN_TO_HANZI,false)
         card = answer(card,HANZI_TO_TONES,false)
-        assertEquals(listOf(HANZI_TO_TONES,PINYIN_TO_HANZI),card.exerciseDebts)
+        assertEquals(listOf(PINYIN_TO_HANZI,HANZI_TO_TONES),card.exerciseDebts)
         assertEquals("0 (2)",card.cycleCounterLabel(card.cycleCorrect))
         card = answer(card,HANZI_TO_TRANSLATION)
         assertEquals(2,card.exerciseDebts.size)
         assertNull(card.readyExerciseDebt(config))
         repeat(2) { card = answer(card,HANZI_TO_TRANSLATION) }
         assertEquals("3 (2)",card.cycleCounterLabel(card.cycleCorrect))
-        assertEquals(HANZI_TO_TONES,card.readyExerciseDebt(config))
+        assertEquals(PINYIN_TO_HANZI,card.readyExerciseDebt(config))
         card = answer(card,HANZI_TO_TRANSLATION)
         assertEquals("4 (2)",card.cycleCounterLabel(card.cycleCorrect))
-        assertEquals(HANZI_TO_TONES,card.readyExerciseDebt(config))
+        assertEquals(PINYIN_TO_HANZI,card.readyExerciseDebt(config))
         card = answer(card,TRANSLATION_TO_HANZI)
         assertEquals(2,card.exerciseDebts.size)
         card = answer(card,HANZI_TO_TONES)
@@ -35,6 +35,44 @@ class ExerciseDebtsTest {
         card = answer(card,PINYIN_TO_HANZI)
         assertEquals(CardStatus.REVIEW_WAITING,card.status)
         assertTrue(card.exerciseDebts.isEmpty())
+    }
+
+    @Test fun scenarioRequiresBothSpacedSuccessesAndGuidedPractice() {
+        val ids = listOf(1L, 2L)
+        val error = active.withExerciseFailure(HANZI_TO_TONES)
+        var q = DebtScenarios().sync(error,true)
+        assertEquals(DebtStage.CARD_SUCCESS,q.success(2,ids).head(ids)?.stage)
+        q=q.success(1,ids)
+        assertEquals(DebtStage.OTHER_BEFORE_GUIDED,q.success(1,ids).head(ids)?.stage)
+        q=q.success(2,ids)
+        assertEquals(DebtStage.GUIDED,q.head(ids)?.stage)
+        q=q.guided(1,ids)
+        assertEquals(DebtStage.OTHER_AFTER_GUIDED,q.success(1,ids).head(ids)?.stage)
+        q=q.success(2,ids)
+        assertEquals(DebtStage.REPAIR,q.head(ids)?.stage)
+        assertNull(q.sync(error.copy(exerciseDebts=emptyList()),false).head(ids))
+    }
+
+    @Test fun groupSuccessAdvancesExactlyOneMilestoneAndChainUsesIndividualDebt() {
+        val ids = listOf(1L,2L)
+        val card = active.withExerciseFailure(SENTENCE_STEPS)
+        assertEquals(listOf(HANZI_TO_TRANSLATION),card.exerciseDebts)
+        val q = DebtScenarios().sync(card,true)
+        val one = q.success(setOf(1L,2L),ids)
+        assertEquals(DebtStage.OTHER_BEFORE_GUIDED,one.head(ids)?.stage)
+        assertEquals(DebtStage.GUIDED,one.success(setOf(1L,2L),ids).head(ids)?.stage)
+        assertEquals(HANZI_TO_TONE_GRID,guidedPracticePreference(HANZI_TO_TONES).first())
+        assertEquals(WRITE_HANZI,guidedPracticePreference(WRITE_HANZI).first())
+    }
+
+    @Test fun repeatedFailureMovesToEndAndResetsScenario() {
+        val ids = listOf(1L,2L)
+        val first = active.withExerciseFailure(HANZI_TO_TONES)
+        val second = active.copy(cardId=2).withExerciseFailure(WRITE_HANZI)
+        val q = DebtScenarios().sync(first,true).success(1,ids).sync(second,true).sync(first,true)
+        assertEquals(listOf(2L,1L),q.entries.map { it.cardId })
+        assertEquals(DebtStage.CARD_SUCCESS,q.entries.last().stage)
+        assertEquals(1,q.sync(first.copy(difficultUntil=100),false).entries.size)
     }
 
     @Test fun successDuringNaturalRotationClosesAnyMatchingDebtBeforeThreshold() {

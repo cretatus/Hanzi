@@ -45,7 +45,7 @@ internal fun makeQuestion(
         return TrainingQuestion(card, type, card.hanzi, card.pinyin, toneOptions(card.pinyin))
     }
     if (type == ExerciseType.HANZI_COMPONENTS) {
-        componentAssemblyQuestion(card, componentParts)?.let { return it }
+        componentAssemblyQuestion(card, componentParts, rotationCards)?.let { return it }
         return makeQuestion(card, rotationCards, sameSetCards, allTrainingCards, ExerciseType.HANZI_TO_TRANSLATION)
     }
     if (type == ExerciseType.WORD_ASSEMBLY) {

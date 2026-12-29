@@ -32,6 +32,7 @@ class HanziDatabase(
     private val clock: TrainingClock = SystemTrainingClock,
 ) : SQLiteOpenHelper(appContext, "hanzi.db", null, 59) {
     internal val consolidationCache = ConsolidationCache()
+    internal var debtScenarioActiveIds: Set<Long> = emptySet()
     internal val consolidationContext get() = appContext
     internal fun consolidationNow() = clock.nowMillis()
     companion object {
@@ -1307,10 +1308,17 @@ class HanziDatabase(
     ): List<DictionaryPhrase> {
         val arguments = mutableListOf<String>()
         val scopes = mutableListOf<String>()
+        if (linkedToSet) {
+            if (userTextsOnly) {
+                scopes += "p.set_id = ?"
+                arguments += checkNotNull(setId).toString()
+            } else scopes += "1 = 1"
+        } else {
         if (!userTextsOnly) scopes += "p.set_id IN (SELECT id FROM card_sets WHERE is_read_only = 1)"
         if (setId != null) {
             scopes += "(p.set_id = ? AND p.set_id IN (SELECT id FROM card_sets WHERE is_read_only = 0))"
             arguments += setId.toString()
+        }
         }
         if (scopes.isEmpty()) return emptyList()
         val conditions = mutableListOf("(${scopes.joinToString(" OR ")})")
@@ -1781,8 +1789,7 @@ class HanziDatabase(
         JOIN card_sets phrase_set ON phrase_set.id = phrase.set_id
         LEFT JOIN card_progress p ON p.card_id = c.id
         LEFT JOIN card_translations ct ON ct.card_id = c.id AND ct.language_code = ?
-        WHERE (phrase_set.is_read_only = 1 OR phrase.set_id = ?)
-          AND (CAST(? AS INTEGER) = 0 OR phrase_set.is_read_only = 0)
+        WHERE (phrase.set_id = ? OR CAST(? AS INTEGER) = 0)
           AND ${studyWordSql("c")}
         ORDER BY c.id
     """.trimIndent(), arrayOf(setId.toString(), languageCode, setId.toString(), if (userTextsOnly) "1" else "0")).use { cursor ->
@@ -1820,7 +1827,7 @@ class HanziDatabase(
         }
     }
 
-    /** Shared bundled phrases and this dictionary's own user phrases, linked to its cards. */
+    /** Phrases linked to cards of the selected dictionary; optionally restricted to its own phrases. */
     fun getPhraseTrainingPhrases(
         setId: Long,
         languageCode: String = AppLanguage.RUSSIAN.code,
@@ -2539,6 +2546,7 @@ class HanziDatabase(
             db.delete("application_settings", "key = 'study:first-learning-writing'", null)
             db.delete("application_settings", "key LIKE 'study:guided-writing:%'", null)
             db.delete("application_settings", "key LIKE 'study:keyboard-phrase-last:%'", null)
+            db.delete("application_settings", "key LIKE 'study:keyboard-word:%' OR key LIKE 'study:tone-syllables:%' OR key LIKE 'study:tone-grid-level:%' OR key LIKE 'study:debt-phrase:%' OR key = ?", arrayOf(DEBT_SCENARIO_SETTINGS_KEY))
             db.delete("phrase_card_training_progress", null, null)
             db.delete("successful_review_events", null, null)
             db.setTransactionSuccessful()
@@ -2786,6 +2794,8 @@ class HanziDatabase(
                 phraseIds[row.getLong("phrase_id")]?.let { row.put("phrase_id", it) }
             }
             insertRows(db, "application_settings", tables.getJSONArray("application_settings")) { row ->
+                if (row.optString("key") == DEBT_SCENARIO_SETTINGS_KEY)
+                    row.put("value",remapDebtScenarios(row.getString("value"),::mapCardId))
                 if (row.optString("key") == DEFERRED_DRILL_KEY) {
                     val queue = parseDeferredDrillQueue(row.getString("value"))
                     fun remap(items: List<ru.kuzmin.hanzi.training.DeferredDrillItem>) = items.mapNotNull { item ->
@@ -3243,6 +3253,20 @@ class HanziDatabase(
     fun getPhraseMatchingPreferredIds(cardIds: Collection<Long>): Set<Long> =
         getLatestNonMatchingAnswerIds(cardIds, requireCorrect = false)
 
+    /** Cards with no successful answer are eligible; only the last successful type matters. */
+    fun getPhraseMatchingExcludedIds(cardIds: Collection<Long>): Set<Long> = cardIds.distinct().chunked(900)
+        .flatMap { ids ->
+            readableDatabase.rawQuery("""
+                SELECT a.card_id FROM training_answers a
+                JOIN (SELECT MAX(id) AS last_id FROM training_answers
+                      WHERE is_correct=1 AND card_id IN (${ids.joinToString(",") { "?" }}) GROUP BY card_id) last_answer
+                    ON a.id=last_answer.last_id
+                WHERE a.exercise_type IN ('WORD_MATCH', 'WORD_PINYIN_MATCH')
+            """.trimIndent(), ids.map(Long::toString).toTypedArray()).use { c ->
+                buildList { while (c.moveToNext()) add(c.getLong(0)) }
+            }
+        }.toSet()
+
     private fun getLatestNonMatchingAnswerIds(cardIds: Collection<Long>, requireCorrect: Boolean): Set<Long> = cardIds.distinct().chunked(900)
         .flatMap { ids ->
             readableDatabase.rawQuery("""
@@ -3276,6 +3300,10 @@ class HanziDatabase(
             "attempt_key" to attemptKey,
         ))
         consolidationCache.masteries.remove(cardId)
+        if (exerciseType == ExerciseType.KEYBOARD_HANZI.name || exerciseType == ExerciseType.KEYBOARD_PINYIN.name)
+            recordKeyboardWordLevel(cardId,ExerciseType.valueOf(exerciseType),correct)
+        if (correct && ExerciseType.entries.firstOrNull { it.name == exerciseType }?.let { !ru.kuzmin.hanzi.training.groupedDebtEvent(it) } == true)
+            recordDebtScenarioSuccess(cardId)
         if (!correct) {
             val queue = loadDeferredDrillQueue()
             if (cardId !in queue.stackFailures) saveDeferredDrillQueue(queue.includeStackFailure(cardId))
@@ -3301,7 +3329,8 @@ class HanziDatabase(
             // An incorrect matching pair always penalizes both selected cards, including decoys.
             val penalizeBoth = !correct && (exerciseType.isWordMatching() || exerciseType == ExerciseType.SENTENCE_STEPS)
             val updated = old.map { previous ->
-                val resumed = if (correct && previous.difficultUntil > 0) previous.copy(difficultUntil = 0) else previous
+                if (previous.difficultUntil > now) return@map previous
+                val resumed = ru.kuzmin.hanzi.training.resumeDifficultCard(previous,now)
                 val after = cardMastery(previous.cardId, exerciseType to correct)
                 val debtType = if (exerciseType.isSequential && !correct && previous.cardId != left)
                     ExerciseType.HANZI_TO_TRANSLATION else exerciseType
@@ -3309,10 +3338,11 @@ class HanziDatabase(
                     scheduler.prepareExerciseAnswer(resumed,debtType,false) else resumed
                 val prepared = debtState.copy(masteryComplete=after.complete,
                     practicePending = !after.complete || !previous.writingComplete)
-                if (exerciseType == ExerciseType.SENTENCE_STEPS) scheduler.answerSequentialChoice(prepared, correct, now, previous.cardId in previouslyLearned)
+                val result = if (exerciseType == ExerciseType.SENTENCE_STEPS) scheduler.answerSequentialChoice(prepared, correct, now, previous.cardId in previouslyLearned)
                 else if (!correct) scheduler.answerMatchingError(prepared, now)
                 else if (allowLearned) scheduler.answerPhraseMatching(prepared, true, now)
                 else scheduler.answer(prepared, correct, now)
+                pauseDifficultAfterError(previous,result,now)
             }
             saveScheduledCards(updated)
             val key = "match-" + java.util.UUID.randomUUID().toString()

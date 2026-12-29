@@ -161,6 +161,10 @@ data class TrainingQuestion(
     /** Exact source of each ordinary choice, including fallback distractors. */
     val optionCards: Map<String, HanziCard> = emptyMap(),
     val sequentialSteps: List<SequentialPhraseStep> = emptyList(),
+    val keyboardWordTask: ru.kuzmin.hanzi.training.KeyboardWordTask? = null,
+    val toneSyllableIndex: Int? = null,
+    val toneGridLevel: Int = 0,
+    val guidedToneGrid: Boolean = false,
 )
 
 data class SequentialPhraseStep(val target: HanziCard, val options: List<HanziCard>)

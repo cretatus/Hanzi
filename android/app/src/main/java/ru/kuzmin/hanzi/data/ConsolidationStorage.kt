@@ -157,8 +157,10 @@ internal fun HanziDatabase.answerIndividual(scheduler: CardScheduler, card: Sche
     val after = cardMastery(card.cardId, type to correct)
     val prepared = prepareConsolidation(card).copy(masteryComplete = after.complete,
         practicePending = !after.complete || consolidationPlan(card.cardId,false).writing.isNotEmpty())
-    return scheduler.answerConsolidation(
+    val updated = scheduler.answerConsolidation(
         scheduler.prepareExerciseAnswer(prepared,type,correct),correct,now,
-        before.complete || type in before.unfinishedTypes || type == ExerciseType.WRITE_HANZI || type == ExerciseType.SENTENCE_ORDER,credit)
+        before.complete || type in before.unfinishedTypes || type == ExerciseType.WRITE_HANZI || type == ExerciseType.SENTENCE_ORDER,credit.coerceAtLeast(1))
         .copy(reviewFirstPending = false)
+    return if (!correct && type == ExerciseType.KEYBOARD_PINYIN && credit < 0 && card.status == CardStatus.LEARNING)
+        updated.copy(cycleCorrect=(card.cycleCorrect+credit).coerceAtLeast(0)) else updated
 }

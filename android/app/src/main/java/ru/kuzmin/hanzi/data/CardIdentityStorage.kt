@@ -187,6 +187,11 @@ private fun mergeCardRows(db: SQLiteDatabase, keep: Long, old: Long) {
 }
 
 private fun remapMergedTrainingSession(db: SQLiteDatabase, replacements: Map<Long, Long>) {
+    db.rawQuery("SELECT value FROM application_settings WHERE key=?", arrayOf(DEBT_SCENARIO_SETTINGS_KEY)).use { cursor ->
+        if (cursor.moveToFirst()) db.update("application_settings",ContentValues().apply {
+            put("value",remapDebtScenarios(cursor.getString(0)) { replacements[it] ?: it })
+        },"key=?",arrayOf(DEBT_SCENARIO_SETTINGS_KEY))
+    }
     db.rawQuery("SELECT value FROM application_settings WHERE key=?", arrayOf(DEFERRED_DRILL_KEY)).use { cursor ->
         if (cursor.moveToFirst()) {
             val queue = parseDeferredDrillQueue(cursor.getString(0))

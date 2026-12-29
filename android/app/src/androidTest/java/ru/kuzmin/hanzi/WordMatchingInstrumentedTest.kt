@@ -9,7 +9,7 @@ import ru.kuzmin.hanzi.training.*
 import java.security.MessageDigest
 
 class WordMatchingInstrumentedTest {
-    @Test fun correctMatchingResumesPostponedCardAndPersistsCredit() {
+    @Test fun correctMatchingDoesNotResumePostponedCardBeforeTimer() {
         val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
         val sql = db.writableDatabase
         sql.beginTransaction()
@@ -19,13 +19,12 @@ class WordMatchingInstrumentedTest {
             val now = System.currentTimeMillis()
             for (type in listOf(ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH, ExerciseType.SENTENCE_STEPS)) {
                 val before = db.getScheduledCardsByIds(listOf(id)).single()
-                db.saveScheduledCards(listOf(before.copy(status = CardStatus.LEARNING, cycleCorrect = 1,
+                db.saveScheduledCards(listOf(before.copy(status = CardStatus.LEARNING, cycleCorrect = 0,
                     difficultUntil = now + 3_600_000L, repairPending = false)))
                 val updated = db.recordWordMatchingPair(id, id, CardScheduler(), now, allowLearned = true, exerciseType = type).single()
-                assertEquals(2, updated.cycleCorrect)
-                assertEquals(0L, updated.difficultUntil)
-                assertEquals(2, db.getScheduledCardsByIds(listOf(id)).single().cycleCorrect)
-                assertTrue(db.getCardLearningDetails(id).exerciseStats.any { it.exerciseType == type.name && it.correct > 0 })
+                assertEquals(0, updated.cycleCorrect)
+                assertEquals(now+3_600_000L, updated.difficultUntil)
+                assertEquals(0, db.getScheduledCardsByIds(listOf(id)).single().cycleCorrect)
             }
         } finally { sql.endTransaction(); db.close() }
     }

@@ -108,6 +108,8 @@ internal fun HanziDatabase.writeScheduledCards(cards: Collection<ScheduledCard>)
     val db = writableDatabase
     db.beginTransaction()
     try {
+        var originalScenarios: DebtScenarios? = null
+        var scenarios: DebtScenarios? = null
         cards.forEach { incoming ->
             val card = incoming.withAnnualReview(consolidationNow())
             val previous = db.rawQuery(
@@ -117,6 +119,13 @@ internal fun HanziDatabase.writeScheduledCards(cards: Collection<ScheduledCard>)
                 if (cursor.moveToFirst()) StoredScheduleSummary(cursor.getString(0), cursor.getInt(1), cursor.getInt(2), cursor.getLong(3), cursor.getLong(4), cursor.getInt(5), cursor.getInt(6)!=0, cursor.getLong(7), cursor.getString(8).isNotBlank()) else null
             }
             val now = consolidationNow()
+            if (card.exerciseDebts.isNotEmpty() || previous?.hadExerciseDebts == true) {
+                if (scenarios == null) {
+                    originalScenarios = loadDebtScenarios()
+                    scenarios = originalScenarios
+                }
+                scenarios = checkNotNull(scenarios).sync(card, card.totalErrors > (previous?.errors ?: 0))
+            }
             if (previous?.first == CardStatus.NEW.name && card.status == CardStatus.LEARNING) {
                 // A returned card can enter the stack again, but is not a
                 // new word for the learner a second time.
@@ -173,6 +182,7 @@ internal fun HanziDatabase.writeScheduledCards(cards: Collection<ScheduledCard>)
                 "repair_pending" to if (card.status == CardStatus.LEARNING && card.difficultUntil == 0L && (card.repairPending || previous?.repairPending == true || (previous != null && card.totalErrors > previous.errors && card.cycleErrors >= 2))) 1 else 0,
             ), SQLiteDatabase.CONFLICT_REPLACE)
         }
+        scenarios?.takeIf { it != originalScenarios }?.let { saveDebtScenarios(it) }
         db.setTransactionSuccessful()
     } finally {
         db.endTransaction()

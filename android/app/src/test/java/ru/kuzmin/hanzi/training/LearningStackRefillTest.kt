@@ -44,7 +44,8 @@ class LearningStackRefillTest {
         assertEquals(11,fourth.totalCorrect)
         assertEquals(CardStatus.LEARNING,fourth.status)
         assertEquals(fourth,phraseDistractorSuccess(fourth,config,now))
-        assertEquals(4,phraseDistractorSuccess(third.copy(cycleCorrect=7),config,now).cycleCorrect)
+        // A capped bonus cannot reduce progress already earned while debts remain.
+        assertEquals(7,phraseDistractorSuccess(third.copy(cycleCorrect=7),config,now).cycleCorrect)
         assertEquals(6,phraseDistractorSuccess(third.copy(cycleCorrect=5),
             config.copy(correctAnswersPerCycle=7),now).cycleCorrect)
         assertEquals(ScheduledCard(9),phraseDistractorSuccess(ScheduledCard(9),config,now))

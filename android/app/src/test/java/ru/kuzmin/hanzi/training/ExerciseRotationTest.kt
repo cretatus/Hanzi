@@ -5,6 +5,15 @@ import org.junit.Test
 import ru.kuzmin.hanzi.data.ExerciseType
 
 class ExerciseRotationTest {
+    @Test fun phraseRequiresAnIndividualExerciseAfterGroupWork() {
+        assertTrue(phraseAllowedAfter(null))
+        assertTrue(phraseAllowedAfter(ExerciseType.HANZI_TO_TRANSLATION))
+        assertFalse(phraseAllowedAfter(ExerciseType.WORD_MATCH))
+        assertFalse(phraseAllowedAfter(ExerciseType.WORD_PINYIN_MATCH))
+        assertFalse(phraseAllowedAfter(ExerciseType.SENTENCE_ORDER))
+        assertFalse(phraseAllowedAfter(ExerciseType.SENTENCE_STEPS))
+        assertFalse(phraseAllowedAfter(ExerciseType.KEYBOARD_PHRASE))
+    }
     private val tones = ExerciseType.HANZI_TO_TONES
     private val meaning = ExerciseType.HANZI_TO_TRANSLATION
     private val pinyin = ExerciseType.HANZI_TO_PINYIN

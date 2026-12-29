@@ -11,6 +11,19 @@ internal data class ToneSyllable(val plain: String, val correctTone: Int) {
     }
 }
 
+internal data class ToneSyllableProgress(val lastSeen: Long = 0, val successful: Boolean = false)
+
+internal fun nextToneSyllable(history: List<ToneSyllableProgress>): Int? = history.indices
+    .minWithOrNull(compareBy<Int> { history[it].successful }.thenBy { history[it].lastSeen }.thenBy { it })
+
+internal fun toneCoverageComplete(history: List<ToneSyllableProgress>): Boolean =
+    history.isNotEmpty() && history.all { it.successful }
+
+internal fun singleToneOptions(syllables: List<ToneSyllable>, index: Int, random: Random = Random.Default): List<String> =
+    (0..4).map { tone -> syllables.mapIndexed { i,s -> s.marked(if(i==index) tone else s.correctTone) }.joinToString(" ") }.distinct().shuffled(random)
+
+internal fun nextToneGridLevel(current: Int, correct: Boolean): Int = if (correct) 2 else 1
+
 /** Tone keys act on the preceding syllable, not on all text in the field. */
 internal fun applyKeyboardTone(text: String, tone: Int): String {
     val end = text.length
@@ -78,7 +91,7 @@ internal fun toneOptions(pinyin: String): List<String> {
     val markedToneIndices = correct.indices.filter { index -> toneOf(correct[index]) in 1..4 }
     // One exercise checks one particular syllable.  Mixing changed syllables
     // between buttons makes the learner compare different things at once.
-    val index = markedToneIndices.random()
+    val index = markedToneIndices.randomOrNull() ?: return (0..4).map { applyKeyboardTone(correct,it) }.distinct().shuffled()
     val character = correct[index]
     val distractors = (1..4).map { shift ->
         val replacementTone = (toneOf(character)!! + shift) % 5
@@ -93,10 +106,7 @@ internal fun toneOptions(pinyin: String): List<String> {
  * as `ǹg` are too exceptional for this exercise.
  */
 internal fun canBuildToneExercise(pinyin: String): Boolean =
-    pinyin.any { character ->
-        plainPinyinLetter(character) in setOf('a', 'e', 'i', 'o', 'u', 'ü') &&
-            toneOf(character) in 1..4
-    } && toneOptions(pinyin).size == 5
+    '/' !in pinyin && pinyin.any { plainPinyinLetter(it) in "aeiouü" } && toneOptions(pinyin).size == 5
 
 /** Only consecutive successful single-syllable tone choices unlock the grid. */
 internal fun toneGridUnlocked(history: List<Boolean>): Boolean = history.windowed(3).any { it.all { correct -> correct } }

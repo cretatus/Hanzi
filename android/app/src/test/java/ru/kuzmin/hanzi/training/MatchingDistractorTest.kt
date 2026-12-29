@@ -16,14 +16,14 @@ class MatchingDistractorTest {
         val left=board.leftOrder.first { it !in board.wordOrder }
         val right=board.rightOrder.first { it !in board.wordOrder }
         board=board.answerWithBalance(left,right,mapOf(left to 4,right to 3))
-        assertEquals(-7,board.balance)
+        assertEquals(-2,board.balance)
         assertFalse(board.complete)
         board=board.answerWithBalance(1,right,mapOf(1L to 3,right to 0))
-        assertEquals(-10,board.balance)
+        assertEquals(-3,board.balance)
         for(id in 1L..6L) board=board.answerWithBalance(id,id,emptyMap())
         assertTrue(board.complete)
         assertFalse(board.accepts(left,right))
-        assertEquals(-4,board.balance)
+        assertEquals(3,board.balance)
         assertTrue(board.remap { it+100 }!!.valid())
     }
     @Test fun sevenDistractorsStillHaveExactlyEightRows() {

@@ -8,6 +8,22 @@ import ru.kuzmin.hanzi.data.*
 import ru.kuzmin.hanzi.training.*
 
 class PhraseMatchingInstrumentedTest {
+    @Test fun fillerEligibilityUsesLastSuccessfulAnswerNotLastAttempt() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            val set = db.createSet("Filler latest success", "")
+            val a = db.addCard(set,"测试甲","jiǎ","первый","")
+            val b = db.addCard(set,"测试乙","yǐ","второй","")
+            val c = db.addCard(set,"测试丙","bǐng","третий","")
+            db.recordAnswer(a,true,exerciseType=ExerciseType.WORD_MATCH.name)
+            db.recordAnswer(a,false,exerciseType=ExerciseType.HANZI_TO_TRANSLATION.name)
+            db.recordAnswer(b,true,exerciseType=ExerciseType.WORD_PINYIN_MATCH.name)
+            db.recordAnswer(b,true,exerciseType=ExerciseType.HANZI_TO_TRANSLATION.name)
+            assertEquals(setOf(a), db.getPhraseMatchingExcludedIds(listOf(a,b,c)))
+        } finally { sql.endTransaction(); db.close() }
+    }
     @Test fun wordDrillSettingAndSessionKeepRequiredWordsAndRepeatedDrillIds() {
         val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
         val sql = db.writableDatabase

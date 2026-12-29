@@ -2,6 +2,12 @@ package ru.kuzmin.hanzi
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -15,6 +21,10 @@ import ru.kuzmin.hanzi.training.*
 
 @Composable
 internal fun KeyboardAnswerField(question: TrainingQuestion, checked: String?, onAnswer: (String)->Unit) {
+    question.keyboardWordTask?.let {
+        KeyboardWordAnswerField(question,it,checked,onAnswer)
+        return
+    }
     val pinyin = question.type == ExerciseType.KEYBOARD_PINYIN
     val task = question.sentenceOrderTask.takeIf { question.type == ExerciseType.KEYBOARD_PHRASE }
     val expected = task?.let { t -> t.missingIndices.sorted().map { t.words[it] } } ?: listOf(question.correctAnswer)
@@ -43,5 +53,43 @@ internal fun KeyboardAnswerField(question: TrainingQuestion, checked: String?, o
             onAnswer(if(correct) question.correctAnswer else inputs.joinToString(" | "))
         },enabled = inputs.all(String::isNotBlank),modifier = Modifier.fillMaxWidth()) { Text("Проверить") }
         else Text("Правильный ответ: ${expected.joinToString(" · ")}")
+    }
+}
+
+@Composable
+private fun KeyboardWordAnswerField(question: TrainingQuestion, task: KeyboardWordTask, checked: String?, onAnswer: (String)->Unit) {
+    var inputs by remember(question) { mutableStateOf(List(task.expected.size) { "" }) }
+    var active by remember(question) { mutableIntStateOf(0) }
+    val focus = LocalFocusManager.current
+    fun change(index: Int, value: String) { inputs = inputs.toMutableList().also { it[index] = value } }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (task.pinyin) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                task.visible.forEach { syllable -> Text(syllable,Modifier.weight(1f),fontSize=14.sp,textAlign=TextAlign.Center) }
+                inputs.forEachIndexed { index, value ->
+                    BasicTextField(value,{ change(index,it) },Modifier.weight(1f).height(44.dp)
+                        .border(1.dp,if(active==index && checked==null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,RoundedCornerShape(6.dp))
+                        .onFocusChanged { if(it.isFocused) active=index },
+                        enabled=checked==null,singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Ascii),
+                        textStyle=MaterialTheme.typography.bodyMedium.copy(fontSize=14.sp,textAlign=TextAlign.Center,color=MaterialTheme.colorScheme.onSurface),
+                        decorationBox={ inner -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { inner() } })
+                }
+            }
+            if (checked == null) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                listOf(1,2,3,4,0).forEach { tone -> OutlinedButton(onClick={ change(active,applyKeyboardTone(inputs[active],tone)) },
+                    modifier=Modifier.weight(1f),contentPadding=PaddingValues(0.dp)) {
+                    Text(listOf("5","1 ˉ","2 ˊ","3 ˇ","4 ˋ")[tone])
+                } }
+            }
+        } else {
+            if (!task.advanced) Text(task.visible.joinToString("") + "□".repeat(task.missing.size),fontSize=32.sp)
+            OutlinedTextField(inputs[0],{ change(0,it) },Modifier.fillMaxWidth(),enabled=checked==null,singleLine=true)
+        }
+        if (checked == null) Button(onClick={
+            focus.clearFocus()
+            val ok = task.expected.zip(inputs).all { (a,b) -> keyboardAnswerKey(a,task.pinyin)==keyboardAnswerKey(b,task.pinyin) }
+            onAnswer(if(ok) question.correctAnswer else WRONG_KEYBOARD_PREFIX+inputs.joinToString(" | "))
+        },enabled=inputs.all(String::isNotBlank),modifier=Modifier.fillMaxWidth()) { Text("Проверить") }
+        else Text("Правильный ответ: ${task.units.joinToString(if(task.pinyin) " " else "")}")
     }
 }

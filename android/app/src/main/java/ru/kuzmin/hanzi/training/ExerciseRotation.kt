@@ -14,6 +14,10 @@ data class RotationAnswer(
 
 data class RotationDecision(val type: ExerciseType, val reason: String)
 
+/** A phrase is allowed after an individual exercise, or at session start. */
+fun phraseAllowedAfter(previous: ExerciseType?): Boolean = previous == null ||
+    !(previous.descriptor.contextual || previous == ExerciseType.KEYBOARD_PHRASE || previous.isWordMatching())
+
 data class RotationEvent(val id: Long, val type: String, val attemptKey: String)
 data class RotationOrdinals(val byId: Map<Long, Long>, val current: Long)
 

@@ -53,7 +53,7 @@ internal fun HanziDatabase.cardMastery(cardId: Long, pendingAnswer: Pair<Exercis
         ExerciseType.AUDIO_TO_HANZI, ExerciseType.AUDIO_TO_TRANSLATION,
         ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH,
     )
-    if (canBuildToneExercise(card.pinyin)) {
+    if (ru.kuzmin.hanzi.canBuildToneGrid(card,consolidationContext)) {
         types += ExerciseType.HANZI_TO_TONES
         if (toneGridUnlocked(cardId) && ru.kuzmin.hanzi.canBuildToneGrid(card,consolidationContext)) types += ExerciseType.HANZI_TO_TONE_GRID
     }

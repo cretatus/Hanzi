@@ -5,13 +5,14 @@ import ru.kuzmin.hanzi.data.ExerciseType
 /** Matching is repaired by demonstrating the corresponding individual skill. */
 internal fun debtExercise(type: ExerciseType): ExerciseType = when (type) {
     ExerciseType.WORD_MATCH -> ExerciseType.HANZI_TO_TRANSLATION
+    ExerciseType.SENTENCE_STEPS -> ExerciseType.HANZI_TO_TRANSLATION
     ExerciseType.WORD_PINYIN_MATCH -> ExerciseType.HANZI_TO_PINYIN
     else -> type
 }
 
 internal fun ScheduledCard.withExerciseFailure(type: ExerciseType): ScheduledCard {
     val debt = debtExercise(type)
-    return if (debt in exerciseDebts) this else copy(exerciseDebts = exerciseDebts + debt)
+    return copy(exerciseDebts = exerciseDebts.filterNot { it == debt } + debt)
 }
 
 internal fun ScheduledCard.readyExerciseDebt(config: SchedulerConfig): ExerciseType? =
@@ -22,10 +23,67 @@ internal fun ScheduledCard.readyExerciseDebt(config: SchedulerConfig): ExerciseT
 internal fun encodeExerciseDebts(debts: List<ExerciseType>): String = debts.distinct().joinToString(",") { it.name }
 
 internal fun decodeExerciseDebts(raw: String?): List<ExerciseType> =
-    raw.orEmpty().split(',').mapNotNull { name -> ExerciseType.entries.firstOrNull { it.name == name } }.distinct()
+    raw.orEmpty().split(',').mapNotNull { name -> ExerciseType.entries.firstOrNull { it.name == name } }.map(::debtExercise).distinct()
 
 internal fun ScheduledCard.cycleCounterLabel(count: Int): String =
     if (exerciseDebts.isEmpty()) count.toString() else "$count (${exerciseDebts.size})"
+
+internal enum class DebtStage { CARD_SUCCESS, OTHER_BEFORE_GUIDED, GUIDED, OTHER_AFTER_GUIDED, REPAIR }
+
+internal data class DebtScenario(val cardId: Long, val type: ExerciseType, val stage: DebtStage = DebtStage.CARD_SUCCESS)
+
+internal data class DebtScenarios(val entries: List<DebtScenario> = emptyList()) {
+    fun head(active: Collection<Long>) = entries.firstOrNull { it.cardId in active }
+
+    fun sync(card: ScheduledCard, failed: Boolean): DebtScenarios {
+        val debts = if (card.difficultUntil > 0) emptyList() else card.exerciseDebts
+        var next = entries.filter { it.cardId != card.cardId || it.type in debts }
+        debts.forEach { type ->
+            if (next.none { it.cardId == card.cardId && it.type == type }) next += DebtScenario(card.cardId, type)
+        }
+        if (failed && debts.isNotEmpty()) {
+            val type = debts.last()
+            next = next.filterNot { it.cardId == card.cardId && it.type == type } + DebtScenario(card.cardId, type)
+        }
+        return copy(entries = next)
+    }
+
+    fun success(cardId: Long, active: Collection<Long>): DebtScenarios = success(setOf(cardId),active)
+
+    /** A complete exercise is one event, even when it verifies multiple words. */
+    fun success(cardIds: Set<Long>, active: Collection<Long>): DebtScenarios {
+        val first = head(active) ?: return this
+        val next = when {
+            first.stage == DebtStage.CARD_SUCCESS && first.cardId in cardIds -> DebtStage.OTHER_BEFORE_GUIDED
+            first.stage == DebtStage.OTHER_BEFORE_GUIDED && cardIds.any { it != first.cardId } -> DebtStage.GUIDED
+            first.stage == DebtStage.OTHER_AFTER_GUIDED && cardIds.any { it != first.cardId } -> DebtStage.REPAIR
+            else -> return this
+        }
+        return copy(entries = entries.map { if (it == first) it.copy(stage = next) else it })
+    }
+
+    fun guided(cardId: Long, active: Collection<Long>): DebtScenarios {
+        val first = head(active)?.takeIf { it.cardId == cardId && it.stage == DebtStage.GUIDED } ?: return this
+        return copy(entries = entries.map { if (it == first) it.copy(stage = DebtStage.OTHER_AFTER_GUIDED) else it })
+    }
+}
+
+internal fun groupedDebtEvent(type: ExerciseType): Boolean = type.descriptor.contextual ||
+    type.descriptor.form == ExerciseForm.MATCHING || type == ExerciseType.KEYBOARD_PHRASE
+
+/** Prefer practice of the actual skill that caused the debt. */
+internal fun guidedPracticePreference(debt: ExerciseType): List<ExerciseType> {
+    val preferred = when (debt) {
+        ExerciseType.HANZI_TO_TONES, ExerciseType.HANZI_TO_TONE_GRID, ExerciseType.KEYBOARD_PINYIN,
+        ExerciseType.HANZI_TO_PINYIN, ExerciseType.TRANSLATION_TO_PINYIN -> listOf(ExerciseType.HANZI_TO_TONE_GRID)
+        ExerciseType.WRITE_HANZI, ExerciseType.SENTENCE_WRITING -> listOf(ExerciseType.WRITE_HANZI,ExerciseType.HANZI_COMPONENTS)
+        ExerciseType.HANZI_COMPONENTS -> listOf(ExerciseType.HANZI_COMPONENTS,ExerciseType.WRITE_HANZI)
+        ExerciseType.WORD_ASSEMBLY, ExerciseType.KEYBOARD_HANZI, ExerciseType.TRANSLATION_TO_HANZI,
+        ExerciseType.PINYIN_TO_HANZI, ExerciseType.AUDIO_TO_HANZI -> listOf(ExerciseType.WORD_ASSEMBLY,ExerciseType.WRITE_HANZI,ExerciseType.HANZI_COMPONENTS)
+        else -> listOf(ExerciseType.SENTENCE_ORDER)
+    }
+    return (preferred+listOf(ExerciseType.SENTENCE_ORDER,ExerciseType.HANZI_TO_TONE_GRID,ExerciseType.WORD_ASSEMBLY,ExerciseType.WRITE_HANZI,ExerciseType.HANZI_COMPONENTS)).distinct()
+}
 
 /** A priority is earned once per threshold crossing or subsequent group success. */
 internal class DebtPriorityQueue(private val required: Int) {

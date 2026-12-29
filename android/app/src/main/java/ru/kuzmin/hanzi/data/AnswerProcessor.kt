@@ -5,15 +5,15 @@ import ru.kuzmin.hanzi.training.*
 /** Same transition for a stored answer and its read-only header projection. Callers own the transaction. */
 internal fun HanziDatabase.calculateCardAnswer(scheduler: CardScheduler, card: ScheduledCard, correct: Boolean,
     now: Long, type: ExerciseType, credit: Int = 1, mode: CardAnswerMode = CardAnswerMode.ORDINARY,
-    individual: Boolean = true): ScheduledCard = when (cardAnswerRoute(mode,card,type,correct,credit,now,individual)) {
+    individual: Boolean = true): ScheduledCard = pauseDifficultAfterError(card,when (cardAnswerRoute(mode,card,type,correct,credit,now,individual)) {
     CardAnswerRoute.INDIVIDUAL -> answerIndividual(scheduler,card,correct,now,type,credit)
     CardAnswerRoute.MATCHING -> scheduler.answerPhraseMatching(scheduler.prepareExerciseAnswer(card,type,correct),correct,now)
     CardAnswerRoute.PREPARED_MATCHING -> scheduler.answerPhraseMatching(scheduler.prepareExerciseAnswer(prepareConsolidation(card),type,correct),correct,now)
     CardAnswerRoute.VOLUNTARY -> scheduler.answerVoluntaryReview(scheduler.prepareExerciseAnswer(card,type,correct),correct,now)
-    CardAnswerRoute.HINT -> writingHintResult(card)
+    CardAnswerRoute.HINT -> writingHintResult(card).withExerciseFailure(ExerciseType.WRITE_HANZI)
     CardAnswerRoute.UNCHANGED -> card
     CardAnswerRoute.CLEAR_FIRST_REVIEW -> scheduler.prepareExerciseAnswer(card,type,correct).copy(reviewFirstPending=false)
-}
+},now)
 
 /** Record each failed pair once; sequence steps and both matching boards share the correction policy. */
 internal fun HanziDatabase.recordPairWithCorrections(left: Long, right: Long, scheduler: CardScheduler, now: Long,
@@ -21,13 +21,7 @@ internal fun HanziDatabase.recordPairWithCorrections(left: Long, right: Long, sc
     type: ExerciseType = ExerciseType.WORD_MATCH, ordinaryRetries: Boolean = false,
     previouslyLearned: Set<Long> = emptySet()): List<ScheduledCard> = withAnswerTransaction {
     val updated = recordWordMatchingPair(left,right,scheduler,now,session,allowLearned,type,previouslyLearned)
-    if (left != right) {
-        var queue = loadDeferredDrillQueue()
-        listOf(left,right).distinct().forEach {
-            queue = if (ordinaryRetries) queue.recordOrdinaryMatchingFailure(it) else queue.recordCorrection(it,type)
-        }
-        saveDeferredDrillQueue(queue)
-    }
+    // The durable per-type debt scenario now replaces the old immediate retry queues.
     updated
 }
 
@@ -48,6 +42,9 @@ internal fun HanziDatabase.commitCardCorrection(correction: CardCorrection, type
 
 internal fun HanziDatabase.completeGuidedCorrection(card: ScheduledCard, now: Long, writingHanzi: String? = null): ScheduledCard = withAnswerTransaction {
     val changed = finishEducationalPractice(card,now)
+    saveScheduledCards(listOf(changed))
+    val scenarios = loadDebtScenarios()
+    saveDebtScenarios(scenarios.guided(card.cardId, debtScenarioActiveIds))
     if (writingHanzi != null) getCardsByIds(listOf(card.cardId)).firstOrNull()?.let { recordGuidedWritingCharacter(it, writingHanzi) }
     saveDeferredDrillQueue(loadDeferredDrillQueue().finishCorrection(card.cardId))
     changed
@@ -64,12 +61,12 @@ internal fun HanziDatabase.recordDrawnPhraseWord(cardId: Long, successfulGlyphs:
     val prepared = prepareConsolidation(before)
     val mastery = cardMastery(cardId, ExerciseType.SENTENCE_WRITING to (hints == 0))
     val withDebt = scheduler.prepareExerciseAnswer(prepared, ExerciseType.SENTENCE_WRITING, hints == 0, closeDebt = false)
-    val updated = scheduler.answerDrawnPhraseWord(withDebt.copy(masteryComplete = mastery.complete,
-        practicePending = !mastery.complete || !prepared.writingComplete), hints, now, cardId in protected)
+    val updated = if (before.difficultUntil > now) before else pauseDifficultAfterError(before,scheduler.answerDrawnPhraseWord(withDebt.copy(masteryComplete = mastery.complete,
+        practicePending = !mastery.complete || !prepared.writingComplete), hints, now, cardId in protected),now)
     saveScheduledCards(listOf(updated))
     recordAnswer(cardId, hints == 0, exerciseType = ExerciseType.SENTENCE_WRITING.name)
     if (hints > 0) {
-        val queue = loadDeferredDrillQueue().recordCorrection(cardId, ExerciseType.SENTENCE_WRITING)
+        val queue = loadDeferredDrillQueue()
         saveDeferredDrillQueue(if (updated.status == CardStatus.LEARNING) queue.includeStackFailure(cardId) else queue)
     }
     val counts = matchingCycleCorrectCounts(listOf(before), config.correctAnswersPerCycle, now, config.reviewStartingCorrectAnswers)

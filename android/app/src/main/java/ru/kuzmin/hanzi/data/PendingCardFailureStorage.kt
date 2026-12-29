@@ -2,6 +2,7 @@ package ru.kuzmin.hanzi.data
 
 import android.database.sqlite.SQLiteDatabase
 import org.json.JSONObject
+import org.json.JSONArray
 import ru.kuzmin.hanzi.training.*
 
 private const val PENDING_CARD_FAILURE = "pending_card_failure"
@@ -11,8 +12,7 @@ private const val PENDING_CARD_FAILURE = "pending_card_failure"
 internal fun HanziDatabase.checkpointCardFailure(question: TrainingQuestion, answer: String,
     credit: Int, mode: CardAnswerMode, config: SchedulerConfig, now: Long, mainSession: Boolean = false) {
     val correct = answer == question.correctAnswer
-    if (question.type.isSequential ||
-        question.type == ExerciseType.WRITE_HANZI && credit == -1) return
+    if (question.type.isSequential) return
     val task = question.sentenceOrderTask
     val json = JSONObject().put("card",question.card.id).put("type",question.type.name)
         .put("correct",correct).put("credit",credit).put("mode",mode.name).put("at",now)
@@ -22,6 +22,9 @@ internal fun HanziDatabase.checkpointCardFailure(question: TrainingQuestion, ans
         .put("full",task?.isFullAssembly ?: false).put("words",task?.words?.size ?: 2)
         .put("level",task?.difficultyLevel ?: 0)
         .put("gaps",task?.answerSize ?: 1)
+        .put("credited",JSONArray(if (correct && question.type == ExerciseType.KEYBOARD_PHRASE && task != null && question.phrase != null)
+            getSentenceOrderCreditedCardIds(question.phrase.id,task.missingWords) else emptyList<Long>()))
+        .put("toneIndex",question.toneSyllableIndex ?: -1).put("toneLevel",question.toneGridLevel)
         .put("required",config.correctAnswersPerCycle).put("starting",config.reviewStartingCorrectAnswers)
         .put("initial",config.initialIntervalMillis).put("minimum",config.minIntervalMillis)
         .put("maximum",config.maxReviewIntervalMillis).put("divider",config.errorDivider)
@@ -54,6 +57,7 @@ internal fun HanziDatabase.recoverPendingCardFailure(): List<ScheduledCard> = wi
         queueLevels=json.getInt("levels"))
     val scheduler = CardScheduler(config)
     val now = json.getLong("at")
+    getCardsByIds(listOf(id)).firstOrNull()?.let { recordToneProgress(it,json.optInt("toneIndex",-1).takeIf { n -> n>=0 },json.optInt("toneLevel"),correct,now) }
     val correction = loadDeferredDrillQueue().corrections.firstOrNull()?.takeIf {
         mode == CardAnswerMode.CORRECTION && it.cardId == id
     }
@@ -65,18 +69,29 @@ internal fun HanziDatabase.recoverPendingCardFailure(): List<ScheduledCard> = wi
     }
     // A skipped drawing has UI credit -2, but the normal failure route uses
     // positive credit 1 (the scheduler validates it even on a wrong answer).
-    val credit = if(correct) json.getInt("credit").coerceAtLeast(1) else 1
-    val updated = calculateCardAnswer(scheduler,old,correct,now,type,credit,mode)
-    saveScheduledCards(listOf(updated))
-    recordAnswer(id,correct,credit,exerciseType=type.name,answeredAt=now)
-    if(!correct && mode != CardAnswerMode.VOLUNTARY && updated.totalErrors > old.totalErrors) {
-        saveDeferredDrillQueue(loadDeferredDrillQueue().recordCorrection(id,type))
-    }
-    if(confused?.status == CardStatus.LEARNING && confused.cycleErrors > 0) {
-        saveDeferredDrillQueue(loadDeferredDrillQueue().recordCorrection(confused.cardId,ExerciseType.HANZI_TO_TRANSLATION))
-    }
+    val hint = type == ExerciseType.WRITE_HANZI && json.optInt("credit") == -1
+    val credit = if(hint) -1 else if(correct) json.getInt("credit").coerceAtLeast(1)
+        else if(type == ExerciseType.KEYBOARD_PINYIN && json.optInt("credit") < 0) json.getInt("credit") else 1
+    val credited = json.optJSONArray("credited")?.let { a -> List(a.length()) { a.getLong(it) }.distinct() }.orEmpty()
+    val changed = if(correct && type == ExerciseType.KEYBOARD_PHRASE && credited.isNotEmpty()) {
+        getScheduledCardsByIds(credited).map { previous ->
+            scheduler.answerSharedPhraseWord(prepareConsolidation(previous),now) { active ->
+                if(previous.cardId == id) answerIndividual(scheduler,active,true,now,type)
+                else scheduler.answer(scheduler.prepareExerciseAnswer(active,type,true),true,now)
+            }
+        }
+    } else listOf(calculateCardAnswer(scheduler,old,correct,now,type,credit,mode))
+    val updated = changed.firstOrNull { it.cardId == id } ?: old
+    saveScheduledCards(changed)
+    if(!hint) changed.forEach { recordAnswer(it.cardId,correct,credit,exerciseType=type.name,answeredAt=now) }
+    if(correct && groupedDebtEvent(type)) recordDebtScenarioSuccess(changed.map { it.cardId }.toSet())
     val phrase = json.optLong("phrase")
     if(phrase > 0L && getPhraseByIdForPendingFailure(phrase)) {
+        if(!correct && type in updated.exerciseDebts) {
+            val content = readableDatabase.rawQuery("SELECT content FROM dictionary_phrases WHERE id=?",arrayOf(phrase.toString())).use { if(it.moveToFirst()) it.getString(0) else null }
+            val card = getCardsByIds(listOf(id)).firstOrNull()
+            if(card != null && content != null) recordDebtPhrase(card,type,content)
+        }
         if(type == ExerciseType.SENTENCE_ORDER) recordSentenceOrderAnswer(phrase,correct,json.optBoolean("full"),
             json.optInt("words",2),json.optInt("level"))
         if(type == ExerciseType.KEYBOARD_PHRASE) recordKeyboardPhraseAnswer(phrase,json.optInt("gaps",1),json.optInt("words",2),correct)
@@ -84,8 +99,8 @@ internal fun HanziDatabase.recoverPendingCardFailure(): List<ScheduledCard> = wi
         else if(type.descriptor.contextual || type == ExerciseType.KEYBOARD_PHRASE) recordPhraseAnswer(phrase,correct)
         if(correct && type == ExerciseType.SENTENCE_ORDER) recordAssemblySuccess(phrase,now)
     }
-    if(mainSession) getTrainingSession()?.let { saveTrainingSession(it.copy(correctStreak=if(correct) it.correctStreak+1 else 0)) }
-    getScheduledCardsByIds(listOfNotNull(id,confused?.cardId))
+    if(mainSession && !hint) getTrainingSession()?.let { saveTrainingSession(it.copy(correctStreak=if(correct) it.correctStreak+1 else 0)) }
+    getScheduledCardsByIds((changed.map { it.cardId } + listOfNotNull(id,confused?.cardId)).distinct())
 }
 
 private fun HanziDatabase.getPhraseByIdForPendingFailure(id: Long): Boolean =

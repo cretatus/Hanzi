@@ -214,6 +214,23 @@ internal fun ColumnScope.ExerciseAnswerBody(
                     "Character ${word.indexOf(question.correctAnswer) + 1} of ${word.length}"),
                 style = MaterialTheme.typography.bodyMedium)
         }
+    } else if (type == ExerciseType.KEYBOARD_PINYIN) {
+        // The initial keyboard task contains two different prompts; do not
+        // render both using the large Hanzi font or the default line height.
+        val hasHanzi = question.question == question.card.hanzi ||
+            question.question.startsWith(question.card.hanzi + "\n")
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            if (hasHanzi) {
+                Text(displayHanzi(question.card.hanzi), style = TextStyle(fontSize = 76.sp, lineHeight = 88.sp),
+                    textAlign = TextAlign.Center, fontFamily = wordFont,
+                    modifier = Modifier.fillMaxWidth().testTag("training.question").semantics { handwrittenHanziStyle = handwrittenWord })
+            }
+            val translation = if (hasHanzi) question.question.substringAfter('\n', "") else question.question
+            if (translation.isNotBlank()) Text(translation, style = TextStyle(fontSize = 24.sp, lineHeight = 32.sp),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().testTag(if (hasHanzi) "training.question.translation" else "training.question"))
+        }
     } else {
         if (!type.isAssemblyExercise() && type != ExerciseType.KEYBOARD_PHRASE && question.phrase?.content?.contains(question.correctAnswer) == false) {
             Text(question.phrase.content, fontSize = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -327,7 +344,7 @@ internal fun ColumnScope.ExerciseAnswerBody(
 }
 
 internal fun TrainingQuestion.usesFixedWordChoices() =
-    phrase == null && options.isNotEmpty() && type != ExerciseType.WRITE_HANZI
+    phrase == null && (options.isNotEmpty() || type == ExerciseType.HANZI_TO_TONE_GRID) && type != ExerciseType.WRITE_HANZI
 
 @Composable
 internal fun ExerciseResultLine(

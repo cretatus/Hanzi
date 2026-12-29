@@ -18,8 +18,7 @@ internal fun HanziDatabase.headerAnswerStates(answer: HeaderAnswer?,config: Sche
     if(answer==null) return emptyMap<Long,ScheduledCard>() to emptyMap()
     val q=answer.question
     val ids=if(answer.correct && q.phrase!=null) {
-        if(q.type==ExerciseType.SENTENCE_ORDER || q.type==ExerciseType.KEYBOARD_PHRASE && answer.phraseOnly) getSentenceOrderCreditedCardIds(q.phrase.id,checkNotNull(q.sentenceOrderTask).missingWords)
-        else if(q.type==ExerciseType.KEYBOARD_PHRASE) listOf(q.card.id)
+        if(q.type==ExerciseType.SENTENCE_ORDER || q.type==ExerciseType.KEYBOARD_PHRASE) getSentenceOrderCreditedCardIds(q.phrase.id,checkNotNull(q.sentenceOrderTask).missingWords)
         else q.phrase.linkedCardIds
     } else listOf(q.card.id)
     val confused=if(!answer.correct && q.phrase==null && answer.mode!=CardAnswerMode.CORRECTION)
@@ -30,13 +29,16 @@ internal fun HanziDatabase.headerAnswerStates(answer: HeaderAnswer?,config: Sche
         val state=if(id==q.card.id) anchor ?: original else original
         when {
             id==confused?.id -> confusedChoiceResult(state,config,now).let { result ->
-                if(result != state) result.withExerciseFailure(q.type) else result
+                if(result != state) pauseDifficultAfterError(state,result.withExerciseFailure(q.type),now) else result
             }
-            q.type==ExerciseType.WRITE_HANZI && answer.credit==-1 -> writingHintResult(state)
+            q.type==ExerciseType.WRITE_HANZI && answer.credit==-1 -> calculateCardAnswer(scheduler,state,answer.correct,now,q.type,answer.credit,answer.mode)
             answer.voluntary -> scheduler.answerVoluntaryReview(scheduler.prepareExerciseAnswer(state,q.type,answer.correct),answer.correct,now)
             !answer.correct && answer.phraseOnly -> state
-            (q.phrase==null || q.type==ExerciseType.KEYBOARD_PHRASE && !answer.phraseOnly) && q.type!=ExerciseType.WRITE_HANZI ->
+            !answer.phraseOnly && (!answer.correct || q.phrase==null) ->
                 calculateCardAnswer(scheduler,state,answer.correct,now,q.type,answer.credit,answer.mode)
+            !answer.phraseOnly && q.type==ExerciseType.KEYBOARD_PHRASE -> scheduler.answerSharedPhraseWord(state,now) { active ->
+                if(id==q.card.id) answerIndividual(scheduler,active,true,now,q.type) else scheduler.answer(scheduler.prepareExerciseAnswer(active,q.type,true),true,now)
+            }
             else -> scheduler.answerPhraseMatching(scheduler.prepareExerciseAnswer(state,q.type,answer.correct),answer.correct,now)
         }
     }

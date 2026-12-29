@@ -14,12 +14,12 @@ import ru.kuzmin.hanzi.ui.tr
 import ru.kuzmin.hanzi.ui.HandwrittenHanziFont
 import kotlin.random.Random
 
-internal fun componentAssemblyQuestion(card: HanziCard, parts: Map<String,HanziParts>): TrainingQuestion? {
+internal fun componentAssemblyQuestion(card: HanziCard, parts: Map<String,HanziParts>, stack: List<HanziCard> = emptyList()): TrainingQuestion? {
     val entry = card.hanzi.mapNotNull { parts[it.toString()] }.filter { it.reliable && it.leaves.size >= 2 }.randomOrNull() ?: return null
-    val extras = (parts.values.flatMap { it.leaves } + ('\u31c0'..'\u31e3').map(Char::toString))
-        .distinct().filterNot { it in entry.leaves }
-        .filter { parts[it]?.definitionRu?.isNotBlank() == true || it.length == 1 && it[0] in '\u31c0'..'\u31e3' }
-        .shuffled().take(10)
+    val preferred = stack.flatMap { word -> word.hanzi.flatMap { parts[it.toString()]?.takeIf { p -> p.reliable }?.leaves.orEmpty() } }
+    val catalog = parts.values.filter { it.reliable }.flatMap { it.leaves }
+    val extras = (preferred.distinct().shuffled() + catalog.distinct().shuffled())
+        .distinct().filterNot { it in entry.leaves }.take(10)
     val task = SentenceOrderTask(entry.leaves,entry.leaves.indices.toSet(),
         (entry.leaves.mapIndexed { i,s -> "$i|$s" } + extras.mapIndexed { i,s -> "x$i|$s" }).shuffled(),entry.decomposition)
     val position = if (card.hanzi.length > 1) "\nИероглиф ${card.hanzi.indexOf(entry.hanzi)+1} из ${card.hanzi.length}" else ""
@@ -80,7 +80,7 @@ internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, w
                 if (selected == null) {
                     selected = value
                     if (exercise.type == ExerciseType.HANZI_COMPONENTS && value != exercise.correctAnswer) componentErrors++
-                    if (soundEnabled && exercise.type == ExerciseType.HANZI_TO_TONE_GRID) pronounce(card.hanzi)
+                    if (soundEnabled && exercise.type == ExerciseType.HANZI_TO_TONE_GRID && value == exercise.correctAnswer) pronounce(card.hanzi)
                 }
             }
             ExerciseAnswerBody(

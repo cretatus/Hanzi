@@ -3,13 +3,50 @@ package ru.kuzmin.hanzi.data
 import ru.kuzmin.hanzi.training.RotationAnswer
 import ru.kuzmin.hanzi.training.RotationEvent
 import ru.kuzmin.hanzi.training.rotationOrdinals
+import ru.kuzmin.hanzi.training.*
+import ru.kuzmin.hanzi.cardToneSyllables
 
 internal data class RotationHistory(val answers: List<RotationAnswer>, val currentOrdinal: Long)
 
-internal fun HanziDatabase.toneGridUnlocked(cardId: Long): Boolean = readableDatabase.rawQuery(
-    "SELECT is_correct FROM training_answers WHERE card_id=? AND exercise_type='HANZI_TO_TONES' ORDER BY id DESC",
-    arrayOf(cardId.toString()),
-).use { cursor -> ru.kuzmin.hanzi.training.toneGridUnlocked(buildList { while(cursor.moveToNext()) add(cursor.getInt(0)!=0) }) }
+private fun toneHistoryKey(card: HanziCard) = "tone-syllables:" + rotationAnchorKey(card)
+private fun toneLevelKey(card: HanziCard) = "tone-grid-level:" + rotationAnchorKey(card)
+
+private fun HanziDatabase.toneHistory(card: HanziCard, count: Int): List<ToneSyllableProgress> {
+    val stored = studyValue(toneHistoryKey(card)).orEmpty().split(';')
+    return List(count) { i -> stored.getOrNull(i)?.split(':')?.let {
+        ToneSyllableProgress(it.firstOrNull()?.toLongOrNull() ?: 0L,it.getOrNull(1)=="1")
+    } ?: ToneSyllableProgress() }
+}
+
+internal fun HanziDatabase.toneGridUnlocked(cardId: Long): Boolean {
+    val card = getCardsByIds(listOf(cardId)).firstOrNull() ?: return false
+    val count = cardToneSyllables(card,consolidationContext)?.size ?: return false
+    return toneCoverageComplete(toneHistory(card,count))
+}
+
+internal fun HanziDatabase.toneQuestion(card: HanziCard, type: ExerciseType, audio: Boolean, guided: Boolean = false): TrainingQuestion? {
+    val syllables = cardToneSyllables(card,consolidationContext) ?: return null
+    if (syllables.isEmpty()) return null
+    val correct = syllables.joinToString(" ") { it.marked(it.correctTone) }
+    return if (type == ExerciseType.HANZI_TO_TONES) {
+        val index = nextToneSyllable(toneHistory(card,syllables.size)) ?: return null
+        TrainingQuestion(card,type,card.hanzi,correct,singleToneOptions(syllables,index),toneSyllableIndex=index)
+    } else {
+        val level = if (guided && audio) 1 else if (!audio) 2 else studyValue(toneLevelKey(card))?.toIntOrNull()?.coerceIn(1,2) ?: 1
+        TrainingQuestion(card,type,card.hanzi,correct,emptyList(),toneGridLevel=level,guidedToneGrid=guided)
+    }
+}
+
+internal fun HanziDatabase.recordToneProgress(card: HanziCard, index: Int?, level: Int, correct: Boolean, now: Long) {
+    if (index != null) {
+        val count = cardToneSyllables(card,consolidationContext)?.size ?: return
+        val history = toneHistory(card,count).toMutableList()
+        if (index !in history.indices) return
+        history[index] = ToneSyllableProgress(now,history[index].successful || correct)
+        saveStudyValue(toneHistoryKey(card),history.joinToString(";") { "${it.lastSeen}:${if(it.successful) 1 else 0}" })
+    }
+    if (level in 1..2) saveStudyValue(toneLevelKey(card),nextToneGridLevel(level,correct).toString())
+}
 
 /** A success belongs to a single card cycle; content keys survive dictionary ID changes. */
 internal fun HanziDatabase.assemblyCycleSuccesses(card: HanziCard, cycle: Long): Set<String> {

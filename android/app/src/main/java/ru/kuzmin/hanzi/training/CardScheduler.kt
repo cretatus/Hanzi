@@ -393,4 +393,5 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
 }
 
 internal fun resumeDifficultCard(card: ScheduledCard, now: Long): ScheduledCard =
-    if (card.difficultUntil in 1..now) card.copy(difficultUntil=0, repairPending=false, cycleErrors=0, enqueuedAt=now, consolidationStep=0) else card
+    if (card.difficultUntil in 1..now) card.copy(difficultUntil=0, repairPending=false, cycleErrors=0,
+        cycleCorrect=0, globalCorrectStreak=0, exerciseDebts=emptyList(), enqueuedAt=now, consolidationStep=0) else card

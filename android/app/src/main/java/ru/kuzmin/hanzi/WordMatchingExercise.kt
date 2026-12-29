@@ -103,7 +103,7 @@ internal fun WordMatchingExercise(
                 if (visible < minimum) onUnavailable() else {
                     val base=makeWordMatchingBoard(candidates.take(visible))
                     val ready = withContext(Dispatchers.IO) { database?.addMatchingDistractors(base,cards,pinyinMode,
-                        distractorPairs) ?: base }
+                        distractorPairs, allowReviewFillers = requiredIds == null) ?: base }
                     if(database != null && (ready.leftOrder.size != WORD_MATCHING_PAIR_COUNT || ready.distractorCount != distractorPairs)) onUnavailable()
                     else onReady(ready)
                 }

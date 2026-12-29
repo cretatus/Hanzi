@@ -152,7 +152,7 @@ fun phraseMatchingCandidates(required: List<HanziCard>, fillers: List<HanziCard>
 /** A correct shared phrase answer must not start a review before the timer expires. */
 fun CardScheduler.answerSharedPhraseWord(
     card: ScheduledCard, now: Long, answerActive: (ScheduledCard) -> ScheduledCard,
-): ScheduledCard = if (card.status == CardStatus.MASTERED ||
+): ScheduledCard = if (card.difficultUntil > now || card.status == CardStatus.MASTERED ||
     card.status == CardStatus.REVIEW_WAITING && card.nextReviewAt > now) card
 else answerActive(beginCycle(card))
 

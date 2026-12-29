@@ -38,8 +38,14 @@ private object ToneVoices {
 private fun cardSyllables(card: HanziCard, voices: Map<String,String>) = toneGridSyllables(card.pinyin,
     card.hanzi.codePoints().toArray().count { Character.UnicodeScript.of(it)==Character.UnicodeScript.HAN },voices.keys)
 
+internal fun cardToneSyllables(card: HanziCard, context: Context) = cardSyllables(card,ToneVoices.load(context))
+
 internal fun canBuildToneGrid(card: HanziCard, context: Context): Boolean =
-    ru.kuzmin.hanzi.training.canBuildToneExercise(card.pinyin) && !cardSyllables(card,ToneVoices.load(context)).isNullOrEmpty()
+    !cardToneSyllables(card,context).isNullOrEmpty()
+
+internal fun keyboardPinyinUnits(card: HanziCard, context: Context): List<String> =
+    cardSyllables(card,ToneVoices.load(context))?.map { it.marked(it.correctTone) }
+        ?.takeIf { it.isNotEmpty() } ?: card.pinyin.trim().split(Regex("[\\s'’]+")).filter(String::isNotBlank)
 
 /** Returns false for unusual or ambiguous readings, leaving the old choices available. */
 @Composable
@@ -55,6 +61,11 @@ internal fun ToneGridAnswerField(question: TrainingQuestion, checked: String?, s
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(question.type.prompt, style = MaterialTheme.typography.titleMedium)
         Text(question.card.hanzi,fontSize = 48.sp)
+        Text(question.card.translation,style=MaterialTheme.typography.bodyMedium)
+        val listen = question.toneGridLevel != 2 || question.guidedToneGrid
+        if (listen && soundEnabled && checked == null) OutlinedButton(onClick={ pronounce(question.card.hanzi) },modifier=Modifier.fillMaxWidth()) {
+            Text(tr("Прослушать слово", "Listen to word"))
+        }
         Row(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             syllables.forEachIndexed { column, syllable ->
@@ -78,7 +89,7 @@ internal fun ToneGridAnswerField(question: TrainingQuestion, checked: String?, s
                         val enabled = checked == null && (tone == 0 || voice != null)
                         val click = {
                             selected = selected.toMutableList().also { it[column] = tone }
-                            if(soundEnabled && tone != 0) voice?.let(pronounce)
+                            if(soundEnabled && listen && tone != 0) voice?.let(pronounce)
                             Unit
                         }
                         val buttonModifier = Modifier.fillMaxWidth().height(42.dp)
@@ -96,9 +107,10 @@ internal fun ToneGridAnswerField(question: TrainingQuestion, checked: String?, s
         }
         if(checked == null) Button(onClick = {
             val answer = syllables.indices.joinToString(" ") { syllables[it].marked(selected[it]) }
-            onAnswer(if(syllables.indices.all { selected[it] == syllables[it].correctTone }) question.correctAnswer else answer)
+            onAnswer(if(syllables.indices.all { selected[it] == syllables[it].correctTone }) question.correctAnswer else "✗ $answer")
         },enabled = selected.all { it >= 0 },modifier = Modifier.fillMaxWidth()) { Text(tr("Проверить", "Check")) }
-        else Text("${question.card.pinyin}\n${question.card.translation}",style = MaterialTheme.typography.bodyLarge)
+        else if (!question.guidedToneGrid || checked == question.correctAnswer)
+            Text("${question.card.pinyin}\n${question.card.translation}",style = MaterialTheme.typography.bodyLarge)
     }
     return true
 }

@@ -410,7 +410,7 @@ internal fun TrainingModePage(
         }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("При тренировке фраз использовать только пользовательские тексты", "Use only user texts in phrase training"), fontWeight = FontWeight.Medium)
+                Text(tr("При тренировке фраз использовать только фразы текущего словаря", "Use only phrases from the current dictionary in phrase training"), fontWeight = FontWeight.Medium)
                 Text(tr("Системные фразы не попадут в режим «Фразы» словаря.", "Bundled phrases will be excluded from a dictionary's Phrases mode."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = phraseTrainingUserTextsOnly, onCheckedChange = { phraseTrainingUserTextsOnly = it }, enabled = editable)

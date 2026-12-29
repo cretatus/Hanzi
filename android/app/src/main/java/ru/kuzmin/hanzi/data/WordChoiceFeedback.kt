@@ -21,7 +21,7 @@ fun HanziDatabase.recordConfusedChoice(cardId: Long, config: SchedulerConfig, no
         val before = getScheduledCardsByIds(listOf(cardId)).singleOrNull() ?: return null
         if (before.difficultUntil > 0) { sql.setTransactionSuccessful(); return before }
         val result = confusedChoiceResult(before, config, now)
-        val after = if (result != before) result.withExerciseFailure(type) else result
+        val after = if (result != before) pauseDifficultAfterError(before,result.withExerciseFailure(type),now) else result
         if (after != before) {
             saveScheduledCards(listOf(after))
             // Separate from the tested card's exercise history: no false weakest-type assignment.
