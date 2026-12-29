@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ru.kuzmin.hanzi.data.ExerciseType
 import ru.kuzmin.hanzi.data.TrainingQuestion
 import ru.kuzmin.hanzi.training.*
@@ -32,7 +33,7 @@ internal fun KeyboardAnswerField(question: TrainingQuestion, checked: String?, o
                 listOf(1,2,3,4,0).forEach { tone -> OutlinedButton(onClick = {
                     inputs = listOf(applyKeyboardTone(inputs.first(),tone))
                 }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) {
-                    Text(listOf("5","¯","´","ˇ","` ")[tone])
+                    Text(listOf("5","¯","´","ˇ","` ")[tone], fontSize = 28.sp, lineHeight = 30.sp)
                 } }
             }
         }

@@ -297,7 +297,7 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
             .take(config.workingStackSize)
         val retainedIds = retained.mapTo(hashSetOf()) { it.cardId }
         val vacancies = config.workingStackSize - retained.size
-        if (vacancies == 0) return retained
+        if (vacancies == 0) return retained.map { resumeDifficultCard(it, now) }
         val next = localAdmissionOrder(cards, localCardIds, dictionaryRanks, now, newCardPriority, retainedIds)
         return (retained + next.take(vacancies)).map { beginCycle(resumeDifficultCard(it, now)) }
     }
@@ -393,4 +393,4 @@ class CardScheduler(private val config: SchedulerConfig = SchedulerConfig()) {
 }
 
 internal fun resumeDifficultCard(card: ScheduledCard, now: Long): ScheduledCard =
-    if (card.difficultUntil in 1..now) card.copy(difficultUntil=0, repairPending=false, cycleErrors=0, cycleCorrect=0, enqueuedAt=now, consolidationStep=0) else card
+    if (card.difficultUntil in 1..now) card.copy(difficultUntil=0, repairPending=false, cycleErrors=0, enqueuedAt=now, consolidationStep=0) else card

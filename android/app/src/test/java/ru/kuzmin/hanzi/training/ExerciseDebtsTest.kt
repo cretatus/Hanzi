@@ -20,7 +20,10 @@ class ExerciseDebtsTest {
         card = answer(card,HANZI_TO_TRANSLATION)
         assertEquals(2,card.exerciseDebts.size)
         assertNull(card.readyExerciseDebt(config))
-        repeat(3) { card = answer(card,HANZI_TO_TRANSLATION) }
+        repeat(2) { card = answer(card,HANZI_TO_TRANSLATION) }
+        assertEquals("3 (2)",card.cycleCounterLabel(card.cycleCorrect))
+        assertEquals(HANZI_TO_TONES,card.readyExerciseDebt(config))
+        card = answer(card,HANZI_TO_TRANSLATION)
         assertEquals("4 (2)",card.cycleCounterLabel(card.cycleCorrect))
         assertEquals(HANZI_TO_TONES,card.readyExerciseDebt(config))
         card = answer(card,TRANSLATION_TO_HANZI)
@@ -43,11 +46,31 @@ class ExerciseDebtsTest {
         assertEquals(listOf(HANZI_TO_TONES,WRITE_HANZI),card.exerciseDebts)
         card = answer(card,HANZI_TO_TONES)
         assertEquals("3 (1)",card.cycleCounterLabel(card.cycleCorrect))
-        assertNull(card.readyExerciseDebt(config))
+        assertEquals(WRITE_HANZI,card.readyExerciseDebt(config))
         card = answer(card,WRITE_HANZI)
         assertEquals("4",card.cycleCounterLabel(card.cycleCorrect))
         assertEquals(CardStatus.LEARNING,card.status)
         assertEquals(CardStatus.REVIEW_WAITING,answer(card,HANZI_TO_TRANSLATION).status)
+    }
+
+    @Test fun priorityWaitsForAnUnrelatedExerciseAndIsGrantedOnlyOnce() {
+        val queue = DebtPriorityQueue(5)
+        val before = active.copy(cycleCorrect=4,exerciseDebts=listOf(HANZI_TO_TONES,PINYIN_TO_HANZI))
+        val atLimit = before.copy(cycleCorrect=5)
+        queue.earned(before,atLimit,group=false)
+        assertEquals(listOf(2L,1L),queue.order(listOf(1L,2L),mapOf(1L to atLimit)))
+        queue.finished(setOf(1L,2L))
+        assertEquals(listOf(2L,1L),queue.order(listOf(1L,2L),mapOf(1L to atLimit)))
+        queue.finished(setOf(2L))
+        assertEquals(listOf(1L,2L),queue.order(listOf(2L,1L),mapOf(1L to atLimit)))
+        queue.shown(1,HANZI_TO_TONES,atLimit)
+        val remaining = atLimit.copy(cycleCorrect=6,exerciseDebts=listOf(PINYIN_TO_HANZI))
+        queue.earned(atLimit,remaining,group=false)
+        assertEquals(listOf(2L,1L),queue.order(listOf(2L,1L),mapOf(1L to remaining)))
+        val afterGroup=remaining.copy(cycleCorrect=7)
+        queue.earned(remaining,afterGroup,group=true)
+        queue.finished(setOf(2L))
+        assertEquals(listOf(1L,2L),queue.order(listOf(2L,1L),mapOf(1L to afterGroup)))
     }
 
     @Test fun groupSuccessCannotCloseMatchingDebtOrGraduate() {

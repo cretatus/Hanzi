@@ -26,6 +26,15 @@ private fun Cursor.readScheduledCard(): ScheduledCard = ScheduledCard(
     exerciseDebts = decodeExerciseDebts(getString(19)),
 )
 
+/** Global, read-only lists: a due difficult card remains listed until admitted to a stack. */
+internal fun HanziDatabase.readTrainingReviewList(difficult: Boolean): List<ScheduledCard> = readableDatabase.rawQuery("""
+    SELECT ${scheduleColumns("s")} FROM card_scheduler s JOIN cards c ON c.id=s.card_id
+    WHERE ${if (difficult) "s.difficult_until > 0" else "s.exercise_debts != ''"}
+    ORDER BY ${if (difficult) "s.difficult_until, s.card_id" else "s.enqueued_at, s.card_id"}
+""".trimIndent(), null).use { cursor ->
+    buildList { while (cursor.moveToNext()) add(cursor.readScheduledCard()) }
+}
+
 internal fun HanziDatabase.readScheduledCards(setId: Long): List<ScheduledCard> = readableDatabase.rawQuery("""
     SELECT ${scheduleColumns("s")}
     FROM card_scheduler s

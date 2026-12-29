@@ -29,7 +29,7 @@ import ru.kuzmin.hanzi.ui.tr
 
 internal data class ProgressPanel(val text: String, val title: String, val details: String,
     val enabled: Boolean = true, val tag: String = "", val mastery: MasteryDetailsRequest? = null,
-    val learned: Boolean = false)
+    val learned: Boolean = false, val error: Boolean = false, val debt: Boolean = false)
 internal data class ExercisePanels(val status: ProgressPanel, val series: ProgressPanel)
 internal val EmptyStatusPanel=ProgressPanel("","Статус упражнения","",false)
 internal val LoadingProgressPanel=ProgressPanel("…","Прогресс","",false)
@@ -76,7 +76,8 @@ private fun ProgressPanelButton(panel: ProgressPanel,modifier: Modifier,onClick:
     val shape=RoundedCornerShape(8.dp)
     val style=MaterialTheme.typography.labelLarge.copy(color=Color.Black,textAlign=TextAlign.Center)
     BoxWithConstraints(modifier.height(36.dp).clip(shape)
-        .background(if (panel.learned) Color(0xFFBDEBD4) else Color.Transparent).border(1.dp,Color.Black,shape)
+        .background(when { panel.error -> Color(0xFFFFC5CD); panel.learned -> Color(0xFFBDEBD4)
+            panel.debt -> Color(0xFFFFE799); else -> Color.Transparent }).border(1.dp,Color.Black,shape)
         .clickable(enabled=panel.enabled,role=Role.Button,onClick=onClick).padding(horizontal=1.dp,vertical=1.dp),
         contentAlignment=Alignment.Center) {
         val density=androidx.compose.ui.platform.LocalDensity.current

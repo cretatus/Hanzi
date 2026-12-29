@@ -76,8 +76,10 @@ internal fun rememberCardProgressPanel(db: HanziDatabase,question: TrainingQuest
                     appendLine("Новые и сложные упражнения постепенно включаются в обычную тренировку.")
                 },tag=if(consolidating) "training.mastery" else "training.wordCycleCounter",
                 mastery=MasteryDetailsRequest(db,card.id,mastery,preview),
-                learned=after.exerciseDebts.isEmpty() && (after.status==CardStatus.MASTERED ||
-                    (after.status==CardStatus.REVIEW_WAITING && after.nextReviewAt>now)))
+                learned=answer != null && after.exerciseDebts.isEmpty() && (after.status==CardStatus.MASTERED ||
+                    (after.status==CardStatus.REVIEW_WAITING && after.nextReviewAt>now)),
+                error=answer != null && !answer.correct,
+                debt=answer == null && question.type in base.exerciseDebts)
         }
     } }
     return panel

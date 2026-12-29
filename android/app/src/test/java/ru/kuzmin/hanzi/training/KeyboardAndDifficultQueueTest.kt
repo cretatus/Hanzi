@@ -51,16 +51,24 @@ class KeyboardAndDifficultQueueTest {
     }
 
     @Test fun difficultCardIsNotServedEarlyAndResumesWithPreservedHistory() {
-        val paused = ScheduledCard(1,status=CardStatus.LEARNING,cycleErrors=5,
-            totalErrors=12,reviewIntervalMillis=7_200_000,difficultUntil=1000)
+        val debts = listOf(ru.kuzmin.hanzi.data.ExerciseType.HANZI_TO_TRANSLATION)
+        val paused = ScheduledCard(1,status=CardStatus.LEARNING,cycleCorrect=3,cycleErrors=5,
+            totalErrors=12,reviewIntervalMillis=7_200_000,difficultUntil=1000,exerciseDebts=debts)
         val new = ScheduledCard(2)
         val scheduler = CardScheduler(SchedulerConfig(workingStackSize=1))
         assertEquals(listOf(2L),scheduler.buildWorkingStack(listOf(paused,new),999).map { it.cardId })
         val returned = scheduler.buildWorkingStack(listOf(paused,new),1000,currentActiveIds=emptySet()).single()
         assertEquals(1L,returned.cardId)
+        assertEquals(3,returned.cycleCorrect)
+        assertEquals(debts,returned.exerciseDebts)
         assertEquals(0,returned.cycleErrors)
         assertEquals(12,returned.totalErrors)
         assertEquals(7_200_000L,returned.reviewIntervalMillis)
         assertEquals(0L,returned.difficultUntil)
+        val local = scheduler.buildLocalWorkingStack(listOf(paused,new),setOf(1L),1000).single()
+        assertEquals(3,local.cycleCorrect)
+        assertEquals(debts,local.exerciseDebts)
+        assertEquals(0,local.cycleErrors)
+        assertEquals(0L,local.difficultUntil)
     }
 }
