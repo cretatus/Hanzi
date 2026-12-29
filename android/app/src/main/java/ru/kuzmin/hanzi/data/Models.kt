@@ -298,6 +298,7 @@ data class TrainingSettings(
     val difficultErrorLimit: Int = 5,
     val difficultDelayHours: Int = 1,
     val matchingDistractorPairs: Int = 2,
+    val learnedWordWritingEnabled: Boolean = true,
 ) {
     // Kept for old callers/backups; dictionary order now determines the programme.
     val firstLearningHskLevel: Int get() = 1

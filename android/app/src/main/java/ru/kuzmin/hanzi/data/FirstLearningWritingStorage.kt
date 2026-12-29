@@ -8,7 +8,10 @@ private const val KEY = "first-learning-writing"
 /** Content identity keeps pending practice valid after a backup remaps card IDs. */
 internal data class FirstLearningWriting(val hanzi: String, val pinyin: String, val completed: Int = 0)
 
+internal fun HanziDatabase.learnedWordWritingEnabled(): Boolean = studyValue("learned-word-writing-enabled") != "0"
+
 internal fun HanziDatabase.firstLearningWritingQueue(): List<FirstLearningWriting> {
+    if (!learnedWordWritingEnabled()) return emptyList()
     val array = JSONArray(studyValue(KEY) ?: "[]")
     return List(array.length()) { i ->
         val item = array.getJSONObject(i)
@@ -23,10 +26,10 @@ private fun HanziDatabase.saveFirstLearningWritingQueue(queue: List<FirstLearnin
 }
 
 internal fun HanziDatabase.enqueueFirstLearningWriting(cardId: Long) {
+    if (!learnedWordWritingEnabled()) return
     val card = getCardsByIds(listOf(cardId)).firstOrNull() ?: return
     val queue = firstLearningWritingQueue()
-    if (queue.none { it.hanzi == card.hanzi && cardReadingKey(it.pinyin) == cardReadingKey(card.pinyin) })
-        saveFirstLearningWritingQueue(queue + FirstLearningWriting(card.hanzi, card.pinyin))
+    saveFirstLearningWritingQueue(queue + FirstLearningWriting(card.hanzi, card.pinyin))
 }
 
 internal fun HanziDatabase.advanceFirstLearningWriting(entry: FirstLearningWriting, total: Int) = withAnswerTransaction {

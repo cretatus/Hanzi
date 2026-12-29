@@ -152,8 +152,11 @@ internal fun ColumnScope.ExerciseAnswerBody(
     writingCharacter: WritingCharacter? = null,
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
     guided: Boolean = false,
+    guidedStartWithVerification: Boolean = false,
     componentVocabulary: List<HanziCard> = listOf(question.card),
     componentSampleVisible: Boolean = false,
+    keyboardWritingCharacters: Map<String, WritingCharacter> = emptyMap(),
+    onKeyboardHint: () -> Unit = {},
 ) {
     val type = question.type
     val fixedWordChoices = question.usesFixedWordChoices()
@@ -307,10 +310,11 @@ internal fun ColumnScope.ExerciseAnswerBody(
                     onWritingCompleted(credit)
                 },
                 startWithHint = guided,
+                startWithVerification = guidedStartWithVerification,
             )
         } }
     } else if (type in ru.kuzmin.hanzi.training.keyboardTypes) {
-        KeyboardAnswerField(question, selected, onAnswer)
+        KeyboardAnswerField(question, selected, keyboardWritingCharacters, onKeyboardHint, pronounce, soundEnabled, onAnswer)
     } else if (type.isAssemblyExercise() && question.sentenceOrderTask != null) {
         SentenceAssemblyContent(question, sentenceSlots, selected, onSlotsChanged, pronounce = {
             if(soundEnabled) pronounce(it)

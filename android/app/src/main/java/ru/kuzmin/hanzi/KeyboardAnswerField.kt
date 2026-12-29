@@ -15,14 +15,18 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import ru.kuzmin.hanzi.WritingCharacter
 import ru.kuzmin.hanzi.data.ExerciseType
 import ru.kuzmin.hanzi.data.TrainingQuestion
 import ru.kuzmin.hanzi.training.*
 
 @Composable
-internal fun KeyboardAnswerField(question: TrainingQuestion, checked: String?, onAnswer: (String)->Unit) {
+internal fun KeyboardAnswerField(question: TrainingQuestion, checked: String?,
+    writingCharacters: Map<String, WritingCharacter> = emptyMap(), onHint: () -> Unit = {},
+    pronounce: (String) -> Unit = {}, soundEnabled: Boolean = false, onAnswer: (String)->Unit) {
     question.keyboardWordTask?.let {
-        KeyboardWordAnswerField(question,it,checked,onAnswer)
+        KeyboardWordAnswerField(question,it,checked,onAnswer,writingCharacters,onHint,pronounce,soundEnabled)
         return
     }
     val pinyin = question.type == ExerciseType.KEYBOARD_PINYIN
@@ -57,9 +61,11 @@ internal fun KeyboardAnswerField(question: TrainingQuestion, checked: String?, o
 }
 
 @Composable
-private fun KeyboardWordAnswerField(question: TrainingQuestion, task: KeyboardWordTask, checked: String?, onAnswer: (String)->Unit) {
+private fun KeyboardWordAnswerField(question: TrainingQuestion, task: KeyboardWordTask, checked: String?, onAnswer: (String)->Unit,
+    writingCharacters: Map<String, WritingCharacter>, onHint: () -> Unit, pronounce: (String) -> Unit, soundEnabled: Boolean) {
     var inputs by remember(question) { mutableStateOf(List(task.expected.size) { "" }) }
     var active by remember(question) { mutableIntStateOf(0) }
+    var hintCharacter by remember(question) { mutableStateOf<WritingCharacter?>(null) }
     val focus = LocalFocusManager.current
     fun change(index: Int, value: String) { inputs = inputs.toMutableList().also { it[index] = value } }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -84,6 +90,36 @@ private fun KeyboardWordAnswerField(question: TrainingQuestion, task: KeyboardWo
         } else {
             if (!task.advanced) Text(task.visible.joinToString("") + "□".repeat(task.missing.size),fontSize=32.sp)
             OutlinedTextField(inputs[0],{ change(0,it) },Modifier.fillMaxWidth(),enabled=checked==null,singleLine=true)
+            if (checked == null) {
+                val expected = task.expected.first()
+                val entered = inputs[0]
+                val nextIndex = entered.zip(expected).indexOfFirst { (actual, target) -> actual != target }
+                    .let { if (it < 0) entered.length else it }
+                val nextCharacter = expected.getOrNull(nextIndex)?.toString()?.let(writingCharacters::get)
+                OutlinedButton(onClick = {
+                    focus.clearFocus()
+                    onHint()
+                    hintCharacter = nextCharacter
+                }, enabled = nextCharacter != null, modifier = Modifier.fillMaxWidth()) { Text("Подсказка") }
+                hintCharacter?.let { character ->
+                    Dialog(onDismissRequest = { hintCharacter = null }) {
+                        Surface(shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                Text("Обведите иероглиф, затем напишите его самостоятельно")
+                                key(character.hanzi, nextIndex) {
+                                    WritingAnswerField(character, character.strokes.size, onCompleted = { credit ->
+                                        if (credit == -1) {
+                                            change(0, entered.take(nextIndex) + character.hanzi + entered.drop(nextIndex + 1))
+                                            if (soundEnabled) pronounce(character.hanzi)
+                                        }
+                                        hintCharacter = null
+                                    }, startWithHint = true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         if (checked == null) Button(onClick={
             focus.clearFocus()

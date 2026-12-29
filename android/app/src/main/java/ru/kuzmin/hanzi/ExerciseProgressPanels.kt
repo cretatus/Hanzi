@@ -61,8 +61,8 @@ internal fun rememberCardProgressPanel(db: HanziDatabase,question: TrainingQuest
             val prepared=base.copy(practicePending=!mastery.complete,masteryComplete=mastery.complete)
             val after=db.headerAnswerStates(answer,config,now,prepared).second[card.id] ?: base
             val count=if(after.status==CardStatus.REVIEW_WAITING && after.nextReviewAt>now) config.correctAnswersPerCycle else after.cycleCorrect
-            val consolidating=after.cleanCycles>=3 && !mastery.complete && after.exerciseDebts.isEmpty()
-            ProgressPanel(if(consolidating) "${mastery.earned}/${mastery.total}" else after.cycleCounterLabel(count),"Статус карточки",
+            val consolidating=after.cleanCycles>=3 && !mastery.complete
+            ProgressPanel(if(consolidating) "${mastery.percent}%" else after.cycleCounterLabel(count),"Статус карточки",
                 buildString {
                     appendLine("${card.hanzi} · ${card.pinyin}");appendLine(card.translation);appendLine()
                     appendLine(if(after.status==CardStatus.REVIEW_WAITING && after.nextReviewAt>now)
@@ -74,7 +74,8 @@ internal fun rememberCardProgressPanel(db: HanziDatabase,question: TrainingQuest
                     }
                     appendLine("Фактическая серия без ошибок: ${after.globalCorrectStreak}")
                     appendLine("Всего верных ответов: ${after.totalCorrect}; ошибок: ${after.totalErrors}")
-                    appendLine("Освоение: ${mastery.earned} / ${mastery.total}")
+                    appendLine("Освоение: ${mastery.percent}% (${mastery.earned}/${mastery.total})")
+                    appendLine("В счётчик входят доступные виды упражнений, черты и подтверждённая полная сборка каждой доступной фразы.")
                     appendLine("Новые и сложные упражнения постепенно включаются в обычную тренировку.")
                 },tag=if(consolidating) "training.mastery" else "training.wordCycleCounter",
                 mastery=MasteryDetailsRequest(db,card.id,mastery,preview),

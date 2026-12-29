@@ -119,6 +119,11 @@ internal fun HanziDatabase.writeScheduledCards(cards: Collection<ScheduledCard>)
                 if (cursor.moveToFirst()) StoredScheduleSummary(cursor.getString(0), cursor.getInt(1), cursor.getInt(2), cursor.getLong(3), cursor.getLong(4), cursor.getInt(5), cursor.getInt(6)!=0, cursor.getLong(7), cursor.getString(8).isNotBlank()) else null
             }
             val now = consolidationNow()
+            if (card.difficultUntil > 0 && previous?.difficultUntil != card.difficultUntil) {
+                getCardsByIds(listOf(card.cardId)).firstOrNull()?.let {
+                    saveStudyValue("cycle-advanced-reset:" + rotationAnchorKey(it), now.toString())
+                }
+            }
             if (card.exerciseDebts.isNotEmpty() || previous?.hadExerciseDebts == true) {
                 if (scenarios == null) {
                     originalScenarios = loadDebtScenarios()
@@ -143,16 +148,16 @@ internal fun HanziDatabase.writeScheduledCards(cards: Collection<ScheduledCard>)
             if ((previous?.second ?: 0) == 0 && card.successfulReviewCycles > 0 || completedAnswer) {
                 // Manual 8/32-day deferral leaves this counter at zero,
                 // so it is intentionally excluded from learned words.
-                val milestone = db.insertWithOnConflict(
+                db.insertWithOnConflict(
                     "learning_events", null,
                     valuesOf("card_id" to card.cardId, "event_type" to "LEARNED_WORD", "happened_at" to now),
                     SQLiteDatabase.CONFLICT_IGNORE,
                 )
-                if (milestone != -1L && previous != null && answeredNow &&
-                    (previous.first == CardStatus.LEARNING.name || previous.first == CardStatus.NEW.name)) {
-                    enqueueFirstLearningWriting(card.cardId)
-                }
             }
+            if (previous != null && answeredNow &&
+                (previous.first == CardStatus.LEARNING.name || previous.first == CardStatus.NEW.name) &&
+                (card.status == CardStatus.MASTERED || card.status == CardStatus.REVIEW_WAITING && card.nextReviewAt > now))
+                enqueueFirstLearningWriting(card.cardId)
             val completedCycles = (card.successfulReviewCycles - (previous?.second ?: 0)).coerceAtLeast(0)
             recordTimerChange(db,previous,card,now,completedAnswer)
             if (previous == null || previous.first != card.status.name || previous.third == 0 && card.totalPresentations > 0) consolidationCache.revision++

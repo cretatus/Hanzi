@@ -34,6 +34,8 @@ internal data class DebtScenario(val cardId: Long, val type: ExerciseType, val s
 
 internal data class DebtScenarios(val entries: List<DebtScenario> = emptyList()) {
     fun head(active: Collection<Long>) = entries.firstOrNull { it.cardId in active }
+    fun ready(active: Collection<Long>, stage: DebtStage) = entries.asSequence()
+        .filter { it.cardId in active }.distinctBy { it.cardId }.firstOrNull { it.stage == stage }
 
     fun sync(card: ScheduledCard, failed: Boolean): DebtScenarios {
         val debts = if (card.difficultUntil > 0) emptyList() else card.exerciseDebts
@@ -52,18 +54,21 @@ internal data class DebtScenarios(val entries: List<DebtScenario> = emptyList())
 
     /** A complete exercise is one event, even when it verifies multiple words. */
     fun success(cardIds: Set<Long>, active: Collection<Long>): DebtScenarios {
-        val first = head(active) ?: return this
-        val next = when {
-            first.stage == DebtStage.CARD_SUCCESS && first.cardId in cardIds -> DebtStage.OTHER_BEFORE_GUIDED
-            first.stage == DebtStage.OTHER_BEFORE_GUIDED && cardIds.any { it != first.cardId } -> DebtStage.GUIDED
-            first.stage == DebtStage.OTHER_AFTER_GUIDED && cardIds.any { it != first.cardId } -> DebtStage.REPAIR
-            else -> return this
-        }
-        return copy(entries = entries.map { if (it == first) it.copy(stage = next) else it })
+        val activeIds = active.toSet()
+        val firstByCard = entries.filter { it.cardId in activeIds }.distinctBy { it.cardId }.toSet()
+        return copy(entries = entries.map { scenario ->
+            if (scenario !in firstByCard) scenario else scenario.copy(stage = when {
+                scenario.stage == DebtStage.CARD_SUCCESS && scenario.cardId in cardIds -> DebtStage.OTHER_BEFORE_GUIDED
+                scenario.stage == DebtStage.OTHER_BEFORE_GUIDED && cardIds.any { it != scenario.cardId } -> DebtStage.GUIDED
+                scenario.stage == DebtStage.OTHER_AFTER_GUIDED && cardIds.any { it != scenario.cardId } -> DebtStage.REPAIR
+                else -> scenario.stage
+            })
+        })
     }
 
     fun guided(cardId: Long, active: Collection<Long>): DebtScenarios {
-        val first = head(active)?.takeIf { it.cardId == cardId && it.stage == DebtStage.GUIDED } ?: return this
+        val first = entries.firstOrNull { it.cardId == cardId && it.cardId in active }
+            ?.takeIf { it.stage == DebtStage.GUIDED } ?: return this
         return copy(entries = entries.map { if (it == first) it.copy(stage = DebtStage.OTHER_AFTER_GUIDED) else it })
     }
 }

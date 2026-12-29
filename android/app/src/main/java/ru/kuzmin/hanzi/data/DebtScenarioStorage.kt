@@ -40,8 +40,7 @@ internal fun HanziDatabase.debtPhraseContentKey(card: HanziCard, type: ExerciseT
 internal fun HanziDatabase.recordDebtScenarioSuccess(cardId: Long) = recordDebtScenarioSuccess(setOf(cardId))
 
 internal fun HanziDatabase.recordDebtScenarioSuccess(cardIds: Set<Long>) {
-    if (debtScenarioActiveIds.isEmpty()) return
     val before = loadDebtScenarios()
-    val after = before.success(cardIds, debtScenarioActiveIds)
+    val after = before.success(cardIds, before.entries.map { it.cardId })
     if (after != before) saveDebtScenarios(after)
 }

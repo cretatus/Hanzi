@@ -30,6 +30,7 @@ internal fun HanziDatabase.readTrainingSettings(): TrainingSettings? = readableD
         (studyValue("difficult-limit")?.toIntOrNull() ?: 5).coerceIn(3,10),
         (studyValue("difficult-delay")?.toIntOrNull() ?: 1).coerceIn(1,24),
         (studyValue("matching-distractors")?.toIntOrNull() ?: 2).coerceIn(1,7),
+        learnedWordWritingEnabled(),
     )
 }
 
@@ -45,6 +46,7 @@ internal fun HanziDatabase.writeTrainingSettings(settings: TrainingSettings) {
         saveStudyValue("difficult-limit", settings.difficultErrorLimit.coerceIn(3,10).toString())
         saveStudyValue("difficult-delay", settings.difficultDelayHours.coerceIn(1,24).toString())
         saveStudyValue("matching-distractors",settings.matchingDistractorPairs.coerceIn(1,7).toString())
+        saveStudyValue("learned-word-writing-enabled", if (settings.learnedWordWritingEnabled) "1" else "0")
         db.insertWithOnConflict("application_settings",null,valuesOf(
             "key" to "daily_correct_goal","value" to settings.dailyCorrectGoal.coerceIn(0,9999).toString()),SQLiteDatabase.CONFLICT_REPLACE)
         db.insertWithOnConflict("application_settings", null, valuesOf(

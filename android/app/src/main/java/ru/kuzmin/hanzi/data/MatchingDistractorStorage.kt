@@ -9,14 +9,17 @@ internal fun HanziDatabase.matchingReviewCards(stackIds: Collection<Long>, now: 
     val stack=stackIds.toSet()
     val local=localSetId?.let(::getSetCardIds).orEmpty()
     val ranks=curriculumReviewRanks(now)
-    val reviews=states.filter { it.cardId !in stack && it.difficultUntil==0L && (
+    val required = getTrainingSettings()?.wordCorrectAnswersRequired ?: 5
+    val starting = getTrainingSettings()?.reviewStartingCorrectAnswers ?: 3
+    fun eligible(card: ScheduledCard) = (matchingCycleCorrectCounts(listOf(card),required,now,starting)[card.cardId] ?: 0) < 5
+    val reviews=states.filter { it.cardId !in stack && it.difficultUntil==0L && eligible(it) && (
         it.status==CardStatus.REVIEW_WAITING && it.nextReviewAt<=now ||
         it.status==CardStatus.LEARNING && (it.learningOrigin==LearningOrigin.REVIEW ||
             it.learningOrigin==LearningOrigin.NONE && (it.reviewIntervalMillis>0 || it.successfulReviewCycles>0))) }
     val scheduler=CardScheduler()
     val ordered=reviews.groupBy { if(localSetId!=null && it.cardId in local) -1 else ranks[it.cardId] ?: Int.MAX_VALUE }
         .toSortedMap().values.flatMap { scheduler.reviewQueueOrder(it) }
-    val active=getScheduledCardsByIds(stackIds).filter { it.difficultUntil==0L &&
+    val active=getScheduledCardsByIds(stackIds).filter { it.difficultUntil==0L && eligible(it) &&
         (it.status==CardStatus.LEARNING || it.status==CardStatus.REVIEW_WAITING && it.nextReviewAt<=now) }
         .mapTo(hashSetOf()) { it.cardId }
     val ids=stackIds.filter { it in active }+ordered.map { it.cardId }
@@ -44,10 +47,16 @@ internal fun HanziDatabase.addMatchingDistractors(board: WordMatchingBoard, card
     }
     val language = getApplicationLanguage().code
     val schedules=getScheduledCardsByIds(cards.map { it.id }).associateBy { it.cardId }
+    val required = getTrainingSettings()?.wordCorrectAnswersRequired ?: 5
+    val starting = getTrainingSettings()?.reviewStartingCorrectAnswers ?: 3
+    val counts = matchingCycleCorrectCounts(getScheduledCardsByIds(board.wordOrder),required,consolidationNow(),starting)
+    if (board.wordOrder.any { (counts[it] ?: 0) >= 5 }) return board
     val introduced=cards.filter { it.id in board.wordOrder || schedules[it.id]?.let { s ->
         s.status!=CardStatus.NEW && s.difficultUntil==0L } == true }
     val queued=matchingReviewCards(introduced.map { it.id },consolidationNow(),language=language)
-    val decoys = matchingSelectionCards(getCardsByIds(learned,language).shuffled(),pinyinMode)
+    val eligibleDecoyIds = schedules.values.filter { it.status == CardStatus.LEARNING && it.cycleCorrect < 5 && it.difficultUntil == 0L }
+        .map { it.cardId }
+    val decoys = matchingSelectionCards((getCardsByIds(eligibleDecoyIds,language) + queued).distinctBy { it.id }.shuffled(),pinyinMode)
     fun build(pool: List<HanziCard>): WordMatchingBoard? {
         val choices=matchingSelectionCards(pool.distinctBy { it.id }.filter { it.id !in paused || it.id in board.wordOrder },pinyinMode)
         val base=fillWordMatchingBoard(board,choices,pairCount=targetCount) ?: return null

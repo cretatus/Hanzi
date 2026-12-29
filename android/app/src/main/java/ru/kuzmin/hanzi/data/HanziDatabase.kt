@@ -2543,6 +2543,8 @@ class HanziDatabase(
             db.delete("phrase_learning_progress", null, null)
             db.delete("phrase_order_progress", null, null)
             db.delete("application_settings", "key LIKE 'study:assembly-cycle:%'", null)
+            db.delete("application_settings", "key LIKE 'study:phrase-result:%'", null)
+            db.delete("application_settings", "key LIKE 'study:cycle-phrase-%' OR key LIKE 'study:cycle-tone-success:%' OR key LIKE 'study:cycle-advanced-reset:%'", null)
             db.delete("application_settings", "key = 'study:first-learning-writing'", null)
             db.delete("application_settings", "key LIKE 'study:guided-writing:%'", null)
             db.delete("application_settings", "key LIKE 'study:keyboard-phrase-last:%'", null)
@@ -2794,6 +2796,23 @@ class HanziDatabase(
                 phraseIds[row.getLong("phrase_id")]?.let { row.put("phrase_id", it) }
             }
             insertRows(db, "application_settings", tables.getJSONArray("application_settings")) { row ->
+                val cycleKey = row.optString("key")
+                val cyclePrefix = listOf("study:cycle-phrase-covered:", "study:cycle-phrase-type:",
+                    "study:cycle-phrase-drawing:", "study:cycle-phrase-reset:", "study:cycle-phrase-keyboard-ready:")
+                    .firstOrNull { cycleKey.startsWith(it) }
+                if (cyclePrefix != null) {
+                    val tail = cycleKey.removePrefix(cyclePrefix)
+                    val originalId = tail.substringBefore(':').toLongOrNull() ?: return@insertRows null
+                    val id = (if (cyclePrefix == "study:cycle-phrase-covered:") mapCardId(originalId)
+                        else mapPhraseId(originalId)) ?: return@insertRows null
+                    val type = tail.substringAfter(':', "")
+                    row.put("key", cyclePrefix + id + if (type.isEmpty()) "" else ":$type")
+                }
+                if (row.optString("key").startsWith("study:phrase-result:")) {
+                    val tail = row.getString("key").removePrefix("study:phrase-result:")
+                    val phraseId = mapPhraseId(tail.substringBefore(':').toLongOrNull() ?: return@insertRows null) ?: return@insertRows null
+                    row.put("key", "study:phrase-result:$phraseId:${tail.substringAfter(':')}")
+                }
                 if (row.optString("key") == DEBT_SCENARIO_SETTINGS_KEY)
                     row.put("value",remapDebtScenarios(row.getString("value"),::mapCardId))
                 if (row.optString("key") == DEFERRED_DRILL_KEY) {

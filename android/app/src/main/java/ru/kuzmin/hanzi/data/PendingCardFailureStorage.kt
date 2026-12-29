@@ -87,6 +87,7 @@ internal fun HanziDatabase.recoverPendingCardFailure(): List<ScheduledCard> = wi
     if(correct && groupedDebtEvent(type)) recordDebtScenarioSuccess(changed.map { it.cardId }.toSet())
     val phrase = json.optLong("phrase")
     if(phrase > 0L && getPhraseByIdForPendingFailure(phrase)) {
+        recordPhraseExerciseResult(phrase,type,correct)
         if(!correct && type in updated.exerciseDebts) {
             val content = readableDatabase.rawQuery("SELECT content FROM dictionary_phrases WHERE id=?",arrayOf(phrase.toString())).use { if(it.moveToFirst()) it.getString(0) else null }
             val card = getCardsByIds(listOf(id)).firstOrNull()

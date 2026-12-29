@@ -18,6 +18,26 @@ private fun HanziDatabase.toneHistory(card: HanziCard, count: Int): List<ToneSyl
     } ?: ToneSyllableProgress() }
 }
 
+internal fun HanziDatabase.toneSyllableMastery(card: HanziCard): Pair<Int, Int>? {
+    val count = cardToneSyllables(card,consolidationContext)?.size ?: return null
+    if (count == 0) return null
+    return toneHistory(card,count).count { it.successful } to count
+}
+
+internal fun HanziDatabase.toneGridMasteryLevel(card: HanziCard): Int =
+    (studyValue(toneLevelKey(card))?.toIntOrNull() ?: 1).coerceIn(1,2)
+
+internal fun HanziDatabase.toneEvidenceSince(card: HanziCard, after: Long): Pair<Boolean, Boolean> {
+    val count = cardToneSyllables(card,consolidationContext)?.size ?: 0
+    val entries = studyValue("cycle-tone-success:" + rotationAnchorKey(card)).orEmpty().split(',')
+    val dates = entries.mapNotNull {
+        val index = it.substringBefore(':').toIntOrNull()
+        val time = it.substringAfter(':').toLongOrNull()
+        if (index != null && time != null) index to time else null
+    }.toMap()
+    return (count > 0 && (0 until count).all { (dates[it] ?: 0L) > after }) to ((dates[-1] ?: 0L) > after)
+}
+
 internal fun HanziDatabase.toneGridUnlocked(cardId: Long): Boolean {
     val card = getCardsByIds(listOf(cardId)).firstOrNull() ?: return false
     val count = cardToneSyllables(card,consolidationContext)?.size ?: return false
@@ -38,6 +58,12 @@ internal fun HanziDatabase.toneQuestion(card: HanziCard, type: ExerciseType, aud
 }
 
 internal fun HanziDatabase.recordToneProgress(card: HanziCard, index: Int?, level: Int, correct: Boolean, now: Long) {
+    if (correct && (index != null || level == 2)) {
+        val key = "cycle-tone-success:" + rotationAnchorKey(card)
+        val entry = (index ?: -1).toString() + ":"
+        val previous = studyValue(key).orEmpty().split(',').filter { it.isNotBlank() && !it.startsWith(entry) }
+        saveStudyValue(key, (previous + "$entry$now").joinToString(","))
+    }
     if (index != null) {
         val count = cardToneSyllables(card,consolidationContext)?.size ?: return
         val history = toneHistory(card,count).toMutableList()

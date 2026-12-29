@@ -70,10 +70,18 @@ internal fun WordMatchingExercise(
     val byId = remember(cards,savedDecoys) { (cards+savedDecoys).associateBy { it.id } }
     val distractorPairs = remember(database) { if(database==null) 0 else database.getTrainingSettings()?.matchingDistractorPairs ?: 2 }
     val targetCount = matchingTargetPairCount(distractorPairs)
-    val selectionCards = remember(cards, pinyinMode) { matchingSelectionCards(cards, pinyinMode) }
-    val candidates = remember(selectionCards, anchorId, requiredIds,targetCount) {
+    val eligibleCards = remember(cards, board, correctAnswersRequired) {
+        if (board != null || database == null) cards else {
+            val now = database.consolidationNow()
+            val schedules = database.getScheduledCardsByIds(cards.map { it.id })
+            val counts = matchingCycleCorrectCounts(schedules, correctAnswersRequired, now, reviewStartingCorrectAnswers)
+            cards.filter { (counts[it.id] ?: 0) < 5 }
+        }
+    }
+    val selectionCards = remember(eligibleCards, pinyinMode) { matchingSelectionCards(eligibleCards, pinyinMode) }
+    val candidates = remember(selectionCards, eligibleCards, anchorId, requiredIds,targetCount) {
         if (requiredIds == null) wordMatchingCandidates(selectionCards, anchorId, limit=targetCount,preserveInputOrder = true) else
-            phraseMatchingCandidates(requiredIds.mapNotNull(byId::get), cards.filter { it.id !in requiredIds },targetCount)
+            phraseMatchingCandidates(eligibleCards.filter { it.id in requiredIds }, eligibleCards.filter { it.id !in requiredIds },targetCount)
     }
     val minimum = if (requiredIds == null) targetCount else 1
     BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp).testTag("matching.screen")) {
@@ -102,7 +110,7 @@ internal fun WordMatchingExercise(
             LaunchedEffect(visible, candidates) {
                 if (visible < minimum) onUnavailable() else {
                     val base=makeWordMatchingBoard(candidates.take(visible))
-                    val ready = withContext(Dispatchers.IO) { database?.addMatchingDistractors(base,cards,pinyinMode,
+                    val ready = withContext(Dispatchers.IO) { database?.addMatchingDistractors(base,eligibleCards,pinyinMode,
                         distractorPairs, allowReviewFillers = requiredIds == null) ?: base }
                     if(database != null && (ready.leftOrder.size != WORD_MATCHING_PAIR_COUNT || ready.distractorCount != distractorPairs)) onUnavailable()
                     else onReady(ready)

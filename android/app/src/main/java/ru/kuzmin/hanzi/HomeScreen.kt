@@ -297,6 +297,7 @@ internal fun TrainingModePage(
     var phraseTrainingUserTextsOnly by remember(savedSettings) { mutableStateOf(savedSettings?.phraseTrainingUserTextsOnly ?: false) }
     var includeUserPhrasesInMainTraining by remember(savedSettings) { mutableStateOf(savedSettings?.includeUserPhrasesInMainTraining ?: false) }
     var keyboardEnabled by remember(savedSettings) { mutableStateOf(savedSettings?.keyboardExercisesEnabled ?: false) }
+    var learnedWordWritingEnabled by remember(savedSettings) { mutableStateOf(savedSettings?.learnedWordWritingEnabled ?: true) }
     var difficultLimit by remember(savedSettings) { mutableIntStateOf(savedSettings?.difficultErrorLimit ?: 5) }
     var difficultDelay by remember(savedSettings) { mutableIntStateOf(savedSettings?.difficultDelayHours ?: 1) }
     var matchingDistractors by remember(savedSettings) { mutableIntStateOf(savedSettings?.matchingDistractorPairs ?: 2) }
@@ -311,7 +312,6 @@ internal fun TrainingModePage(
     var hanziFontMode by remember(savedSettings) { mutableStateOf(savedSettings?.hanziFontMode ?: HanziFontMode.MIXED) }
     var speechWarmupEnabled by remember(savedSettings) { mutableStateOf(savedSettings?.speechWarmupEnabled ?: true) }
     var aiTemplates by remember(savedSettings) { mutableStateOf(savedSettings?.aiPromptTemplates ?: ru.kuzmin.hanzi.training.AiPromptTemplates()) }
-    var dailyGoal by remember(savedSettings) { mutableIntStateOf((savedSettings?.dailyCorrectGoal ?: 200).coerceIn(0,9999)) }
     var showAiTemplates by remember { mutableStateOf(false) }
     var confirmProgressImport by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -360,11 +360,6 @@ internal fun TrainingModePage(
             steps = 70,
             enabled = editable,
         )
-        Text(tr("Норма правильных ответов за день: $dailyGoal", "Daily correct-answer goal: $dailyGoal"),fontWeight=FontWeight.Medium)
-        Slider(value=dailyGoal.toFloat(),onValueChange={ dailyGoal=it.roundToInt().coerceIn(0,9999) },
-            valueRange=0f..9999f,enabled=editable,modifier=Modifier.testTag("mode.dailyGoal"))
-        Text(tr("От 0 до 9999. Значение 0 отключает норму; счётчик ответов сохраняется.",
-            "0–9999. Zero disables the goal; answers are still counted."),style=MaterialTheme.typography.bodySmall)
         Text(tr("Правильных ответов подряд для изучения слова: $wordCorrectAnswersRequired", "Consecutive correct answers to learn a word: $wordCorrectAnswersRequired"), fontWeight = FontWeight.Medium)
         Slider(
             value = wordCorrectAnswersRequired.toFloat(),
@@ -463,12 +458,10 @@ internal fun TrainingModePage(
             Switch(checked = wordExercisesAfterMatching, onCheckedChange = { wordExercisesAfterMatching = it }, enabled = editable,
                 modifier = Modifier.testTag("mode.words.after.matching"))
         }
-        progressTransferMessage?.let { message ->
-            Text(
-                message,
-                color = if (message.startsWith("Не удалось")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.bodySmall,
-            )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Рисовать иероглифы после выучивания слова", "Practise writing characters after learning a word"), modifier = Modifier.weight(1f))
+            Switch(checked = learnedWordWritingEnabled, onCheckedChange = { learnedWordWritingEnabled = it }, enabled = editable,
+                modifier = Modifier.testTag("mode.learned.word.writing"))
         }
         Text(tr("Начертание иероглифов в упражнениях со словами", "Chinese character style in word exercises"))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -500,9 +493,9 @@ internal fun TrainingModePage(
                         wordExercisesAfterMatching,
                         hanziFontMode,
                         aiTemplates,
-                        dailyGoal,
+                        savedSettings?.dailyCorrectGoal ?: 200,
                         includeUserPhrasesInMainTraining,
-                        keyboardEnabled, difficultLimit, difficultDelay, matchingDistractors,
+                        keyboardEnabled, difficultLimit, difficultDelay, matchingDistractors, learnedWordWritingEnabled,
                     ),
                     resetRequested,
                 )
@@ -562,6 +555,13 @@ internal fun TrainingModePage(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        progressTransferMessage?.let { message ->
+            Text(
+                message,
+                color = if (message.startsWith("Не удалось")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         OutlinedButton(onClick = onExportProgress, modifier = Modifier.fillMaxWidth()) { Text(tr("Экспорт прогресса", "Export progress")) }
         OutlinedButton(
             onClick = { confirmProgressImport = true },

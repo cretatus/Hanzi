@@ -49,6 +49,10 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
     var savingAnswer by remember { mutableStateOf(false) }
     var answerSaved by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var postMatchDebtIds by remember { mutableStateOf(emptyList<Long>()) }
+    var showLearnedWriting by remember { mutableStateOf(false) }
+    var learnedWritingRevision by remember { mutableIntStateOf(0) }
+    var afterLearnedWriting by remember { mutableStateOf<(() -> Unit)?>(null) }
     suspend fun load() {
         val c = controller ?: return
         val loaded = withContext(Dispatchers.IO) {
@@ -94,6 +98,12 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
             savingAnswer=false
         }
     }
+    fun continueAfterLearnedWriting(continuation: () -> Unit) {
+        if (db.firstLearningWritingQueue().isEmpty()) continuation() else {
+            afterLearnedWriting = continuation
+            showLearnedWriting = true
+        }
+    }
     val c = controller
     val state = snapshot
     val title = when {
@@ -118,6 +128,67 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
                 "Осталось: ${(program.roots.size-program.rootIndex).coerceAtLeast(0)}\n"+
                 "Текущая карточка может включать несколько видов упражнений. Дополнительная проработка ошибок завершается до перехода к следующей карточке.")
     }
+    val pendingLearnedWriting = remember(showLearnedWriting, learnedWritingRevision) {
+        if (showLearnedWriting) db.firstLearningWritingQueue().firstOrNull() else null
+    }
+    if (pendingLearnedWriting != null) {
+        val writingCharacters = remember { loadWritingCharacters(context).associateBy { it.hanzi } }
+        LearnedWordWritingPractice(db, pendingLearnedWriting, writingCharacters, learnedWritingRevision,
+            voice.available, voice.speak, onBack, settings.hanziFontMode) {
+            learnedWritingRevision++
+            if (db.firstLearningWritingQueue().isEmpty()) {
+                showLearnedWriting = false
+                val continuation = afterLearnedWriting
+                afterLearnedWriting = null
+                continuation?.invoke()
+            }
+        }
+        return
+    }
+    if (postMatchDebtIds.isNotEmpty()) {
+        val debtId = postMatchDebtIds.first()
+        val debtCard = remember(debtId) { db.getCardsByIds(listOf(debtId)).firstOrNull() }
+        val debtState = remember(debtId) { db.getScheduledCardsByIds(listOf(debtId)).firstOrNull() }
+        fun nextDebt() {
+            postMatchDebtIds = postMatchDebtIds.drop(1)
+            if (postMatchDebtIds.isEmpty()) perform { it.nextBoard() }
+        }
+        if (debtCard == null || debtState == null || debtState.status != CardStatus.LEARNING || debtState.exerciseDebts.isEmpty()) {
+            LaunchedEffect(debtId) { nextDebt() }
+        } else {
+            val config = SchedulerConfig(workingStackSize = settings.workingStackSize,
+                correctAnswersPerCycle = settings.wordCorrectAnswersRequired,
+                reviewStartingCorrectAnswers = settings.reviewStartingCorrectAnswers,
+                initialIntervalMillis = settings.minReviewIntervalMillis, minIntervalMillis = settings.minReviewIntervalMillis)
+            val scheduler = CardScheduler(config)
+            val requested = debtState.exerciseDebts.first()
+            val writable = remember { loadWritingCharacters(context).mapTo(hashSetOf()) { it.hanzi } }
+            val vocabulary = (boardCards + debtCard).distinctBy { it.id }
+            val debtType = if (!requested.descriptor.contextual && requested.descriptor.form in setOf(ExerciseForm.CHOICE, ExerciseForm.TONES, ExerciseForm.KEYBOARD) &&
+                requested != ExerciseType.KEYBOARD_PHRASE && structurallyAvailable(requested,debtCard,voice.available,writable) &&
+                isUnambiguousExercise(debtCard,vocabulary,requested)) requested else ExerciseType.HANZI_TO_TRANSLATION
+            key(debtId) {
+                Training(vocabulary, listOf(debtState), settings.firstLearningHskLevel, null, null, set.name,
+                    LocalTrainingMode.WORDS, false, emptyList(), PhraseVocabulary(emptyList()), config,
+                    settings.phraseCorrectAnswersRequired, settings.autoPronounce, db.getApplicationLanguage().code,
+                    db, SystemTrainingClock, onBack, {}, matchWordsAfterPhrase = false, wordExercisesAfterMatching = false,
+                    wordDrillIds = listOf(debtId), hanziFontMode = settings.hanziFontMode, correctionExerciseType = debtType,
+                    onCorrectionAnswer = { answer, correct, _ ->
+                        val now = System.currentTimeMillis()
+                        db.withAnswerTransaction {
+                            db.clearPendingCardFailure()
+                            val old = db.getScheduledCardsByIds(listOf(debtId)).single()
+                            val updated = db.calculateCardAnswer(scheduler,old,correct,now,answer.type,mode=CardAnswerMode.CORRECTION)
+                            db.saveScheduledCards(listOf(updated))
+                            db.recordToneProgress(answer.card,answer.toneSyllableIndex,answer.toneGridLevel,correct,now)
+                            db.recordAnswer(debtId,correct,exerciseType=answer.type.name,answeredAt=now)
+                        }
+                        continueAfterLearnedWriting { nextDebt() }
+                    })
+            }
+        }
+        return
+    }
     if(state?.board!=null && c!=null) {
         Column(Modifier.fillMaxSize()) {
             WordMatchingExercise(boardCards,state.program.currentId,state.board,voice.available,{ sound=!sound },voice.speak,onBack,{},
@@ -126,7 +197,15 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
                     snapshot=c.session
                     boardStates=withContext(Dispatchers.IO) { db.getScheduledCardsByIds(boardCards.map { it.id }) }
                     true
-                }, onNext={ perform { it.nextBoard() } }, onUnavailable={ error="Недостаточно однозначных знакомых слов" },
+                }, onNext={ continueAfterLearnedWriting {
+                    val candidates = (db.loadDebtScenarios().entries.map { it.cardId } +
+                        db.readTrainingReviewList(false).map { it.cardId }).distinct()
+                    val eligible = db.getScheduledCardsByIds(candidates).filter {
+                        it.status == CardStatus.LEARNING && it.difficultUntil == 0L && it.exerciseDebts.isNotEmpty()
+                    }.mapTo(hashSetOf()) { it.cardId }
+                    postMatchDebtIds = (state.board.displayIds + candidates).distinct().filter { it in eligible }.take(3)
+                    if (postMatchDebtIds.isEmpty()) perform { it.nextBoard() }
+                } }, onUnavailable={ error="Недостаточно однозначных знакомых слов" },
                 requiredIds=state.board.wordOrder, pinyinMode=c.boardPinyin(), hanziFontMode=settings.hanziFontMode,
                 correctCounts=matchingCycleCorrectCounts(boardStates,settings.wordCorrectAnswersRequired,System.currentTimeMillis(),settings.reviewStartingCorrectAnswers),
                 scheduledStates=boardStates.associateBy { it.cardId },
@@ -176,7 +255,7 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
                 onWritingCompleted={ submit(if(it>0) q.correctAnswer else "__writing__",it) })
         }
         ExerciseResultLine(q,selected,credit)
-        if(selected!=null) Button(onClick={ if(answerSaved) perform { } else submit(checkNotNull(selected),credit) },
+        if(selected!=null) Button(onClick={ if(answerSaved) continueAfterLearnedWriting { perform { } } else submit(checkNotNull(selected),credit) },
             enabled=!savingAnswer,modifier=Modifier.fillMaxWidth().height(48.dp)) {
             Text(if(savingAnswer) "Сохранение…" else if(answerSaved) "Далее" else "Сохранить ответ")
         }

@@ -9,8 +9,10 @@ import ru.kuzmin.hanzi.training.translationExerciseAvailable
 internal data class CardMastery(val earned: Int, val total: Int, val unfinishedTypes: Set<ExerciseType>,
     val unfinishedPhraseIds: Set<Long> = emptySet(),
     val exerciseResults: Map<ExerciseType, Boolean?> = emptyMap(),
-    val strokePoints: Int = 0, val strokeTotal: Int = 0) {
+    val strokePoints: Int = 0, val strokeTotal: Int = 0,
+    val countedTypes: Set<ExerciseType>? = null) {
     val complete: Boolean get() = earned == total
+    val percent: Int get() = if (total == 0) 100 else (earned.toLong() * 100 / total).toInt().coerceIn(0, 100)
 }
 
 internal data class MasteryPreview(val type: ExerciseType, val correct: Boolean, val phraseId: Long? = null,
@@ -110,7 +112,8 @@ internal fun HanziDatabase.cardMastery(cardId: Long, pendingAnswer: Pair<Exercis
             else -> displayedResults[ExerciseType.WRITE_HANZI] = null // Older versions did not record every hinted drawing per card.
         }
     }
-    return CardMastery(types.size - unfinished.size + strokePoints,
-        types.size + strokeTotal, unfinished,phrases.filter { it.id !in finishedPhrases }.mapTo(mutableSetOf()) { it.id },
-        displayedResults, strokePoints, strokeTotal)
+    val incompletePhrases = phrases.filter { it.id !in finishedPhrases }.mapTo(mutableSetOf()) { it.id }
+    return CardMastery(types.size - unfinished.size + strokePoints + phrases.size - incompletePhrases.size,
+        types.size + strokeTotal + phrases.size, unfinished,incompletePhrases,
+        displayedResults, strokePoints, strokeTotal, types.toSet())
 }

@@ -30,7 +30,7 @@ internal fun componentAssemblyQuestion(card: HanziCard, parts: Map<String,HanziP
 @Composable
 internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, writing: WritingCharacter?,
     soundEnabled: Boolean, pronounce: (String)->Unit, onDone: ()->Unit, onBack: ()->Unit,
-    hanziFontMode: HanziFontMode = HanziFontMode.MIXED) {
+    hanziFontMode: HanziFontMode = HanziFontMode.MIXED, startWithVerification: Boolean = false) {
     // The question and all input controls are the same as in ordinary training.
     // Only the result policy differs: practice never grants or removes points.
     val writingPrompt = tr("Перевод: ${card.translation}", "Translation: ${card.translation}") + "\n" + card.pinyin
@@ -88,6 +88,7 @@ internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, w
                 onAnswer = answer, pronounce = pronounce, soundEnabled = soundEnabled,
                 wordFont = wordFont, handwrittenWord = handwritten, wordFontAllowed = wordFontAllowed,
                 writingCharacter = writing, guided = true,
+                guidedStartWithVerification = startWithVerification,
                 componentSampleVisible = componentErrors > 0,
                 onWritingCompleted = { credit ->
                     writingCredit = credit
@@ -108,6 +109,27 @@ internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, w
                 Text(tr("Пропустить", "Skip"))
             }
         }
+    }
+}
+
+@Composable
+internal fun LearnedWordWritingPractice(db: HanziDatabase, entry: FirstLearningWriting,
+    writingCharacters: Map<String, WritingCharacter>, revision: Int, soundEnabled: Boolean,
+    pronounce: (String) -> Unit, onBack: () -> Unit, hanziFontMode: HanziFontMode, onAdvance: () -> Unit) {
+    val card = remember(entry) {
+        db.findCardsByHanzi(entry.hanzi).firstOrNull { cardReadingKey(it.pinyin) == cardReadingKey(entry.pinyin) }
+    }
+    val characters = firstLearningWritingCharacters(entry.hanzi, writingCharacters.keys)
+    val writing = characters.getOrNull(entry.completed)?.let(writingCharacters::get)
+    fun advance(total: Int) {
+        db.advanceFirstLearningWriting(entry, total)
+        onAdvance()
+    }
+    if (card == null || writing == null) {
+        LaunchedEffect(entry, revision) { advance(0) }
+    } else key(entry, revision) {
+        EducationalPractice(card, null, writing, soundEnabled, pronounce, { advance(characters.size) }, onBack, hanziFontMode,
+            startWithVerification = true)
     }
 }
 

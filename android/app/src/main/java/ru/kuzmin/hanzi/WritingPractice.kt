@@ -248,10 +248,11 @@ internal fun WritingAnswerField(
     onCompleted: (Int) -> Unit,
     onHint: () -> Unit = {},
     startWithHint: Boolean = false,
+    startWithVerification: Boolean = false,
     phraseWriting: Boolean = false,
 ) {
     var guidedMode by remember(character.hanzi) { mutableStateOf(startWithHint) }
-    var guidedVerification by remember(character.hanzi) { mutableStateOf(false) }
+    var guidedVerification by remember(character.hanzi) { mutableStateOf(startWithHint && startWithVerification) }
     var completed by remember(character.hanzi) { mutableStateOf(false) }
     var lines by remember(character.hanzi) { mutableStateOf(emptyList<List<Offset>>()) }
     var activeLine by remember(character.hanzi) { mutableStateOf(emptyList<Offset>()) }
@@ -429,8 +430,8 @@ internal fun WritingAnswerField(
                 OutlinedButton(onClick = ::skip, modifier = Modifier.weight(1f)) { Text(tr("Пропустить", "Skip")) }
             }
         } else if (!completed) {
-            Text(if (guidedVerification) tr("Теперь напишите иероглиф самостоятельно. После каждой черты появится образец.",
-                "Now write the character yourself. Each stroke appears after you draw it.")
+            Text(if (guidedVerification) tr("Напишите иероглиф самостоятельно. После каждой черты появится образец.",
+                "Write the character yourself. Each stroke appears after you draw it.")
             else tr("Подсказка: обведите иероглиф по трафарету.", "Hint: trace the whole character."), color = MaterialTheme.colorScheme.primary)
             if (!phraseWriting) OutlinedButton(onClick = ::skip, modifier = Modifier.fillMaxWidth()) { Text(tr("Пропустить", "Skip")) }
         }

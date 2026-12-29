@@ -133,7 +133,12 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
             if(type==null) { session=session.copy(program=session.program.rootCorrect(),typeStep=0); return@repeat }
             if(type.isWordMatching()) {
                 if(session.board==null) {
-                    val eligible = if(mode=="family") pool.filter { it.hanzi.contains(family) } else pool
+                    val eligible = matchingEligible(if(mode=="family") pool.filter { it.hanzi.contains(family) } else pool)
+                    if (eligible.none { it.id == card.id }) {
+                        session=if(mode=="repair") session.copy(program=session.program.success(),rotatePending=true)
+                            else session.copy(typeStep=session.typeStep+1)
+                        save(); return@repeat
+                    }
                     val now=System.currentTimeMillis()
                     val targetCount=matchingTargetPairCount(settings.matchingDistractorPairs)
                     val others = similarWords(card,eligible,targetCount-1,type==ExerciseType.WORD_PINYIN_MATCH,
@@ -190,10 +195,15 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
     }
     fun boardCards(): List<HanziCard> = db.getCardsByIds(session.board?.displayIds.orEmpty())
     fun boardPinyin(): Boolean = session.boardType==ExerciseType.WORD_PINYIN_MATCH
+    private fun matchingEligible(cards: List<HanziCard>): List<HanziCard> {
+        val counts = matchingCycleCorrectCounts(db.getScheduledCardsByIds(cards.map { it.id }),
+            settings.wordCorrectAnswersRequired, System.currentTimeMillis(), settings.reviewStartingCorrectAnswers)
+        return cards.filter { (counts[it.id] ?: 0) < 5 }
+    }
     private fun matchingFillers(): List<HanziCard> {
-        if(mode!="repair") return pool
+        if(mode!="repair") return matchingEligible(pool)
         val now=System.currentTimeMillis()
-        return variedMatchingCards(pool,{ matchingVariety.weight(it.id,now) })
+        return variedMatchingCards(matchingEligible(pool),{ matchingVariety.weight(it.id,now) })
     }
     private fun recordMatchingBoard(cards: List<HanziCard>) {
         db.recordMatchingPresentation(cards.map { it.id })
@@ -201,7 +211,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
     }
     private fun prepareFollowupBoard() {
         if(session.board!=null) return
-        val required = db.getCardsByIds(session.remainingWords)
+        val required = matchingEligible(db.getCardsByIds(session.remainingWords))
         if(required.isEmpty()) { session=session.copy(phase="card",shownWords=emptyList(),rotatePending=true); return }
         val seen = db.getCardsByIds(session.shownWords)
         val fillers = unusedPhraseMatchingFillers(matchingFillers(), seen+required)
@@ -252,6 +262,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
             } else if(q.phrase!=null) {
                 val phrase = q.phrase
                 val task = checkNotNull(q.sentenceOrderTask)
+                db.recordPhraseExerciseResult(phrase.id,q.type,correct)
                 db.recordPhraseAnswer(phrase.id,correct)
                 db.recordSentenceOrderAnswer(phrase.id,correct,task.isFullAssembly,task.words.size,task.difficultyLevel)
                 db.recordPhraseTrainingAttempt(set.id,correct,presentationKey)
@@ -304,6 +315,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
         atomic {
             db.recordWordMatchingPair(left,right,scheduler,System.currentTimeMillis(),allowLearned=true,
                 exerciseType=if(pinyin) ExerciseType.WORD_PINYIN_MATCH else ExerciseType.WORD_MATCH)
+            if (after.complete) db.recordDebtScenarioSuccess(after.matched)
             val anchorFailed=left!=right && (mode!="repair" || session.program.currentId in listOf(left,right))
             session=session.copy(board=after,exerciseFailed=session.exerciseFailed || anchorFailed)
             if(left!=right && mode=="repair") session=session.copy(program=session.program.failCards(listOf(left,right)),rotatePending=true)
