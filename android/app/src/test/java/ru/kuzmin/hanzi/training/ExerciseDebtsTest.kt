@@ -1,10 +1,35 @@
 package ru.kuzmin.hanzi.training
 
+import ru.kuzmin.hanzi.data.ExerciseType
+
 import org.junit.Assert.*
 import org.junit.Test
 import ru.kuzmin.hanzi.data.ExerciseType.*
 
 class ExerciseDebtsTest {
+    @Test fun listeningIsNeverSelectedWithoutEnabledAvailableSound() {
+        assertFalse(useSequentialListening(false,true,true))
+        assertFalse(useSequentialListening(true,false,true))
+        assertFalse(useSequentialListening(true,true,false))
+        assertTrue(useSequentialListening(true,true,true))
+    }
+    @Test fun errorCanQueueImmediateGuidanceAndDisabledSettingSkipsIt() {
+        val card = ScheduledCard(42,CardStatus.LEARNING,exerciseDebts=listOf(ExerciseType.HANZI_TO_TONES))
+        val guided = DebtScenarios().sync(card,failed=true,guidedAfterError=true)
+        assertEquals(DebtStage.GUIDED,guided.entries.single().stage)
+        assertEquals(DebtStage.REPAIR,guided.guided(42,listOf(42),immediateRepair=true).entries.single().stage)
+        assertEquals(DebtStage.REPAIR,DebtScenarios().sync(card,failed=true,guidedAfterError=false).entries.single().stage)
+    }
+    @Test fun forgettingOneDebtResetsProgressButKeepsOtherDebtsAndInterval() {
+        val before = ScheduledCard(42,CardStatus.LEARNING,cycleCorrect=6,globalCorrectStreak=6,
+            reviewIntervalMillis=12345,exerciseDebts=listOf(ExerciseType.HANZI_TO_TONES,ExerciseType.SENTENCE_ORDER))
+        val after = before.forgetExerciseDebt(ExerciseType.HANZI_TO_TONES)
+        assertEquals(0,after.cycleCorrect)
+        assertEquals(0,after.globalCorrectStreak)
+        assertEquals(12345L,after.reviewIntervalMillis)
+        assertEquals(listOf(ExerciseType.SENTENCE_ORDER),after.exerciseDebts)
+        assertEquals(after,after.forgetExerciseDebt(ExerciseType.HANZI_TO_TONES))
+    }
     private val config = SchedulerConfig(correctAnswersPerCycle=5)
     private val scheduler = CardScheduler(config)
     private val active = ScheduledCard(1, CardStatus.LEARNING)

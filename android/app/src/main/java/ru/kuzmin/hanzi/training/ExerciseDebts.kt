@@ -15,6 +15,10 @@ internal fun ScheduledCard.withExerciseFailure(type: ExerciseType): ScheduledCar
     return copy(exerciseDebts = exerciseDebts.filterNot { it == debt } + debt)
 }
 
+internal fun ScheduledCard.forgetExerciseDebt(type: ExerciseType): ScheduledCard =
+    if (type !in exerciseDebts) this else copy(cycleCorrect=0, globalCorrectStreak=0,
+        exerciseDebts=exerciseDebts.filterNot { it == type })
+
 internal fun ScheduledCard.readyExerciseDebt(config: SchedulerConfig): ExerciseType? =
     exerciseDebts.firstOrNull().takeIf {
         status == CardStatus.LEARNING && cycleCorrect >= (config.correctAnswersPerCycle - 2).coerceAtLeast(0)
@@ -37,7 +41,7 @@ internal data class DebtScenarios(val entries: List<DebtScenario> = emptyList())
     fun ready(active: Collection<Long>, stage: DebtStage) = entries.asSequence()
         .filter { it.cardId in active }.distinctBy { it.cardId }.firstOrNull { it.stage == stage }
 
-    fun sync(card: ScheduledCard, failed: Boolean): DebtScenarios {
+    fun sync(card: ScheduledCard, failed: Boolean, guidedAfterError: Boolean? = null): DebtScenarios {
         val debts = if (card.difficultUntil > 0) emptyList() else card.exerciseDebts
         var next = entries.filter { it.cardId != card.cardId || it.type in debts }
         debts.forEach { type ->
@@ -45,7 +49,11 @@ internal data class DebtScenarios(val entries: List<DebtScenario> = emptyList())
         }
         if (failed && debts.isNotEmpty()) {
             val type = debts.last()
-            next = next.filterNot { it.cardId == card.cardId && it.type == type } + DebtScenario(card.cardId, type)
+            next = next.filterNot { it.cardId == card.cardId && it.type == type }
+            val stage = when (guidedAfterError) { true -> DebtStage.GUIDED; false -> DebtStage.REPAIR; null -> DebtStage.CARD_SUCCESS }
+            val at = if (guidedAfterError == null) next.size else
+                next.indexOfFirst { it.cardId == card.cardId }.let { if (it < 0) next.size else it }
+            next = next.toMutableList().apply { add(at,DebtScenario(card.cardId,type,stage)) }
         }
         return copy(entries = next)
     }
@@ -66,15 +74,18 @@ internal data class DebtScenarios(val entries: List<DebtScenario> = emptyList())
         })
     }
 
-    fun guided(cardId: Long, active: Collection<Long>): DebtScenarios {
+    fun guided(cardId: Long, active: Collection<Long>, immediateRepair: Boolean = false): DebtScenarios {
         val first = entries.firstOrNull { it.cardId == cardId && it.cardId in active }
             ?.takeIf { it.stage == DebtStage.GUIDED } ?: return this
-        return copy(entries = entries.map { if (it == first) it.copy(stage = DebtStage.OTHER_AFTER_GUIDED) else it })
+        return copy(entries = entries.map { if (it == first) it.copy(stage = if (immediateRepair) DebtStage.REPAIR else DebtStage.OTHER_AFTER_GUIDED) else it })
     }
 }
 
 internal fun groupedDebtEvent(type: ExerciseType): Boolean = type.descriptor.contextual ||
     type.descriptor.form == ExerciseForm.MATCHING || type == ExerciseType.KEYBOARD_PHRASE
+
+internal fun useSequentialListening(soundEnabled: Boolean, speechAvailable: Boolean, selected: Boolean): Boolean =
+    soundEnabled && speechAvailable && selected
 
 /** Prefer practice of the actual skill that caused the debt. */
 internal fun guidedPracticePreference(debt: ExerciseType): List<ExerciseType> {

@@ -84,7 +84,10 @@ private fun KeyboardWordAnswerField(question: TrainingQuestion, task: KeyboardWo
             if (checked == null) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                 listOf(1,2,3,4,0).forEach { tone -> OutlinedButton(onClick={ change(active,applyKeyboardTone(inputs[active],tone)) },
                     modifier=Modifier.weight(1f),contentPadding=PaddingValues(0.dp)) {
-                    Text(listOf("5","1 ˉ","2 ˊ","3 ˇ","4 ˋ")[tone])
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Text(if (tone == 0) "5" else tone.toString())
+                        if (tone != 0) Text(listOf("", "¯", "´", "ˇ", "`")[tone], fontSize = 32.sp, lineHeight = 34.sp)
+                    }
                 } }
             }
         } else {

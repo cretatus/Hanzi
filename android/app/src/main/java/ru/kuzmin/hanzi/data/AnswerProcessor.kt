@@ -44,7 +44,7 @@ internal fun HanziDatabase.completeGuidedCorrection(card: ScheduledCard, now: Lo
     val changed = finishEducationalPractice(card,now)
     saveScheduledCards(listOf(changed))
     val scenarios = loadDebtScenarios()
-    saveDebtScenarios(scenarios.guided(card.cardId, debtScenarioActiveIds))
+    saveDebtScenarios(scenarios.guided(card.cardId, debtScenarioActiveIds,immediateRepair = true))
     if (writingHanzi != null) getCardsByIds(listOf(card.cardId)).firstOrNull()?.let { recordGuidedWritingCharacter(it, writingHanzi) }
     saveDeferredDrillQueue(loadDeferredDrillQueue().finishCorrection(card.cardId))
     changed

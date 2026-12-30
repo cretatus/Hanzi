@@ -69,6 +69,8 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
     val rejected = remember(question,index) { mutableStateListOf<Long>() }
     val complete = navigation.finished.value
     val drawing = question.type == ru.kuzmin.hanzi.data.ExerciseType.SENTENCE_WRITING
+    val listening = question.sequentialAudioPrompt
+    LaunchedEffect(question,index) { if (listening && !complete) pronounce(step.target.hanzi) }
     val separators = remember(question) { sentenceOrderSeparators(question.phrase?.content ?: question.correctAnswer,
         steps.map { cardHanziKey(it.target.hanzi) }) }
 
@@ -79,8 +81,14 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxWidth().height(upperHeight),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (!complete) Text(if (drawing) "${step.target.translation} — ${step.target.pinyin}" else tr("Следующее слово: ${step.target.translation}", "Next word: ${step.target.translation}"),
-                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("sentence.steps.prompt"))
+                if (!complete) {
+                    if (listening) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(step.target.pinyin, style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f).testTag("sentence.steps.prompt"))
+                        OutlinedButton(onClick = { pronounce(step.target.hanzi) }) { Text(tr("Прослушать", "Listen")) }
+                    } else Text(if (drawing) "${step.target.translation} — ${step.target.pinyin}" else tr("Следующее слово: ${step.target.translation}", "Next word: ${step.target.translation}"),
+                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("sentence.steps.prompt"))
+                }
                 val phraseScroll = rememberScrollState()
                 LaunchedEffect(index, solved, complete) {
                     if (complete) phraseScroll.scrollTo(0)

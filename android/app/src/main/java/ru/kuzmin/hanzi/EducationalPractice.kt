@@ -30,7 +30,8 @@ internal fun componentAssemblyQuestion(card: HanziCard, parts: Map<String,HanziP
 @Composable
 internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, writing: WritingCharacter?,
     soundEnabled: Boolean, pronounce: (String)->Unit, onDone: ()->Unit, onBack: ()->Unit,
-    hanziFontMode: HanziFontMode = HanziFontMode.MIXED, startWithVerification: Boolean = false) {
+    hanziFontMode: HanziFontMode = HanziFontMode.MIXED, startWithVerification: Boolean = false,
+    learnedWritingCompleted: Set<String>? = null) {
     // The question and all input controls are the same as in ordinary training.
     // Only the result policy differs: practice never grants or removes points.
     val writingPrompt = tr("Перевод: ${card.translation}", "Translation: ${card.translation}") + "\n" + card.pinyin
@@ -51,7 +52,8 @@ internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, w
     var revision by remember(card.id, exercise) { mutableIntStateOf(0) }
     var componentErrors by remember(card.id, exercise) { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().padding(20.dp)) {
-        PracticeHeader(tr("Обучающее упражнение", "Guided practice"), onBack)
+        PracticeHeader(if (learnedWritingCompleted != null) tr("Закрепление выученного", "Reinforcing learned word")
+            else tr("Обучающее упражнение", "Guided practice"), onBack)
         if (exercise == null) {
             Spacer(Modifier.weight(1f))
             OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(tr("Пропустить", "Skip")) }
@@ -89,6 +91,7 @@ internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, w
                 wordFont = wordFont, handwrittenWord = handwritten, wordFontAllowed = wordFontAllowed,
                 writingCharacter = writing, guided = true,
                 guidedStartWithVerification = startWithVerification,
+                guidedRevealedCharacters = learnedWritingCompleted,
                 componentSampleVisible = componentErrors > 0,
                 onWritingCompleted = { credit ->
                     writingCredit = credit
@@ -129,7 +132,7 @@ internal fun LearnedWordWritingPractice(db: HanziDatabase, entry: FirstLearningW
         LaunchedEffect(entry, revision) { advance(0) }
     } else key(entry, revision) {
         EducationalPractice(card, null, writing, soundEnabled, pronounce, { advance(characters.size) }, onBack, hanziFontMode,
-            startWithVerification = true)
+            startWithVerification = true, learnedWritingCompleted = characters.take(entry.completed).toSet())
     }
 }
 

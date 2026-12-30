@@ -6,6 +6,17 @@ import kotlin.random.Random
 import ru.kuzmin.hanzi.data.*
 
 class SentenceOrderTaskTest {
+    @Test fun indebtedWordsTakeAvailableBlanksWithoutDisplacingAnchor() {
+        val task = makeSentenceOrderTask(listOf("甲","乙","丙","丁","戊"),"甲",0,emptyList(),random=Random(1))
+        val result = task.prioritizeDebtWords("甲",setOf("丁","戊"),Random(2))
+        assertEquals(3,result.answerSize)
+        assertEquals(setOf("甲","丁","戊"),result.missingWords)
+        assertEquals(result.answerSize,result.tokens.size)
+        val tooMany = task.prioritizeDebtWords("甲",setOf("乙","丙","丁","戊"),Random(3))
+        assertEquals(3,tooMany.answerSize)
+        assertTrue("甲" in tooMany.missingWords)
+        assertEquals(2,tooMany.missingWords.count { it != "甲" })
+    }
     private fun linkedPhrase(cards: List<HanziCard>) = DictionaryPhrase(setId = 1, textKey = "mastery", number = 1,
         content = "“不行，我一定要借到十万。”", pinyin = "", translation = "", construction = "",
         exerciseData = mapOf(ExerciseType.SENTENCE_ORDER to PhraseExerciseData("", "不行我一定要借到十万",

@@ -161,6 +161,8 @@ data class TrainingQuestion(
     /** Exact source of each ordinary choice, including fallback distractors. */
     val optionCards: Map<String, HanziCard> = emptyMap(),
     val sequentialSteps: List<SequentialPhraseStep> = emptyList(),
+    /** Listening variant of the existing sequential phrase exercise. */
+    val sequentialAudioPrompt: Boolean = false,
     val keyboardWordTask: ru.kuzmin.hanzi.training.KeyboardWordTask? = null,
     val toneSyllableIndex: Int? = null,
     val toneGridLevel: Int = 0,
@@ -299,6 +301,7 @@ data class TrainingSettings(
     val difficultDelayHours: Int = 1,
     val matchingDistractorPairs: Int = 2,
     val learnedWordWritingEnabled: Boolean = true,
+    val guidedAfterErrorEnabled: Boolean = true,
 ) {
     // Kept for old callers/backups; dictionary order now determines the programme.
     val firstLearningHskLevel: Int get() = 1

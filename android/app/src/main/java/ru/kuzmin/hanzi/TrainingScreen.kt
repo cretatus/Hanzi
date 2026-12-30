@@ -1,6 +1,7 @@
 package ru.kuzmin.hanzi
 
 import ru.kuzmin.hanzi.training.correctionExercise
+import ru.kuzmin.hanzi.training.prioritizeDebtWords
 import ru.kuzmin.hanzi.training.DebtStage
 import ru.kuzmin.hanzi.training.CardCorrection
 
@@ -1088,15 +1089,18 @@ internal fun Training(
         }
         return
     }
-    if (!isWordDrill && !isPhraseTraining && !voluntaryReview) db.debtScenarioActiveIds = activeIds.toSet()
+    val guidedActiveIds = if (isPhraseTraining) (activeIds + states.values.filter {
+        it.status == CardStatus.LEARNING && it.difficultUntil == 0L && it.exerciseDebts.isNotEmpty()
+    }.map { it.cardId }).distinct() else activeIds
+    if (!isWordDrill && !voluntaryReview) db.debtScenarioActiveIds = guidedActiveIds.toSet()
     else if (!isWordDrill) db.debtScenarioActiveIds = emptySet()
     // Do not interrupt a partially assembled sentence or matching board.
     // Once the answer has been committed, guided practice owns the screen and
     // never calls the ordinary answer/progress path.
     val pendingCorrection = remember(states,attemptRevision,matchingBoard,phraseMatchingQueue,processingSequentialPhrase,initialized) {
         if (isWordDrill || voluntaryReview || processingSequentialPhrase || matchingBoard != null || phraseMatchingQueue != null) null
-        else if (isPhraseTraining) null
-        else db.loadDebtScenarios().ready(activeIds, DebtStage.GUIDED)
+        else if (db.studyValue("guided-after-error") == "0") null
+        else db.loadDebtScenarios().ready(guidedActiveIds, DebtStage.GUIDED)
             ?.let { CardCorrection(it.cardId,it.type,guided=true) }
     }
     if (pendingCorrection != null) {
@@ -1354,6 +1358,7 @@ internal fun Training(
                     wordExercisesAfterMatching = false, wordDrillIds = drill,
                     wordDrillAllowedIds = remember(localSetCardIds) { localSetCardIds + db.curriculumCardRanks().keys },
                     wordDrillTotal=total, sharedSpeech=voice,
+                    correctionSeriesProgress = { answer, revision -> seriesProgress(answer,revision) },
                     hanziFontMode = hanziFontMode,
                     queueContext = { ru.kuzmin.hanzi.training.TrainingQueueContext(
                         activeIds.filter { states[it]?.status == CardStatus.LEARNING }, round,
@@ -1698,7 +1703,8 @@ internal fun Training(
                         else ru.kuzmin.hanzi.training.sequentialPhraseSteps(words, linked, known))
                         ?: return@firstNotNullOfOrNull null
                     TrainingQuestion(currentCard, type, phrase.translation, phrase.content,
-                        emptyList(), phrase = phrase, sequentialSteps = steps)
+                        emptyList(), phrase = phrase, sequentialSteps = steps,
+                        sequentialAudioPrompt = ru.kuzmin.hanzi.training.useSequentialListening(soundEnabled, textToSpeech != null, Random.nextBoolean()))
                 }
             }
             value = sequentialRequest to prepared
@@ -1711,7 +1717,7 @@ internal fun Training(
         }
     }
     val question = remember(currentId, type, attemptRevision, cards, activeIds, phrasePool, knownPhraseCards, phrasePresentationCounts, phraseOrderStreaks, phraseTrainingPhrase, isPhraseTraining, sentenceRetryPhraseId, retainedQuestion, sequentialPrepared) {
-        if (retainedQuestion != null) checkNotNull(retainedQuestion)
+        val generated = if (retainedQuestion != null) checkNotNull(retainedQuestion)
         else if (type == ExerciseType.HANZI_TO_TONES || type == ExerciseType.HANZI_TO_TONE_GRID)
             db.toneQuestion(currentCard,type,soundEnabled && textToSpeech!=null) ?: makeQuestion(currentCard,rotationCards,sameSetCards,cards,ExerciseType.HANZI_TO_TRANSLATION)
         else if (type == ExerciseType.KEYBOARD_HANZI || type == ExerciseType.KEYBOARD_PINYIN) db.keyboardWordQuestion(currentCard,type)
@@ -1781,6 +1787,18 @@ internal fun Training(
                 writingCharacters.getValue(it).strokes.size
             } }) { hanzi ->
             db.getWritingProgress(hanzi).requiredTailStrokes
+        }
+        if (retainedQuestion != null || generated.type != ExerciseType.SENTENCE_ORDER || generated.phrase == null || generated.sentenceOrderTask == null) generated
+        else {
+            val phrase = generated.phrase
+            val linked = db.getCardsByIds(phrase.linkedCardIds,languageCode)
+            val schedules = db.getScheduledCardsByIds(linked.map { it.id }).associateBy { it.cardId }
+            val debts = linked.filter { card ->
+                ExerciseType.SENTENCE_ORDER in schedules[card.id]?.exerciseDebts.orEmpty() &&
+                    db.debtPhraseContentKey(card,ExerciseType.SENTENCE_ORDER) == phraseContentKey(phrase.content)
+            }.map { cardHanziKey(it.hanzi) }.toSet()
+            val task = generated.sentenceOrderTask.prioritizeDebtWords(cardHanziKey(generated.card.hanzi), debts)
+            generated.copy(sentenceOrderTask = task, orderingTokens = task.tokens, orderingAnswerSize = task.answerSize)
         }
     }
     if ((type.isSequential || type == ExerciseType.HANZI_TO_TONES || type == ExerciseType.HANZI_TO_TONE_GRID || type == ExerciseType.HANZI_COMPONENTS || type in ru.kuzmin.hanzi.training.keyboardTypes ||
@@ -1921,7 +1939,8 @@ internal fun Training(
                 voluntaryReview -> CardAnswerMode.VOLUNTARY
                 isWordDrill -> CardAnswerMode.EXTRA_SERIES
                 else -> CardAnswerMode.ORDINARY }) }
-        TrainingReviewListsDialog(list, db, languageCode, schedulerConfig, clock.nowMillis(), answer) { reviewList = null }
+        TrainingReviewListsDialog(list, db, languageCode, schedulerConfig, clock.nowMillis(), answer,
+            onChanged = { updated -> states = states + (updated.cardId to updated); attemptRevision++ }) { reviewList = null }
     }
     if (showTrainingInfo) {
         val storedDetails = db.getCardLearningDetails(currentCard.id)

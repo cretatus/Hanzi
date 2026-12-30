@@ -153,6 +153,7 @@ internal fun ColumnScope.ExerciseAnswerBody(
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
     guided: Boolean = false,
     guidedStartWithVerification: Boolean = false,
+    guidedRevealedCharacters: Set<String>? = null,
     componentVocabulary: List<HanziCard> = listOf(question.card),
     componentSampleVisible: Boolean = false,
     keyboardWritingCharacters: Map<String, WritingCharacter> = emptyMap(),
@@ -175,12 +176,14 @@ internal fun ColumnScope.ExerciseAnswerBody(
         if (type == ExerciseType.WRITE_HANZI) {
             if (question.writingCharacterTotal > 1) {
                 val maskedWord = question.card.hanzi.mapIndexed { index, character ->
-                    if (index == question.writingCharacterIndex || guided && character.toString() == question.writingHanzi) "＿" else character.toString()
+                    if (guidedRevealedCharacters != null) {
+                        if (character.toString() in guidedRevealedCharacters) character.toString() else "＿"
+                    } else if (index == question.writingCharacterIndex || guided && character.toString() == question.writingHanzi) "＿" else character.toString()
                 }.joinToString("")
                 tr("Дополните слово: $maskedWord", "Complete the word: $maskedWord")
             } else tr("Напишите иероглиф", "Write the character")
         } else type.prompt,
-        style = MaterialTheme.typography.titleMedium,
+        style = if (guidedRevealedCharacters != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
     )
     if (type == ExerciseType.WRITE_HANZI) {
         val remaining = question.writingRequiredTailStrokes

@@ -106,3 +106,18 @@ fun makeSentenceOrderTask(
     return SentenceOrderTask(words, missing, (answerTokens + extra).shuffled(random), sourceText)
 }
 
+/** Preserve the original number of blanks and the anchor; prefer distinct indebted words. */
+fun SentenceOrderTask.prioritizeDebtWords(targetWord: String, debtWords: Set<String>, random: Random = Random.Default): SentenceOrderTask {
+    val anchor = missingIndices.firstOrNull { words[it] == targetWord } ?: return this
+    val chosen = mutableListOf(anchor)
+    val preferred = words.indices.filter { it != anchor && words[it] in debtWords && words[it] != targetWord }
+        .shuffled(random).distinctBy { words[it] }
+    chosen += preferred.take((answerSize - chosen.size).coerceAtLeast(0))
+    chosen += missingIndices.filter { it !in chosen }.shuffled(random).take((answerSize - chosen.size).coerceAtLeast(0))
+    chosen += words.indices.filter { it !in chosen }.shuffled(random).take((answerSize - chosen.size).coerceAtLeast(0))
+    val selected = chosen.toSet()
+    val distractors = tokens.filter { it.startsWith("x") }
+    val answers = words.mapIndexedNotNull { i, word -> if (i in selected) "$i|$word" else null }
+    return copy(missingIndices = selected, tokens = (answers + distractors).shuffled(random))
+}
+

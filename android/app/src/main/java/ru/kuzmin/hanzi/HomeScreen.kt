@@ -298,6 +298,7 @@ internal fun TrainingModePage(
     var includeUserPhrasesInMainTraining by remember(savedSettings) { mutableStateOf(savedSettings?.includeUserPhrasesInMainTraining ?: false) }
     var keyboardEnabled by remember(savedSettings) { mutableStateOf(savedSettings?.keyboardExercisesEnabled ?: false) }
     var learnedWordWritingEnabled by remember(savedSettings) { mutableStateOf(savedSettings?.learnedWordWritingEnabled ?: true) }
+    var guidedAfterErrorEnabled by remember(savedSettings) { mutableStateOf(savedSettings?.guidedAfterErrorEnabled ?: true) }
     var difficultLimit by remember(savedSettings) { mutableIntStateOf(savedSettings?.difficultErrorLimit ?: 5) }
     var difficultDelay by remember(savedSettings) { mutableIntStateOf(savedSettings?.difficultDelayHours ?: 1) }
     var matchingDistractors by remember(savedSettings) { mutableIntStateOf(savedSettings?.matchingDistractorPairs ?: 2) }
@@ -463,6 +464,11 @@ internal fun TrainingModePage(
             Switch(checked = learnedWordWritingEnabled, onCheckedChange = { learnedWordWritingEnabled = it }, enabled = editable,
                 modifier = Modifier.testTag("mode.learned.word.writing"))
         }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Обучающие упражнения после ошибок", "Guided practice after mistakes"), modifier = Modifier.weight(1f))
+            Switch(checked = guidedAfterErrorEnabled, onCheckedChange = { guidedAfterErrorEnabled = it }, enabled = editable,
+                modifier = Modifier.testTag("mode.guided.after.error"))
+        }
         Text(tr("Начертание иероглифов в упражнениях со словами", "Chinese character style in word exercises"))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             HanziFontMode.entries.forEach { mode ->
@@ -495,7 +501,7 @@ internal fun TrainingModePage(
                         aiTemplates,
                         savedSettings?.dailyCorrectGoal ?: 200,
                         includeUserPhrasesInMainTraining,
-                        keyboardEnabled, difficultLimit, difficultDelay, matchingDistractors, learnedWordWritingEnabled,
+                        keyboardEnabled, difficultLimit, difficultDelay, matchingDistractors, learnedWordWritingEnabled, guidedAfterErrorEnabled,
                     ),
                     resetRequested,
                 )

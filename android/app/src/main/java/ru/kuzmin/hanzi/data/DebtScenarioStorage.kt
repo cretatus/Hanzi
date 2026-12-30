@@ -37,6 +37,15 @@ internal fun HanziDatabase.recordDebtPhrase(card: HanziCard, type: ExerciseType,
 
 internal fun HanziDatabase.debtPhraseContentKey(card: HanziCard, type: ExerciseType): String? = studyValue(debtPhraseKey(card,type))
 
+/** Forgetting a debt is not an answer: do not change interval or answer statistics. */
+internal fun HanziDatabase.forgetExerciseDebt(card: HanziCard, type: ExerciseType): ScheduledCard = withAnswerTransaction {
+    val state = getScheduledCardsByIds(listOf(card.id)).single()
+    val updated = state.forgetExerciseDebt(type)
+    saveScheduledCards(listOf(updated))
+    saveStudyValue(debtPhraseKey(card,type),null)
+    updated
+}
+
 internal fun HanziDatabase.recordDebtScenarioSuccess(cardId: Long) = recordDebtScenarioSuccess(setOf(cardId))
 
 internal fun HanziDatabase.recordDebtScenarioSuccess(cardIds: Set<Long>) {

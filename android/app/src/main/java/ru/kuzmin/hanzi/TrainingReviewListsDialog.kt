@@ -14,7 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.kuzmin.hanzi.data.HanziCard
 import ru.kuzmin.hanzi.data.HanziDatabase
+import ru.kuzmin.hanzi.data.ExerciseType
 import ru.kuzmin.hanzi.data.readTrainingReviewList
+import ru.kuzmin.hanzi.data.forgetExerciseDebt
 import ru.kuzmin.hanzi.training.*
 import ru.kuzmin.hanzi.ui.tr
 
@@ -23,9 +25,10 @@ private data class ReviewListRow(val card: HanziCard, val schedule: ScheduledCar
 
 @Composable
 internal fun TrainingReviewListsDialog(kind: TrainingReviewList, db: HanziDatabase, languageCode: String,
-    config: SchedulerConfig, now: Long, answer: HeaderAnswer?, onDismiss: () -> Unit) {
+    config: SchedulerConfig, now: Long, answer: HeaderAnswer?, onChanged: (ScheduledCard) -> Unit = {}, onDismiss: () -> Unit) {
     var rows by remember(kind, languageCode, answer) { mutableStateOf<List<ReviewListRow>?>(null) }
     var failed by remember(kind, languageCode, answer) { mutableStateOf(false) }
+    var pendingForget by remember { mutableStateOf<Pair<HanziCard, ExerciseType>?>(null) }
     LaunchedEffect(kind, languageCode, answer) {
         try {
             rows = withContext(Dispatchers.IO) {
@@ -80,8 +83,16 @@ internal fun TrainingReviewListsDialog(kind: TrainingReviewList, db: HanziDataba
                                 style = MaterialTheme.typography.bodySmall)
                             Text(tr("Долгов: ${state.exerciseDebts.size}", "Debts: ${state.exerciseDebts.size}"),
                                 style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                            if (kind == TrainingReviewList.DEBTS && answer != null) Text(
+                                tr("Для удаления долга сначала нажмите «Далее».", "Press Next before removing a debt."),
+                                style = MaterialTheme.typography.bodySmall)
                             state.exerciseDebts.forEachIndexed { debtIndex, type ->
-                                Text("${debtIndex + 1}. ${type.title}", style = MaterialTheme.typography.bodySmall)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text("${debtIndex + 1}. ${type.title}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                    if (kind == TrainingReviewList.DEBTS) TextButton(onClick = { pendingForget = row.card to type }, enabled = answer == null) {
+                                        Text(tr("Забыть", "Forget"))
+                                    }
+                                }
                             }
                             HorizontalDivider(Modifier.padding(top = 5.dp))
                         }
@@ -91,4 +102,20 @@ internal fun TrainingReviewListsDialog(kind: TrainingReviewList, db: HanziDataba
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Закрыть", "Close")) } },
     )
+    pendingForget?.let { (card, type) ->
+        AlertDialog(onDismissRequest = { pendingForget = null },
+            title = { Text(tr("Забыть долг?", "Forget debt?")) },
+            text = { Text(tr("Долг «${type.title}» будет удалён, прогресс карточки ${card.hanzi} сбросится до нуля.",
+                "The debt will be removed and the progress for ${card.hanzi} reset to zero.")) },
+            confirmButton = { TextButton(onClick = {
+                try {
+                    val updated = db.forgetExerciseDebt(card,type)
+                    rows = rows?.mapNotNull { row -> if (row.card.id != card.id) row else
+                        if (updated.exerciseDebts.isEmpty()) null else row.copy(schedule=updated) }
+                    onChanged(updated)
+                } catch (_: Exception) { failed = true }
+                pendingForget = null
+            }) { Text(tr("Забыть", "Forget")) } },
+            dismissButton = { TextButton(onClick = { pendingForget = null }) { Text(tr("Отмена", "Cancel")) } })
+    }
 }

@@ -31,6 +31,7 @@ internal fun HanziDatabase.readTrainingSettings(): TrainingSettings? = readableD
         (studyValue("difficult-delay")?.toIntOrNull() ?: 1).coerceIn(1,24),
         (studyValue("matching-distractors")?.toIntOrNull() ?: 2).coerceIn(1,7),
         learnedWordWritingEnabled(),
+        studyValue("guided-after-error") != "0",
     )
 }
 
@@ -43,6 +44,11 @@ internal fun HanziDatabase.writeTrainingSettings(settings: TrainingSettings) {
         }
         saveAiPromptTemplates(settings.aiPromptTemplates)
         saveStudyValue("keyboard-enabled", if (settings.keyboardExercisesEnabled) "1" else "0")
+        saveStudyValue("guided-after-error", if (settings.guidedAfterErrorEnabled) "1" else "0")
+        if (!settings.guidedAfterErrorEnabled) {
+            val scenarios = loadDebtScenarios()
+            saveDebtScenarios(scenarios.copy(entries = scenarios.entries.map { it.copy(stage = ru.kuzmin.hanzi.training.DebtStage.REPAIR) }))
+        }
         saveStudyValue("difficult-limit", settings.difficultErrorLimit.coerceIn(3,10).toString())
         saveStudyValue("difficult-delay", settings.difficultDelayHours.coerceIn(1,24).toString())
         saveStudyValue("matching-distractors",settings.matchingDistractorPairs.coerceIn(1,7).toString())
