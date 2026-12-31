@@ -30,12 +30,17 @@ private data class SequentialCandidate(val card: HanziCard, val hanzi: String, v
     val characters: Set<Char>, val gloss: MatchingGlossKey)
 
 /** Prepare normalized forms once for all comparisons and repeated words in a phrase. */
-private class SequentialPhraseCandidates(linked: List<HanziCard>, known: List<HanziCard>) {
+private class SequentialPhraseCandidates(linked: List<HanziCard>, known: List<HanziCard>,
+    introducedDistractorsOnly: Boolean, private val audio: Boolean = false) {
     private val pool = (linked + known).distinctBy { it.id }.filterNot { it.hanzi.trim().let { word -> word.isNotEmpty() && word.all(Char::isDigit) } }.map { card ->
         val hanzi = cardHanziKey(card.hanzi)
         SequentialCandidate(card, hanzi, cardReadingKey(card.pinyin), hanzi.toSet(), matchingGlossKey(card.translation))
     }
     private val byHanzi = pool.groupBy { it.hanzi }
+    private val distractors = if (introducedDistractorsOnly) {
+        val knownIds = known.mapTo(hashSetOf()) { it.id }
+        pool.filter { it.card.id in knownIds }
+    } else pool
 
     private fun targets(words: List<String>): List<SequentialCandidate>? {
         if (words.size < 2) return null
@@ -45,6 +50,7 @@ private class SequentialPhraseCandidates(linked: List<HanziCard>, known: List<Ha
 
     private fun eligible(target: SequentialCandidate, candidate: SequentialCandidate) =
         candidate.card.id != target.card.id && candidate.hanzi != target.hanzi &&
+            (!audio || candidate.reading != target.reading) &&
             !matchingGlossesOverlap(target.gloss, candidate.gloss)
 
     fun steps(words: List<String>, random: Random): List<SequentialPhraseStep>? {
@@ -58,28 +64,30 @@ private class SequentialPhraseCandidates(linked: List<HanziCard>, known: List<Ha
                     else -100 * kotlin.math.abs(candidate.hanzi.length - target.hanzi.length)) +
                     shared * 100 + positions * 10 + sameSound
             }
-            val ranked = pool.filter { eligible(target, it) }.shuffled(random)
+            val ranked = distractors.filter { eligible(target, it) }.shuffled(random)
                 .map { it to score(it) }.sortedByDescending { it.second }
             val selected = mutableListOf<SequentialCandidate>()
             ranked.forEach { (candidate, _) ->
                 if (selected.size < 4 && selected.none { it.hanzi == candidate.hanzi ||
-                        matchingGlossesOverlap(it.gloss, candidate.gloss) }) selected += candidate
+                        (audio && it.reading == candidate.reading) || matchingGlossesOverlap(it.gloss, candidate.gloss) }) selected += candidate
             }
             // Preserve the fallback and random sequence of the existing selector.
-            for (candidate in pool.shuffled(random)) {
+            for (candidate in distractors.shuffled(random)) {
                 if (selected.size >= 4) break
                 if (eligible(target, candidate) && candidate.card.translation.isNotBlank() &&
-                    selected.none { it.hanzi == candidate.hanzi || matchingGlossesOverlap(it.gloss, candidate.gloss) }) {
+                    selected.none { it.hanzi == candidate.hanzi || (audio && it.reading == candidate.reading) ||
+                        matchingGlossesOverlap(it.gloss, candidate.gloss) }) {
                     selected += candidate
                 }
             }
-            if (selected.isEmpty()) return null
+            if (selected.isEmpty() || (audio && selected.size < 2)) return null
             SequentialPhraseStep(target.card, (listOf(target.card) + selected.map { it.card }).shuffled(random))
         }
     }
 }
 
-fun sequentialPhraseAvailable(words: List<String>, linked: List<HanziCard>, known: List<HanziCard>): Boolean {
+fun sequentialPhraseAvailable(words: List<String>, linked: List<HanziCard>, known: List<HanziCard>,
+    introducedDistractorsOnly: Boolean = false): Boolean {
     if (words.size < 2) return false
     val pool = (linked + known).distinctBy { it.id }.filterNot { it.hanzi.trim().let { word -> word.isNotEmpty() && word.all(Char::isDigit) } }
     val required = words.toSet()
@@ -90,18 +98,23 @@ fun sequentialPhraseAvailable(words: List<String>, linked: List<HanziCard>, know
         if (targets.size == required.size) break
     }
     if (targets.size != required.size || targets.values.any { it.translation.isBlank() }) return false
+    val distractors = if (introducedDistractorsOnly) {
+        val knownIds = known.mapTo(hashSetOf()) { it.id }
+        pool.filter { it.id in knownIds }
+    } else pool
     return targets.values.all { target ->
         val targetWord = cardHanziKey(target.hanzi)
         val targetGloss = matchingGlossKey(target.translation)
-        pool.any { it.id != target.id && cardHanziKey(it.hanzi) != targetWord &&
+        distractors.any { it.id != target.id && cardHanziKey(it.hanzi) != targetWord &&
             !matchingGlossesOverlap(targetGloss, matchingGlossKey(it.translation)) }
     }
 }
 
 /** Use linked word identities first, then other known cards for missing phrase words and choices. */
 fun sequentialPhraseSteps(words: List<String>, linked: List<HanziCard>, known: List<HanziCard>,
-    random: Random = Random.Default): List<SequentialPhraseStep>? =
-    SequentialPhraseCandidates(linked, known).steps(words, random)
+    random: Random = Random.Default, introducedDistractorsOnly: Boolean = false,
+    audio: Boolean = false): List<SequentialPhraseStep>? =
+    SequentialPhraseCandidates(linked, known, introducedDistractorsOnly, audio).steps(words, random)
 
 /** Drawing requires a complete stroke model for every character, not alternate answers. */
 internal fun drawnPhraseSteps(words: List<String>, linked: List<HanziCard>, known: List<HanziCard>,

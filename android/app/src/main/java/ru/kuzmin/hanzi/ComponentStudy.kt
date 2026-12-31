@@ -71,13 +71,12 @@ internal fun ComponentHint(glyph: String, parts: HanziParts?, cards: List<HanziC
     val readings = (cards.map { it.pinyin } + parts?.pinyin.orEmpty()).filter { it.isNotBlank() }.distinct()
     val meanings = (cards.map { it.translation }.filter { !russian || it.any { c -> c in 'А'..'я' || c == 'ё' || c == 'Ё' } } +
         if (russian) listOf(localMeaning) else listOfNotNull(parts?.definition)).filter { it.isNotBlank() }.distinct()
-    Card(Modifier.fillMaxWidth().padding(top=8.dp).testTag("training.component.hint")) {
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text(glyph,fontSize=30.sp)
-            if (readings.isNotEmpty()) Text(readings.joinToString(" / "))
-            if (meanings.isNotEmpty()) Text(meanings.joinToString("; "))
-            if (meanings.isEmpty()) Text(tr("Русское значение для этого компонента пока не указано.", "No reference meaning is available for this component."))
-        }
+    Card(Modifier.fillMaxWidth().padding(top=2.dp).testTag("training.component.hint")) {
+        val details = listOf(glyph, readings.joinToString(" / "), meanings.joinToString("; ").ifBlank {
+            tr("Нет перевода", "No meaning available")
+        }).filter { it.isNotBlank() }
+        Text(details.joinToString(" · "), modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.bodySmall)
     }
 }
 

@@ -158,8 +158,12 @@ internal fun ColumnScope.ExerciseAnswerBody(
     componentSampleVisible: Boolean = false,
     keyboardWritingCharacters: Map<String, WritingCharacter> = emptyMap(),
     onKeyboardHint: () -> Unit = {},
+    phraseWords: PhraseWordDisplay = PhraseWordDisplay(),
+    onPhraseKeyboardCheck: ((Set<String>, String) -> Unit)? = null,
+    onCardInfo: ((Long) -> Unit)? = null,
 ) {
     val type = question.type
+    val speakWord: (String) -> Unit = { if (soundEnabled) pronounce(it) }
     val fixedWordChoices = question.usesFixedWordChoices()
     if (fixedWordChoices) BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         val contentHeight = maxHeight
@@ -206,19 +210,15 @@ internal fun ColumnScope.ExerciseAnswerBody(
         }
     } else if (type == ExerciseType.HANZI_COMPONENTS) {
         val word = cardHanziKey(question.card.hanzi)
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp),
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(question.card.translation, style = MaterialTheme.typography.titleLarge,
+            Text(question.card.translation, style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("training.question"))
-            Text(question.card.pinyin, style = TextStyle(fontSize = 22.sp, lineHeight = 28.sp),
+            Text(question.card.pinyin, style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("training.component.pinyin"))
             Text(componentWordPrompt(word, question.correctAnswer, componentSampleVisible || selected != null),
                 style = TextStyle(fontSize = 38.sp, lineHeight = 46.sp), textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().testTag("training.component.word"))
-            if (word.length > 1) Text(
-                tr("Иероглиф ${word.indexOf(question.correctAnswer) + 1} из ${word.length}",
-                    "Character ${word.indexOf(question.correctAnswer) + 1} of ${word.length}"),
-                style = MaterialTheme.typography.bodyMedium)
         }
     } else if (type == ExerciseType.KEYBOARD_PINYIN) {
         // The initial keyboard task contains two different prompts; do not
@@ -239,10 +239,12 @@ internal fun ColumnScope.ExerciseAnswerBody(
         }
     } else {
         if (!type.isAssemblyExercise() && type != ExerciseType.KEYBOARD_PHRASE && question.phrase?.content?.contains(question.correctAnswer) == false) {
-            Text(question.phrase.content, fontSize = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            SpokenPhrase(question.phrase.content, phraseWords, speakWord)
         }
-        Text(
-            displayHanzi(question.question),
+        if (question.phrase != null && question.question == question.phrase.content)
+            SpokenPhrase(question.question, phraseWords, speakWord, Modifier.testTag("training.question"))
+        else Text(
+            displayHanzi(if (type == ExerciseType.KEYBOARD_PHRASE) question.question.substringBeforeLast('\n') else question.question),
             fontSize = if (question.phrase != null || guided && type == ExerciseType.WRITE_HANZI) 22.sp else if (type.hanziIsQuestion()) 76.sp else 34.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().testTag("training.question").semantics { handwrittenHanziStyle = handwrittenWord },
@@ -285,7 +287,8 @@ internal fun ColumnScope.ExerciseAnswerBody(
                             Text(tr("🔊 Повторить предложение", "🔊 Repeat sentence"))
                         }
                     }
-                    Text(phrase.content)
+                    if (type == ExerciseType.SENTENCE_ORDER) Text(phrase.content)
+                    else SpokenPhrase(phrase.content, phraseWords, speakWord, onCardInfo = onCardInfo)
                     if (phrase.pinyin.isNotBlank()) Text(phrase.pinyin, style = MaterialTheme.typography.bodySmall)
                     if (phrase.translation.isNotBlank()) {
                         Text(phrase.translation, style = MaterialTheme.typography.bodySmall)
@@ -314,14 +317,16 @@ internal fun ColumnScope.ExerciseAnswerBody(
                 },
                 startWithHint = guided,
                 startWithVerification = guidedStartWithVerification,
+                onTracingStarted = { if (soundEnabled) pronounce(character.hanzi) },
             )
         } }
     } else if (type in ru.kuzmin.hanzi.training.keyboardTypes) {
-        KeyboardAnswerField(question, selected, keyboardWritingCharacters, onKeyboardHint, pronounce, soundEnabled, onAnswer)
+        KeyboardAnswerField(question, selected, keyboardWritingCharacters, onKeyboardHint, pronounce, soundEnabled,
+            phraseWords, onPhraseKeyboardCheck, onAnswer)
     } else if (type.isAssemblyExercise() && question.sentenceOrderTask != null) {
         SentenceAssemblyContent(question, sentenceSlots, selected, onSlotsChanged, pronounce = {
             if(soundEnabled) pronounce(it)
-        }, componentVocabulary=componentVocabulary)
+        }, componentVocabulary=componentVocabulary, guided=guided, phraseWords = phraseWords, onCardInfo = onCardInfo)
     } else question.options.forEachIndexed { index, answer ->
         val color = when {
             selected == null -> MaterialTheme.colorScheme.surfaceVariant

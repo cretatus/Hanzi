@@ -34,14 +34,33 @@ internal fun ScheduledCard.cycleCounterLabel(count: Int): String =
 
 internal enum class DebtStage { CARD_SUCCESS, OTHER_BEFORE_GUIDED, GUIDED, OTHER_AFTER_GUIDED, REPAIR }
 
-internal data class DebtScenario(val cardId: Long, val type: ExerciseType, val stage: DebtStage = DebtStage.CARD_SUCCESS)
+internal data class DebtScenario(val cardId: Long, val type: ExerciseType, val stage: DebtStage = DebtStage.CARD_SUCCESS, val failedAt: Long = 0)
+
+internal fun DebtScenario.delayElapsed(now: Long, delayMillis: Long): Boolean =
+    failedAt == 0L || now - failedAt >= delayMillis
+
+internal fun ScheduledCard.readyDebtTypes(scenarios: Collection<DebtScenario>, now: Long, delayMillis: Long): List<ExerciseType> {
+    if (status != CardStatus.LEARNING || difficultUntil != 0L) return emptyList()
+    val waiting = scenarios.asSequence()
+        .filter { it.cardId == cardId && !it.delayElapsed(now, delayMillis) }
+        .map { it.type }.toSet()
+    return exerciseDebts.filterNot { it in waiting }
+}
+
+internal fun postMatchDebtCardIds(order: List<Long>, states: Map<Long, ScheduledCard>, scenarios: List<DebtScenario>,
+    now: Long, delayMillis: Long, supports: (Long, ExerciseType) -> Boolean): List<Long> {
+    val byCard = scenarios.groupBy { it.cardId }
+    return order.asSequence().distinct().filter { id ->
+        states[id]?.readyDebtTypes(byCard[id].orEmpty(), now, delayMillis)?.any { supports(id, it) } == true
+    }.take(3).toList()
+}
 
 internal data class DebtScenarios(val entries: List<DebtScenario> = emptyList()) {
     fun head(active: Collection<Long>) = entries.firstOrNull { it.cardId in active }
     fun ready(active: Collection<Long>, stage: DebtStage) = entries.asSequence()
         .filter { it.cardId in active }.distinctBy { it.cardId }.firstOrNull { it.stage == stage }
 
-    fun sync(card: ScheduledCard, failed: Boolean, guidedAfterError: Boolean? = null): DebtScenarios {
+    fun sync(card: ScheduledCard, failed: Boolean, guidedAfterError: Boolean? = null, failedAt: Long = 0): DebtScenarios {
         val debts = if (card.difficultUntil > 0) emptyList() else card.exerciseDebts
         var next = entries.filter { it.cardId != card.cardId || it.type in debts }
         debts.forEach { type ->
@@ -53,7 +72,7 @@ internal data class DebtScenarios(val entries: List<DebtScenario> = emptyList())
             val stage = when (guidedAfterError) { true -> DebtStage.GUIDED; false -> DebtStage.REPAIR; null -> DebtStage.CARD_SUCCESS }
             val at = if (guidedAfterError == null) next.size else
                 next.indexOfFirst { it.cardId == card.cardId }.let { if (it < 0) next.size else it }
-            next = next.toMutableList().apply { add(at,DebtScenario(card.cardId,type,stage)) }
+            next = next.toMutableList().apply { add(at,DebtScenario(card.cardId,type,stage,failedAt)) }
         }
         return copy(entries = next)
     }

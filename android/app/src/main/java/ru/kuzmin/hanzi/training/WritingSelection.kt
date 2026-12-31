@@ -7,6 +7,13 @@ import ru.kuzmin.hanzi.data.cardHanziKey
 internal fun firstLearningWritingCharacters(hanzi: String, available: Set<String>): List<String> =
     cardHanziKey(hanzi).map(Char::toString).distinct().filter { it in available }
 
+/** After a writing mistake, practice targets the failed glyph before resuming rotation. */
+internal fun guidedWritingCharacter(hanzi: String, failedGlyph: String?, previousGuided: String?, available: Set<String>): String? {
+    val characters = firstLearningWritingCharacters(hanzi, available)
+    if (characters.isEmpty()) return null
+    return failedGlyph?.takeIf { it in characters } ?: nextGuidedWritingCharacter(hanzi, available, previousGuided)
+}
+
 /** Rotate only the supported distinct characters of this word, independently of other exercise types. */
 internal fun nextGuidedWritingCharacter(hanzi: String, available: Set<String>, previous: String?): String? {
     val characters = firstLearningWritingCharacters(hanzi, available)

@@ -53,9 +53,34 @@ fun HanziDatabase.replenishLearningStackAfterAnswer(
 
 private fun HanziDatabase.dbStackIds(): Set<Long> = getTrainingSession()?.activeCardIds.orEmpty().toSet()
 
+/** Call inside the answer transaction. Merely rendering a phrase never starts a word's cycle. */
+internal fun HanziDatabase.admitAnsweredPhraseWords(
+    ids: Collection<Long>, scheduler: CardScheduler, now: Long,
+): Map<Long, ScheduledCard> {
+    val admitted = getScheduledCardsByIds(ids).filter { it.status == CardStatus.NEW }
+        .map { scheduler.beginCycle(it).copy(enqueuedAt = now) }
+    if (admitted.isNotEmpty()) saveScheduledCards(admitted)
+    return admitted.associateBy { it.cardId }
+}
+
+internal fun HanziDatabase.newPhraseGapCardIds(question: TrainingQuestion): List<Long> {
+    if (question.type != ExerciseType.SENTENCE_ORDER && question.type != ExerciseType.KEYBOARD_PHRASE) return emptyList()
+    val phrase = question.phrase ?: return emptyList()
+    val words = question.sentenceOrderTask?.missingWords ?: return emptyList()
+    val linked = getCardsByIds(getSentenceOrderCreditedCardIds(phrase.id, words))
+    val states = getScheduledCardsByIds(linked.map { it.id }).associateBy { it.cardId }
+    return linked.groupBy(::phraseMatchingWordKey).values.mapNotNull { cards ->
+        val selected = cards.firstOrNull { it.id == question.card.id }
+            ?: cards.firstOrNull { states[it.id]?.status?.let { status -> status != CardStatus.NEW } == true }
+            ?: cards.first()
+        selected.id.takeIf { states[it]?.status == CardStatus.NEW }
+    }
+}
+
 /** Called once only after the entire Chinese assembly succeeds without errors. */
 internal fun HanziDatabase.recordCleanPhraseRecognition(question: TrainingQuestion, config: SchedulerConfig,
-    now: Long, attemptKey: String, activeIds: Set<Long> = emptySet()): Map<Long,ScheduledCard> {
+    now: Long, attemptKey: String, activeIds: Set<Long> = emptySet(),
+    history: ExerciseHistoryContext? = null): Map<Long,ScheduledCard> {
     val phrase = question.phrase ?: return emptyMap()
     if (question.type!=ExerciseType.SENTENCE_ORDER && !question.type.isSequential) return emptyMap()
     val task = question.sentenceOrderTask
@@ -72,7 +97,7 @@ internal fun HanziDatabase.recordCleanPhraseRecognition(question: TrainingQuesti
         if(after==before) null else {
             saveScheduledCards(listOf(after))
             if(id in distractors && after.totalCorrect>before.totalCorrect)
-                recordAnswer(id,true,exerciseType=question.type.name,attemptKey=attemptKey)
+                recordAnswer(id,true,exerciseType=question.type.name,attemptKey=attemptKey,history=history ?: ExerciseHistoryContext(phrase))
             id to after
         }
     }.toMap()

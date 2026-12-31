@@ -30,7 +30,7 @@ import ru.kuzmin.hanzi.training.withAnnualReview
 class HanziDatabase(
     private val appContext: Context,
     private val clock: TrainingClock = SystemTrainingClock,
-) : SQLiteOpenHelper(appContext, "hanzi.db", null, 59) {
+) : SQLiteOpenHelper(appContext, "hanzi.db", null, 61) {
     internal val consolidationCache = ConsolidationCache()
     internal var debtScenarioActiveIds: Set<Long> = emptySet()
     internal val consolidationContext get() = appContext
@@ -45,7 +45,7 @@ class HanziDatabase(
          * sets.  The catalogue itself is still deliberately absent from a
          * backup: it always comes from the APK being restored into.
          */
-        private const val PROGRESS_EXPORT_VERSION = 29
+        private const val PROGRESS_EXPORT_VERSION = 30
         private val PHRASE_EXERCISE_TYPES = setOf(
             ExerciseType.SENTENCE_GAP,
             ExerciseType.SENTENCE_ORDER,
@@ -145,6 +145,18 @@ class HanziDatabase(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 61 && newVersion >= 61) {
+            if (oldVersion < 60) onUpgrade(db, oldVersion, 60)
+            addColumnIfMissing(db, "training_answers", "answer_details TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(db, "training_answers", "history_group TEXT NOT NULL DEFAULT ''")
+            return
+        }
+        if (oldVersion < 60 && newVersion >= 60) {
+            if (oldVersion < 59) onUpgrade(db, oldVersion, 59)
+            addColumnIfMissing(db, "phrase_order_progress", "assembly_had_errors INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE phrase_order_progress SET assembly_had_errors=1 WHERE last_assembly_result=0")
+            return
+        }
         if (oldVersion < 59 && newVersion >= 59) {
             if (oldVersion < 58) onUpgrade(db, oldVersion, 58)
             addColumnIfMissing(db, "card_scheduler", "exercise_debts TEXT NOT NULL DEFAULT ''")
@@ -417,6 +429,8 @@ class HanziDatabase(
                 set_id INTEGER NOT NULL,
                 is_correct INTEGER NOT NULL,
                 exercise_type TEXT NOT NULL DEFAULT '',
+                answer_details TEXT NOT NULL DEFAULT '',
+                history_group TEXT NOT NULL DEFAULT '',
                 answered_at INTEGER NOT NULL
             )
         """.trimIndent())
@@ -477,6 +491,7 @@ class HanziDatabase(
                 correct_streak INTEGER NOT NULL DEFAULT 0,
                 full_assembly_correct INTEGER NOT NULL DEFAULT 0,
                 difficulty_level INTEGER NOT NULL DEFAULT 0,
+                assembly_had_errors INTEGER NOT NULL DEFAULT 0,
                 translation_level INTEGER NOT NULL DEFAULT 0,
                 translation_last_success_at INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (phrase_id) REFERENCES dictionary_phrases(id) ON DELETE CASCADE
@@ -1567,14 +1582,15 @@ class HanziDatabase(
         )
     }
 
-    fun getPhraseWordCardIds(phrases: List<DictionaryPhrase>, vocabulary: PhraseVocabulary? = null): Map<Long, List<Long>> {
+    fun getPhraseWordCardIds(phrases: List<DictionaryPhrase>, vocabulary: PhraseVocabulary? = null,
+        wordsOverride: Map<Long, List<String>> = emptyMap()): Map<Long, List<Long>> {
         if (phrases.isEmpty()) return emptyMap()
         val linked = getCardsByIds(phrases.flatMap { it.linkedCardIds }.distinct())
         fun loadKnown() = getKnownPhraseCards(getTrainingSettings()?.firstLearningHskLevel ?: 1, emptySet())
         var known: List<HanziCard>? = if (vocabulary == null) loadKnown() else null
         val segmenter = vocabulary ?: PhraseVocabulary(known.orEmpty().map { it.hanzi })
         val byId = linked.associateBy { it.id }
-        val words = phrases.associate { it.id to phraseAssemblyWords(it, segmenter).orEmpty() }
+        val words = phrases.associate { it.id to (wordsOverride[it.id] ?: phraseAssemblyWords(it, segmenter).orEmpty()) }
         val needsFallback = phrases.any { phrase ->
             val linkedWords = phrase.linkedCardIds.mapNotNull(byId::get).map(::phraseMatchingWordKey).toSet()
             words.getValue(phrase.id).any { it !in linkedWords }
@@ -1585,7 +1601,32 @@ class HanziDatabase(
         val states = getScheduledCardsByIds((relevantKnown + linked.filter { phraseMatchingWordKey(it) in neededWords }).map { it.id })
         val resolver = PhraseWordResolver(segmenter, relevantKnown, linked,
             learnedMatchingWordIds(states, clock.nowMillis()))
-        return phrases.associate { it.id to resolver.wordIds(it).orEmpty() }
+        return phrases.associate { it.id to resolver.wordIds(it, words.getValue(it.id)).orEmpty() }
+    }
+
+    internal fun sentenceOrderLevelFor(phrase: DictionaryPhrase, vocabulary: PhraseVocabulary, words: List<String>): Int {
+        val (level, hadErrors) = readableDatabase.rawQuery(
+            "SELECT difficulty_level, assembly_had_errors OR last_assembly_result=0 FROM phrase_order_progress WHERE phrase_id=?",
+            arrayOf(phrase.id.toString()),
+        ).use { if (it.moveToFirst()) it.getInt(0) to (it.getInt(1) != 0) else 0 to false }
+        val fullLevel = (words.size - 3).coerceAtLeast(0)
+        if (phrase.id == 0L || hadErrors || level >= fullLevel) return level
+        val ids = getPhraseWordCardIds(listOf(phrase), vocabulary, mapOf(phrase.id to words)).getValue(phrase.id)
+        if (!phraseWordsLearned(ids, getScheduledCardsByIds(ids), clock.nowMillis())) return level
+        writableDatabase.execSQL("""
+            INSERT INTO phrase_order_progress(phrase_id, difficulty_level) VALUES(?, ?)
+            ON CONFLICT(phrase_id) DO UPDATE SET difficulty_level=MAX(difficulty_level, excluded.difficulty_level)
+            WHERE assembly_had_errors=0 AND last_assembly_result<>0
+        """.trimIndent(), arrayOf(phrase.id, fullLevel))
+        return fullLevel
+    }
+
+    internal fun recordSentenceOrderError(phraseId: Long) {
+        if (phraseId == 0L) return
+        writableDatabase.execSQL("""
+            INSERT INTO phrase_order_progress(phrase_id, assembly_had_errors) VALUES(?, 1)
+            ON CONFLICT(phrase_id) DO UPDATE SET assembly_had_errors=1
+        """.trimIndent(), arrayOf(phraseId))
     }
 
     /** A full assembly and all actual exercise words learned, not every technical link. */
@@ -1610,16 +1651,17 @@ class HanziDatabase(
             arrayOf(phraseId.toString())).use { if (it.moveToFirst()) it.getInt(0) else 0 }
         val nextStreak = if (correct) getSentenceOrderStreak(phraseId) + 1 else 0
         writableDatabase.execSQL(
-            "INSERT INTO phrase_order_progress(phrase_id, correct_streak, full_assembly_correct, difficulty_level, full_assembly_last_success_at, last_assembly_result) VALUES(?, ?, ?, ?, ?, ?) " +
+            "INSERT INTO phrase_order_progress(phrase_id, correct_streak, full_assembly_correct, difficulty_level, full_assembly_last_success_at, last_assembly_result, assembly_had_errors) VALUES(?, ?, ?, ?, ?, ?, ?) " +
                 "ON CONFLICT(phrase_id) DO UPDATE SET correct_streak = excluded.correct_streak, " +
                 "difficulty_level = excluded.difficulty_level, " +
                 "full_assembly_correct = CASE WHEN excluded.correct_streak = 0 THEN 0 " +
                 "ELSE MAX(phrase_order_progress.full_assembly_correct, excluded.full_assembly_correct) END, " +
                 "full_assembly_last_success_at = MAX(phrase_order_progress.full_assembly_last_success_at, excluded.full_assembly_last_success_at), " +
-                "last_assembly_result = excluded.last_assembly_result",
+                "last_assembly_result = excluded.last_assembly_result, " +
+                "assembly_had_errors = MAX(phrase_order_progress.assembly_had_errors, excluded.assembly_had_errors)",
             arrayOf<Any>(phraseId, nextStreak, if (correct && fullAssembly) 1 else 0,
                 ru.kuzmin.hanzi.training.sentenceOrderLevelAfterAnswer(level, wordCount, correct, nextStreak),
-                if (correct && fullAssembly) clock.nowMillis() else 0L, if (correct) 1 else 0),
+                if (correct && fullAssembly) clock.nowMillis() else 0L, if (correct) 1 else 0, if (correct) 0 else 1),
         )
     }
 
@@ -2546,7 +2588,7 @@ class HanziDatabase(
             db.delete("application_settings", "key LIKE 'study:phrase-result:%'", null)
             db.delete("application_settings", "key LIKE 'study:cycle-phrase-%' OR key LIKE 'study:cycle-tone-success:%' OR key LIKE 'study:cycle-advanced-reset:%'", null)
             db.delete("application_settings", "key = 'study:first-learning-writing'", null)
-            db.delete("application_settings", "key LIKE 'study:guided-writing:%'", null)
+            db.delete("application_settings", "key LIKE 'study:guided-writing:%' OR key LIKE 'study:failed-writing:%'", null)
             db.delete("application_settings", "key LIKE 'study:keyboard-phrase-last:%'", null)
             db.delete("application_settings", "key LIKE 'study:keyboard-word:%' OR key LIKE 'study:tone-syllables:%' OR key LIKE 'study:tone-grid-level:%' OR key LIKE 'study:debt-phrase:%' OR key = ?", arrayOf(DEBT_SCENARIO_SETTINGS_KEY))
             db.delete("phrase_card_training_progress", null, null)
@@ -2815,6 +2857,8 @@ class HanziDatabase(
                 }
                 if (row.optString("key") == DEBT_SCENARIO_SETTINGS_KEY)
                     row.put("value",remapDebtScenarios(row.getString("value"),::mapCardId))
+                if (row.optString("key") == PHRASE_MATCHING_HISTORY_SETTINGS_KEY)
+                    row.put("value", remapPhraseMatchingHistory(row.getString("value"), ::mapCardId))
                 if (row.optString("key") == DEFERRED_DRILL_KEY) {
                     val queue = parseDeferredDrillQueue(row.getString("value"))
                     fun remap(items: List<ru.kuzmin.hanzi.training.DeferredDrillItem>) = items.mapNotNull { item ->
@@ -2916,6 +2960,8 @@ class HanziDatabase(
                 phraseId?.let { row.put("phrase_id", it) }
             }
             insertRows(db, "phrase_order_progress", tables.getJSONArray("phrase_order_progress")) { row ->
+                if (!row.has("assembly_had_errors") && row.optInt("last_assembly_result", -1) == 0)
+                    row.put("assembly_had_errors", 1)
                 if (!row.has("difficulty_level")) row.put("difficulty_level", row.optInt("correct_streak").coerceAtLeast(0))
                 if (!row.has("full_assembly_correct")) {
                     row.put("full_assembly_correct", if (snapshotVersion < 14 && row.optInt("correct_streak") > 0) 1 else 0)
@@ -3251,14 +3297,16 @@ class HanziDatabase(
     }
 
     /** Persist one early review atomically without replacing the main training session. */
-    fun recordVoluntaryReviewAnswer(cardId: Long, correct: Boolean, type: ExerciseType, scheduler: ru.kuzmin.hanzi.training.CardScheduler): ScheduledCard {
+    fun recordVoluntaryReviewAnswer(cardId: Long, correct: Boolean, type: ExerciseType,
+        scheduler: ru.kuzmin.hanzi.training.CardScheduler, history: ExerciseHistoryContext? = null): ScheduledCard {
         val sql = writableDatabase
         sql.beginTransaction()
         try {
             val current = getScheduledCardsByIds(listOf(cardId)).single()
             val updated = scheduler.answerVoluntaryReview(scheduler.prepareExerciseAnswer(current,type,correct), correct, clock.nowMillis())
             saveScheduledCards(listOf(updated))
-            recordAnswer(cardId, correct, exerciseType = type.name, attemptKey = "voluntary-review:${System.nanoTime()}")
+            recordAnswer(cardId, correct, exerciseType = type.name,
+                attemptKey = "voluntary-review:${System.nanoTime()}", history = history)
             sql.setTransactionSuccessful()
             return updated
         } finally { sql.endTransaction() }
@@ -3301,7 +3349,7 @@ class HanziDatabase(
         }.toSet()
 
     fun recordAnswer(cardId: Long, correct: Boolean, correctCredit: Int = 1, exerciseType: String = "", attemptKey: String = "",
-        answeredAt: Long = clock.nowMillis()) {
+        answeredAt: Long = clock.nowMillis(), history: ExerciseHistoryContext? = null) {
         val db = writableDatabase
         db.execSQL("INSERT OR IGNORE INTO card_progress(card_id) VALUES(?)", arrayOf(cardId))
         val column = if (correct) "correct_answers" else "wrong_answers"
@@ -3317,6 +3365,8 @@ class HanziDatabase(
             "exercise_type" to exerciseType,
             "answered_at" to answeredAt,
             "attempt_key" to attemptKey,
+            "answer_details" to answerHistoryDetails(getScheduledCardsByIds(listOf(cardId)).firstOrNull(), history),
+            "history_group" to (history?.group?.ifBlank { attemptKey } ?: attemptKey),
         ))
         consolidationCache.masteries.remove(cardId)
         if (exerciseType == ExerciseType.KEYBOARD_HANZI.name || exerciseType == ExerciseType.KEYBOARD_PINYIN.name)
@@ -3336,6 +3386,8 @@ class HanziDatabase(
         allowLearned: Boolean = false,
         exerciseType: ExerciseType = ExerciseType.WORD_MATCH,
         previouslyLearned: Set<Long> = emptySet(),
+        history: ExerciseHistoryContext? = null,
+        closeStepDebt: Boolean = true,
     ): List<ScheduledCard> {
         val db = writableDatabase
         db.beginTransaction()
@@ -3361,13 +3413,18 @@ class HanziDatabase(
                 else if (!correct) scheduler.answerMatchingError(prepared, now)
                 else if (allowLearned) scheduler.answerPhraseMatching(prepared, true, now)
                 else scheduler.answer(prepared, correct, now)
-                pauseDifficultAfterError(previous,result,now)
+                val afterDebt = if (closeStepDebt && correct && exerciseType == ExerciseType.SENTENCE_STEPS && previous.cardId == left) {
+                    setOf(exerciseType, ru.kuzmin.hanzi.training.debtExercise(exerciseType)).fold(result) { card, debtType ->
+                        scheduler.completeExerciseDebt(card, debtType, now)
+                    }
+                } else result
+                pauseDifficultAfterError(previous,afterDebt,now)
             }
             saveScheduledCards(updated)
             val key = "match-" + java.util.UUID.randomUUID().toString()
             require(exerciseType == ExerciseType.WORD_MATCH || exerciseType == ExerciseType.WORD_PINYIN_MATCH ||
                 exerciseType == ExerciseType.SENTENCE_STEPS)
-            old.forEach { recordAnswer(it.cardId, correct, exerciseType = exerciseType.name, attemptKey = key) }
+            old.forEach { recordAnswer(it.cardId, correct, exerciseType = exerciseType.name, attemptKey = key, history = history) }
             session?.let(::saveTrainingSession)
             db.setTransactionSuccessful()
             return updated

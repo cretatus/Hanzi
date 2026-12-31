@@ -1,6 +1,8 @@
 package ru.kuzmin.hanzi
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,8 +16,10 @@ import ru.kuzmin.hanzi.ui.tr
 import ru.kuzmin.hanzi.ui.HandwrittenHanziFont
 import kotlin.random.Random
 
-internal fun componentAssemblyQuestion(card: HanziCard, parts: Map<String,HanziParts>, stack: List<HanziCard> = emptyList()): TrainingQuestion? {
-    val entry = card.hanzi.mapNotNull { parts[it.toString()] }.filter { it.reliable && it.leaves.size >= 2 }.randomOrNull() ?: return null
+internal fun componentAssemblyQuestion(card: HanziCard, parts: Map<String,HanziParts>, stack: List<HanziCard> = emptyList(),
+    target: String? = null): TrainingQuestion? {
+    val entry = card.hanzi.mapNotNull { parts[it.toString()] }
+        .filter { it.reliable && it.leaves.size >= 2 && (target == null || it.hanzi == target) }.randomOrNull() ?: return null
     val preferred = stack.flatMap { word -> word.hanzi.flatMap { parts[it.toString()]?.takeIf { p -> p.reliable }?.leaves.orEmpty() } }
     val catalog = parts.values.filter { it.reliable }.flatMap { it.leaves }
     val extras = (preferred.distinct().shuffled() + catalog.distinct().shuffled())
@@ -30,8 +34,7 @@ internal fun componentAssemblyQuestion(card: HanziCard, parts: Map<String,HanziP
 @Composable
 internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, writing: WritingCharacter?,
     soundEnabled: Boolean, pronounce: (String)->Unit, onDone: ()->Unit, onBack: ()->Unit,
-    hanziFontMode: HanziFontMode = HanziFontMode.MIXED, startWithVerification: Boolean = false,
-    learnedWritingCompleted: Set<String>? = null) {
+    hanziFontMode: HanziFontMode = HanziFontMode.MIXED, startWithVerification: Boolean = false) {
     // The question and all input controls are the same as in ordinary training.
     // Only the result policy differs: practice never grants or removes points.
     val writingPrompt = tr("Перевод: ${card.translation}", "Translation: ${card.translation}") + "\n" + card.pinyin
@@ -52,15 +55,15 @@ internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, w
     var revision by remember(card.id, exercise) { mutableIntStateOf(0) }
     var componentErrors by remember(card.id, exercise) { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().padding(20.dp)) {
-        PracticeHeader(if (learnedWritingCompleted != null) tr("Закрепление выученного", "Reinforcing learned word")
-            else tr("Обучающее упражнение", "Guided practice"), onBack)
+        PracticeHeader(tr("Обучающее упражнение", "Guided practice"), onBack)
         if (exercise == null) {
             Spacer(Modifier.weight(1f))
             OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(tr("Пропустить", "Skip")) }
         } else key(exercise, revision) {
             val attempt = remember(exercise, revision) {
                 if (exercise.type == ExerciseType.HANZI_COMPONENTS && exercise.sentenceOrderTask != null) {
-                    val task = componentPracticeTask(exercise.sentenceOrderTask, componentErrors)
+                    val original = exercise.sentenceOrderTask
+                    val task = componentPracticeTask(original, componentErrors)
                     exercise.copy(sentenceOrderTask = task, orderingTokens = task.tokens, orderingAnswerSize = task.answerSize)
                 } else exercise
             }
@@ -91,7 +94,6 @@ internal fun EducationalPractice(card: HanziCard, question: TrainingQuestion?, w
                 wordFont = wordFont, handwrittenWord = handwritten, wordFontAllowed = wordFontAllowed,
                 writingCharacter = writing, guided = true,
                 guidedStartWithVerification = startWithVerification,
-                guidedRevealedCharacters = learnedWritingCompleted,
                 componentSampleVisible = componentErrors > 0,
                 onWritingCompleted = { credit ->
                     writingCredit = credit
@@ -130,9 +132,76 @@ internal fun LearnedWordWritingPractice(db: HanziDatabase, entry: FirstLearningW
     }
     if (card == null || writing == null) {
         LaunchedEffect(entry, revision) { advance(0) }
-    } else key(entry, revision) {
-        EducationalPractice(card, null, writing, soundEnabled, pronounce, { advance(characters.size) }, onBack, hanziFontMode,
-            startWithVerification = true, learnedWritingCompleted = characters.take(entry.completed).toSet())
+    } else {
+        LaunchedEffect(entry.hanzi, entry.pinyin) {
+            if (soundEnabled) pronounce(card.hanzi)
+        }
+        key(entry, revision) {
+            ReinforceCharacter(card, writing, characters, entry.completed,
+                soundEnabled, pronounce, onBack) { advance(characters.size) }
+        }
+    }
+}
+
+private enum class ReinforcementStep { VERIFY, TRACE, COMPLETE }
+
+@Composable
+private fun ReinforceCharacter(card: HanziCard, writing: WritingCharacter, characters: List<String>, completed: Int,
+    soundEnabled: Boolean, pronounce: (String) -> Unit,
+    onBack: () -> Unit, onDone: () -> Unit) {
+    var step by remember { mutableStateOf(ReinforcementStep.VERIFY) }
+    val last = completed == characters.lastIndex
+    val mask = card.hanzi.map { glyph ->
+        val text = glyph.toString()
+        val remaining = characters.drop(completed + if (step == ReinforcementStep.COMPLETE) 1 else 0)
+        if (text in remaining) "＿" else text
+    }.joinToString("")
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PracticeHeader(tr("Закрепление выученного", "Reinforcing learned word"), onBack)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(if (card.hanzi.length > 1) tr("Дополните слово: $mask", "Complete the word: $mask")
+                else tr("Напишите иероглиф", "Write the character"), style = MaterialTheme.typography.headlineSmall)
+            if (step == ReinforcementStep.COMPLETE) {
+                if (last) {
+                    Text(card.hanzi, style = MaterialTheme.typography.headlineMedium)
+                    Text(card.pinyin)
+                    Text(card.translation)
+                }
+                Text(tr("Верно", "Correct"), color = MaterialTheme.colorScheme.primary)
+            } else {
+                Text(tr("Перевод: ${card.translation}", "Translation: ${card.translation}"),
+                    style = MaterialTheme.typography.titleLarge)
+                Text(card.pinyin, style = MaterialTheme.typography.titleLarge)
+                if (step == ReinforcementStep.TRACE) Text(tr("Обведите иероглиф", "Trace the character"))
+                key(step) {
+                    WritingAnswerField(writing, writing.strokes.size,
+                        allowSkip = false,
+                        startWithHint = false,
+                        tracingOnly = step == ReinforcementStep.TRACE,
+                        onTracingStarted = { if (soundEnabled) pronounce(writing.hanzi) },
+                        onCompleted = { result ->
+                            if (result != -2) when (step) {
+                                ReinforcementStep.TRACE -> step = ReinforcementStep.VERIFY
+                                ReinforcementStep.VERIFY -> if (result != 0) {
+                                    if (soundEnabled) pronounce(writing.hanzi)
+                                    step = ReinforcementStep.COMPLETE
+                                } else {
+                                    step = ReinforcementStep.TRACE
+                                }
+                                else -> Unit
+                            }
+                        })
+                }
+        }
+        }
+        if (step == ReinforcementStep.COMPLETE) {
+            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().testTag("training.educational.next")) {
+                Text(tr("Далее", "Next"))
+            }
+        } else {
+            OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(tr("Пропустить", "Skip")) }
+        }
     }
 }
 

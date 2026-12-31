@@ -8,6 +8,15 @@ internal fun HanziDatabase.clearTrainingPlan() = withAnswerTransaction {
     writableDatabase.delete("training_session",null,null)
     writableDatabase.delete("application_settings","key=? OR key LIKE ?",
         arrayOf(DEFERRED_DRILL_KEY,"study:session:%"))
+    writableDatabase.delete("application_settings", "key LIKE ?", arrayOf("study:phrase-interlude:%"))
+    clearFirstLearningWritingQueue()
+    val scenarios = loadDebtScenarios()
+    val pending = scenarios.entries.filter { it.stage == DebtStage.GUIDED }
+    if (pending.isNotEmpty()) {
+        saveDebtScenarios(scenarios.copy(entries = scenarios.entries.map {
+            if (it.stage == DebtStage.GUIDED) it.copy(stage = DebtStage.REPAIR) else it
+        }))
+    }
     Unit
 }
 

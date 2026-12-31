@@ -19,21 +19,21 @@ import ru.kuzmin.hanzi.training.*
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SentenceSlotEditor(task: SentenceOrderTask, state: SentenceSlots, onChange: (SentenceSlots) -> Unit,
-    pronounce: (String) -> Unit, speakFixedWords: Boolean, editable: Boolean = true) {
+    pronounce: (String) -> Unit, speakFixedWords: Boolean, editable: Boolean = true,
+    phraseWords: PhraseWordDisplay? = null, onCardInfo: ((Long) -> Unit)? = null) {
     val separators = sentenceOrderSeparators(task.sourceText, task.words)
     val latestState by rememberUpdatedState(state)
     val latestChange by rememberUpdatedState(onChange)
     val swipeDistance = with(LocalDensity.current) { 24.dp.toPx() }
-    FlowRow(Modifier.fillMaxWidth().testTag(if (editable) "training.order.template" else "training.order.template.locked"), horizontalArrangement = Arrangement.Center,
+    FlowRow(Modifier.fillMaxWidth().testTag(if (editable) "training.order.template" else "training.order.template.locked"), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if(separators.first().isNotEmpty()) Text(separators.first(),fontSize=22.sp,
             modifier=Modifier.testTag("training.order.separator.0"))
         task.words.forEachIndexed { index, word ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (index in task.missingIndices) FilterChip(selected = state.active == index,
-                    onClick = { onChange(state.select(index, task)) },
-                    enabled = editable,
-                    modifier = Modifier.testTag("training.order.slot.$index").then(
+                if (index in task.missingIndices) {
+                    val placed = state.placed[index]?.substringAfter('|')
+                    val slotModifier = Modifier.testTag("training.order.slot.$index").then(
                         if(editable && index in state.placed) Modifier.pointerInput(task,index,swipeDistance) {
                             var distance = 0f
                             detectHorizontalDragGestures(
@@ -45,8 +45,27 @@ internal fun SentenceSlotEditor(task: SentenceOrderTask, state: SentenceSlots, o
                                     }
                                 },
                             )
-                        } else Modifier),
-                    label = { Text(state.placed[index]?.substringAfter('|') ?: "[_]", fontSize = 22.sp) })
+                        } else Modifier)
+                    if (phraseWords != null && placed != null) {
+                        val follows = index == 0 && placed == task.words.first() || index > 0 &&
+                            task.words.zipWithNext().any { (previous, next) ->
+                                next == placed && previous == if (index - 1 in task.missingIndices)
+                                    state.placed[index - 1]?.substringAfter('|') else task.words[index - 1]
+                            }
+                        val placedCardId = phraseWords.info[placed]?.cardId
+                        PhraseWordChip(placed, phraseWords.info[placed], pronounce, slotModifier,
+                            onRemove = if (editable) ({ onChange(state.select(index, task)) }) else null,
+                            correctPosition = true.takeIf { !editable && placed == word }, bold = !editable && follows,
+                            onInfo = if (!editable && onCardInfo != null && placedCardId != null) ({ onCardInfo(placedCardId) }) else null)
+                    } else FilterChip(selected = state.active == index,
+                        onClick = { onChange(state.select(index, task)) }, enabled = editable,
+                        modifier = slotModifier, label = { Text(placed ?: "[_]", fontSize = 22.sp) })
+                } else if (phraseWords != null) {
+                    val fixedCardId = phraseWords.info[word]?.cardId
+                    PhraseWordChip(word, phraseWords.info[word], pronounce,
+                        Modifier.testTag("training.order.fixed.$index"),
+                        onInfo = if (!editable && onCardInfo != null && fixedCardId != null) ({ onCardInfo(fixedCardId) }) else null)
+                }
                 else if (speakFixedWords) SuggestionChip(onClick = { pronounce(word) },
                     modifier = Modifier.testTag("training.order.fixed.$index"),
                     colors = SuggestionChipDefaults.suggestionChipColors(containerColor = Color(0xFFD7EDDF)),

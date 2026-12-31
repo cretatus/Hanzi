@@ -5,7 +5,7 @@ import ru.kuzmin.hanzi.data.HanziCard
 import ru.kuzmin.hanzi.data.cardHanziKey
 
 /** Shared exercise capabilities. Mode-specific rotation and history stay outside the catalogue. */
-internal enum class ExerciseForm { CHOICE, TONES, MATCHING, WRITING, ASSEMBLY, SEQUENTIAL, KEYBOARD }
+internal enum class ExerciseForm { CHOICE, TONES, MATCHING, WRITING, ASSEMBLY, SEQUENTIAL, KEYBOARD, SPEAKING }
 
 internal data class ExerciseDescriptor(
     val form: ExerciseForm = ExerciseForm.CHOICE,
@@ -35,6 +35,7 @@ internal val ExerciseType.descriptor: ExerciseDescriptor get() = when (this) {
     ExerciseType.KEYBOARD_HANZI -> ExerciseDescriptor(ExerciseForm.KEYBOARD, advanced=true, correction=ExerciseType.TRANSLATION_TO_HANZI)
     ExerciseType.KEYBOARD_PINYIN -> ExerciseDescriptor(ExerciseForm.KEYBOARD, hanziPrompt=true, advanced=true)
     ExerciseType.KEYBOARD_PHRASE -> ExerciseDescriptor(ExerciseForm.KEYBOARD, advanced=true)
+    ExerciseType.SPEAK_HANZI -> ExerciseDescriptor(ExerciseForm.SPEAKING, hanziPrompt=true, advanced=true)
 }
 
 /** Structural eligibility is independent of the current review history and scheduling mode. */

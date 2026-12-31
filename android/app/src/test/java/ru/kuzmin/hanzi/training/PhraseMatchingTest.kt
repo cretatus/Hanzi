@@ -42,6 +42,17 @@ class PhraseMatchingTest {
         assertEquals(listOf(20L, 99L), remainingNewPhraseIds(listOf(20L, 99L), assembled + 99L, words, after, 1000))
     }
 
+    @Test fun newPhrasesCanSkipLearnedWordsWithoutCompletingFullAssembly() {
+        val queue = listOf(10L, 20L, 30L, 40L)
+        val words = mapOf(10L to listOf(1L, 2L), 20L to listOf(1L, 3L), 30L to listOf(1L, 4L))
+        val states = listOf(ScheduledCard(1, CardStatus.MASTERED),
+            ScheduledCard(2, CardStatus.REVIEW_WAITING, nextReviewAt = 101),
+            ScheduledCard(3, CardStatus.REVIEW_WAITING, nextReviewAt = 100))
+        assertEquals(queue, remainingNewPhraseIds(queue, emptySet(), words, states, 100))
+        assertEquals(listOf(20L, 30L, 40L),
+            remainingNewPhraseIds(queue, emptySet(), words, states, 100, skipWithLearnedWords = true))
+    }
+
     @Test fun phraseMasteryRequiresEveryWordLearnedAndAnUnexpiredTimer() {
         val states = listOf(ScheduledCard(1, CardStatus.MASTERED), ScheduledCard(2, CardStatus.REVIEW_WAITING, nextReviewAt = 100))
         assertTrue(phraseWordsLearned(listOf(1L, 2L), states, 99))

@@ -12,6 +12,33 @@ class TrainingSessionControllerTest {
     private val correction = CardCorrection(7,HANZI_TO_TRANSLATION)
     private val queue = DeferredDrillQueue(corrections=listOf(correction))
 
+    @Test fun phraseFollowUpKeepsModeOrderAndSkipsOnlyTheIntendedStages() {
+        val words = setOf(1L, 2L)
+        val field = setOf(1L, 3L)
+        val ordinary = main.phraseFollowUp(words, closingPhraseDebt = false,
+            matchingEnabled = false, correctedPhrase = false)
+        assertEquals(PhraseFollowUpStep.WORDS, ordinary.step)
+        val matching = ordinary.advance()
+        assertEquals(PhraseFollowUpStep.MATCHING, matching.step)
+        val debts = matching.advance(field)
+        assertEquals(PhraseFollowUpStep.INDIVIDUAL_DEBTS, debts.step)
+        val extras = debts.advance()
+        assertEquals(PhraseFollowUpStep.EXTRA_WORDS, extras.step)
+        assertEquals(words, extras.wordIds)
+        assertEquals(field, extras.fieldIds)
+        assertEquals(PhraseFollowUpStep.PHRASE_DEBT, extras.advance().step)
+        assertTrue(matching.advance().fieldIds.isEmpty())
+
+        val phrases = main.copy(local = true, phrases = true)
+        val corrected = phrases.phraseFollowUp(words, closingPhraseDebt = false,
+            matchingEnabled = true, correctedPhrase = true)
+        assertEquals(PhraseFollowUpStep.INDIVIDUAL_DEBTS, corrected.advance().step)
+        assertEquals(PhraseFollowUpStep.NEXT_PHRASE, corrected.advance().advance().advance().step)
+        val phraseDebt = main.phraseFollowUp(words, closingPhraseDebt = true,
+            matchingEnabled = true, correctedPhrase = false)
+        assertEquals(PhraseFollowUpStep.RESUME_WORDS, phraseDebt.advance().step)
+    }
+
     @Test fun queuedCorrectionPrecedesFallbackAndWaitsForBoard() {
         assertEquals(correction,main.nextCorrection({queue},{8L},false,false))
         assertNull(main.nextCorrection({error("must not read queue")},{8L},true,false))

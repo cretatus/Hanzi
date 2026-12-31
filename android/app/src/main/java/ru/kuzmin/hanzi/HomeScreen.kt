@@ -295,9 +295,14 @@ internal fun TrainingModePage(
     var studyShare by remember(savedSettings?.studyShare) { mutableFloatStateOf(((savedSettings?.studyShare ?: 0.5) * 100).toFloat()) }
     var autoPronounce by remember(savedSettings) { mutableStateOf(savedSettings?.autoPronounce ?: true) }
     var phraseTrainingUserTextsOnly by remember(savedSettings) { mutableStateOf(savedSettings?.phraseTrainingUserTextsOnly ?: false) }
+    var skipNewPhrasesWithLearnedWords by remember(savedSettings) {
+        mutableStateOf(savedSettings?.skipNewPhrasesWithLearnedWords ?: false)
+    }
+    var newWordsPerPhrase by remember(savedSettings) { mutableIntStateOf(savedSettings?.newWordsPerPhrase ?: 0) }
     var includeUserPhrasesInMainTraining by remember(savedSettings) { mutableStateOf(savedSettings?.includeUserPhrasesInMainTraining ?: false) }
     var keyboardEnabled by remember(savedSettings) { mutableStateOf(savedSettings?.keyboardExercisesEnabled ?: false) }
     var learnedWordWritingEnabled by remember(savedSettings) { mutableStateOf(savedSettings?.learnedWordWritingEnabled ?: true) }
+    var debtDelay by remember(savedSettings) { mutableIntStateOf(savedSettings?.debtDelayMinutes ?: 10) }
     var guidedAfterErrorEnabled by remember(savedSettings) { mutableStateOf(savedSettings?.guidedAfterErrorEnabled ?: true) }
     var difficultLimit by remember(savedSettings) { mutableIntStateOf(savedSettings?.difficultErrorLimit ?: 5) }
     var difficultDelay by remember(savedSettings) { mutableIntStateOf(savedSettings?.difficultDelayHours ?: 1) }
@@ -412,6 +417,17 @@ internal fun TrainingModePage(
             Switch(checked = phraseTrainingUserTextsOnly, onCheckedChange = { phraseTrainingUserTextsOnly = it }, enabled = editable)
         }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("В «Новых фразах» пропускать фразы, если все слова выучены",
+                "In New Phrases, skip phrases when all their words are learned"),
+                modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+            Switch(checked = skipNewPhrasesWithLearnedWords,
+                onCheckedChange = { skipNewPhrasesWithLearnedWords = it }, enabled = editable)
+        }
+        Text(tr("Число новых слов в упражнениях на фразы: $newWordsPerPhrase",
+            "New words per phrase exercise: $newWordsPerPhrase"), fontWeight = FontWeight.Medium)
+        Slider(newWordsPerPhrase.toFloat(), { newWordsPerPhrase = it.roundToInt() },
+            valueRange = 0f..3f, steps = 2, enabled = editable)
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Пользовательские фразы в основных упражнениях", "User phrases in main training"), fontWeight = FontWeight.Medium)
                 Text(tr("Для карточек вне HSK пользовательские фразы используются всегда.",
@@ -431,6 +447,8 @@ internal fun TrainingModePage(
         }
         Text("Ошибок до отложения трудной карточки: $difficultLimit")
         Slider(difficultLimit.toFloat(), { difficultLimit = it.roundToInt() }, valueRange = 3f..10f, steps = 6, enabled = editable)
+        Text(tr("Пауза перед закрытием долга: $debtDelay мин", "Delay before debt repair: $debtDelay min"))
+        Slider(debtDelay.toFloat(), { debtDelay = it.roundToInt() }, valueRange = 0f..60f, steps = 59, enabled = editable)
         Text("Пауза трудной карточки: $difficultDelay ч")
         Slider(difficultDelay.toFloat(), { difficultDelay = it.roundToInt() }, valueRange = 1f..24f, steps = 22, enabled = editable)
         Text("Отвлекающие пары в сопоставлении: $matchingDistractors")
@@ -501,7 +519,9 @@ internal fun TrainingModePage(
                         aiTemplates,
                         savedSettings?.dailyCorrectGoal ?: 200,
                         includeUserPhrasesInMainTraining,
-                        keyboardEnabled, difficultLimit, difficultDelay, matchingDistractors, learnedWordWritingEnabled, guidedAfterErrorEnabled,
+                        keyboardEnabled, difficultLimit, difficultDelay, matchingDistractors, learnedWordWritingEnabled, guidedAfterErrorEnabled, debtDelay,
+                        skipNewPhrasesWithLearnedWords = skipNewPhrasesWithLearnedWords,
+                        newWordsPerPhrase = newWordsPerPhrase,
                     ),
                     resetRequested,
                 )

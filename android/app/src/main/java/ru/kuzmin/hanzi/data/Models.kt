@@ -133,7 +133,8 @@ enum class ExerciseType(val title: String, val prompt: String) {
     KEYBOARD_PINYIN("Иероглиф → ввод пиньиня", "Введите пиньинь с тонами."),
     KEYBOARD_PHRASE("Фраза → ввод пропусков", "Введите пропущенные слова."),
     HANZI_COMPONENTS("Сборка иероглифа", "Соберите иероглиф из частей."),
-    HANZI_TO_TONE_GRID("Иероглиф → все тоны", "Выберите тоны всех слогов.");
+    HANZI_TO_TONE_GRID("Иероглиф → все тоны", "Выберите тоны всех слогов."),
+    SPEAK_HANZI("Чтение вслух", "Прочитайте иероглифы вслух.");
 
     val isSequential: Boolean get() = this == SENTENCE_STEPS || this == SENTENCE_WRITING
 }
@@ -302,6 +303,9 @@ data class TrainingSettings(
     val matchingDistractorPairs: Int = 2,
     val learnedWordWritingEnabled: Boolean = true,
     val guidedAfterErrorEnabled: Boolean = true,
+    val debtDelayMinutes: Int = 10,
+    val skipNewPhrasesWithLearnedWords: Boolean = false,
+    val newWordsPerPhrase: Int = 0,
 ) {
     // Kept for old callers/backups; dictionary order now determines the programme.
     val firstLearningHskLevel: Int get() = 1

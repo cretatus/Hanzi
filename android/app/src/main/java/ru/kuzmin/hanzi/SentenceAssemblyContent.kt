@@ -20,45 +20,68 @@ import ru.kuzmin.hanzi.ui.tr
 @Composable
 internal fun SentenceAssemblyContent(question: TrainingQuestion,slots: SentenceSlots,selected: String?,
     onChange: (SentenceSlots)->Unit,pronounce: (String)->Unit,
-    componentVocabulary: List<HanziCard> = listOf(question.card)) {
+    componentVocabulary: List<HanziCard> = listOf(question.card),
+    guided: Boolean = false, phraseWords: PhraseWordDisplay = PhraseWordDisplay(),
+    onCardInfo: ((Long) -> Unit)? = null) {
     val task=question.sentenceOrderTask ?: return
     val context = LocalContext.current
     val components = remember(question.type, context) {
         if (question.type == ExerciseType.HANZI_COMPONENTS) ComponentData.load(context) else emptyMap()
     }
-    var componentHint by remember(question) { mutableStateOf<String?>(null) }
+    val componentHints = remember(question) { mutableStateListOf<String>() }
+    fun rememberComponent(glyph: String) {
+        if (glyph !in componentHints) componentHints.add(glyph)
+    }
     val extras=(question.orderingTokens.size-task.answerSize).coerceAtLeast(0)
-    if(extras>0) Text(when (question.type) {
+    if(extras>0 && question.type != ExerciseType.HANZI_COMPONENTS) Text(when (question.type) {
         ExerciseType.WORD_ASSEMBLY -> tr("Лишних иероглифов: $extras", "Extra characters: $extras")
         ExerciseType.HANZI_COMPONENTS -> tr("Лишних компонентов: $extras", "Extra components: $extras")
         else -> tr("Лишних слов: $extras","Extra words: $extras") },
         style=MaterialTheme.typography.bodySmall)
-    if(!task.isFullAssembly) Text(if (question.type == ExerciseType.HANZI_COMPONENTS)
+    if(!task.isFullAssembly && selected == null) Text(if (question.type == ExerciseType.HANZI_COMPONENTS)
         tr("Заполните пропуски компонентами", "Fill the gaps with components")
         else tr("Заполните пропуски, нажимая на слова","Fill the gaps by tapping words"),color=MaterialTheme.colorScheme.onSurfaceVariant)
-    if(selected==null || (!task.isFullAssembly && question.type != ExerciseType.SENTENCE_TRANSLATION))
+    val chinesePhrase = question.type == ExerciseType.SENTENCE_ORDER && question.phrase != null
+    if(chinesePhrase || selected==null || (!task.isFullAssembly && question.type != ExerciseType.SENTENCE_TRANSLATION))
         SentenceSlotEditor(task,slots,{ changed ->
             if (question.type == ExerciseType.HANZI_COMPONENTS) slots.placed.entries.firstOrNull {
                 changed.placed[it.key] != it.value
-            }?.let { componentHint=it.value.substringAfter('|') }
+            }?.let { rememberComponent(it.value.substringAfter('|')) }
             onChange(changed)
-        },pronounce,question.type != ExerciseType.SENTENCE_TRANSLATION,editable=selected==null)
-    if(selected!=null) BasicText(
+        },pronounce,question.type != ExerciseType.SENTENCE_TRANSLATION,editable=selected==null,
+            phraseWords = phraseWords.takeIf { chinesePhrase },
+            onCardInfo = if (selected == null) null else onCardInfo)
+    if(selected!=null && !chinesePhrase) BasicText(
         if(question.type==ExerciseType.SENTENCE_TRANSLATION) AnnotatedString(slots.chosen.joinToString(" ") { it.substringAfter('|') })
         else sentenceOrderAnswerText(task.completedTokens(slots.chosen),task.correctTokens,question.correctAnswer,task.sourceText),
         modifier=Modifier.fillMaxWidth().padding(vertical=8.dp).testTag("training.order.template"),
         style=MaterialTheme.typography.titleLarge.copy(fontSize=22.sp,textAlign=TextAlign.Center))
+    if(question.type==ExerciseType.HANZI_COMPONENTS && selected!=null &&
+        selected!=question.correctAnswer && !guided) {
+        val keys=task.missingIndices.sorted().joinToString(" "){ task.words[it] }
+        Text(tr("Правильные ключи: $keys","Correct components: $keys"),
+            style=MaterialTheme.typography.titleMedium.copy(fontSize=22.sp,textAlign=TextAlign.Center),
+            modifier=Modifier.fillMaxWidth().padding(vertical=4.dp).testTag("training.component.correctKeys"))
+    }
+    componentHints.forEach { glyph -> ComponentHint(glyph, components[glyph],
+        componentVocabulary.filter { cardHanziKey(it.hanzi) == glyph }) }
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()) {
         slots.availableTokens(question.orderingTokens).forEach { token ->
+            val word = token.substringAfter('|')
+            val modifier = Modifier.testTag("training.order.token.${token.substringBefore('|')}")
+            if (chinesePhrase) {
+                if (selected == null) PhraseWordChip(word, phraseWords.info[word], pronounce, modifier,
+                    onPlace = { onChange(slots.insert(token,task)) })
+            } else {
             OutlinedButton(onClick={
-                if (question.type == ExerciseType.HANZI_COMPONENTS) componentHint=token.substringAfter('|')
+                if (question.type == ExerciseType.HANZI_COMPONENTS) rememberComponent(token.substringAfter('|'))
                 onChange(slots.insert(token,task))
                 if(question.type!=ExerciseType.SENTENCE_TRANSLATION) pronounce(token.substringAfter('|'))
             },
-                enabled=selected==null,modifier=Modifier.testTag("training.order.token.${token.substringBefore('|')}")) {
-                Text(token.substringAfter('|'),fontSize=20.sp)
+                enabled=selected==null,modifier=modifier) {
+                Text(word,fontSize=20.sp)
+            }
             }
         }
     }
-    componentHint?.let { glyph -> ComponentHint(glyph,components[glyph],componentVocabulary.filter { cardHanziKey(it.hanzi) == glyph }) }
 }

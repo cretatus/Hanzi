@@ -5,6 +5,14 @@ import org.junit.Test
 import ru.kuzmin.hanzi.data.WritingProgress
 
 class WritingSelectionTest {
+    @Test fun guidedWritingAfterErrorTargetsFailedGlyphNotFirstInWord() {
+        val available = setOf("网", "贷", "公")
+        assertEquals("贷", guidedWritingCharacter("网贷", "贷", null, available))
+        assertEquals("贷", guidedWritingCharacter("网贷", "贷", "网", available))
+        assertEquals("网", guidedWritingCharacter("网贷", null, null, available))
+        assertEquals("网", guidedWritingCharacter("网贷", "贷", null, setOf("网")))
+        assertEquals(null, guidedWritingCharacter("网贷", "贷", null, emptySet()))
+    }
     @Test fun guidedWritingCyclesInWordOrderRegardlessOfOtherPractice() {
         val available = setOf("学", "习", "者")
         val word = "学习者"

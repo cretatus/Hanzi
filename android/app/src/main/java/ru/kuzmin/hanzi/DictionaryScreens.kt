@@ -309,6 +309,8 @@ internal fun CardInfoDialog(
     minimumReviewIntervalMillis: Long = 0,
     onScheduleReview: ((Long) -> Unit)? = null,
     speechWarmupEnabled: Boolean = true,
+    recentExercises: List<CardExerciseHistoryItem>? = null,
+    showCardContent: Boolean = !safeForExercise,
     dismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -323,7 +325,12 @@ internal fun CardInfoDialog(
         CardStatus.NEW -> tr("Ещё не взята в ротацию", "Not yet in rotation")
         CardStatus.LEARNING -> tr("В процессе изучения", "Learning now")
         CardStatus.REVIEW_WAITING -> if (details.reviewDueInMillis > 0) {
-            tr("В очереди на повторение; таймер: ${formatReviewInterval(details.reviewDueInMillis)}", "Waiting for review; timer: ${formatReviewIntervalEnglish(details.reviewDueInMillis)}")
+            val minutes = (details.reviewDueInMillis / 60_000L).coerceAtLeast(1)
+            val days = (minutes / 1440).toInt()
+            val time = "${minutes / 60 % 24}:${(minutes % 60).toString().padStart(2, '0')}"
+            val dayUnit = pluralNoun(days, "день", "дня", "дней", "day", "days")
+            val remaining = if (days > 0) "$days $dayUnit $time" else time
+            tr("До повторения: $remaining", "Until review: $remaining")
         } else tr("В очереди на повторение; срок уже наступил", "Review is due")
         CardStatus.MASTERED -> tr("Выучена", "Learned")
     }
@@ -332,7 +339,7 @@ internal fun CardInfoDialog(
         title = { Text(if (safeForExercise) tr("Состояние карточки", "Card status") else tr("Карточка", "Card")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!safeForExercise) {
+                if (showCardContent) {
                     Text(displayHanzi(card.hanzi), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(card.pinyin, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -341,6 +348,8 @@ internal fun CardInfoDialog(
                     Text(card.translation, style = MaterialTheme.typography.bodyLarge)
                     if (card.partOfSpeech.isNotBlank()) Text(card.partOfSpeech, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (card.note.isNotBlank()) Text(card.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (!safeForExercise) {
                     val characters = remember(card.hanzi) { loadWritingCharacters(context).filter { it.hanzi in card.hanzi.map(Char::toString).toSet() } }
                     if (characters.isNotEmpty()) {
                         var selectedCharacter by remember(card.id) { mutableIntStateOf(0) }
@@ -354,8 +363,8 @@ internal fun CardInfoDialog(
                             Text(tr("Сейчас нужно дописать ${progress.requiredTailStrokes} черт(ы)", "Currently requires ${progress.requiredTailStrokes} trailing stroke(s)"), style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    HorizontalDivider()
                 }
+                if (showCardContent) HorizontalDivider()
                 Text(tr("Статус обучения", "Learning status"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                 Text(queueStatus, fontWeight = FontWeight.Medium)
                 if (stackPosition != null) Text(tr("В текущем стеке: позиция $stackPosition", "In current stack: position $stackPosition"))
@@ -390,6 +399,9 @@ internal fun CardInfoDialog(
                     }
                 }
                 HorizontalDivider()
+                if (safeForExercise) {
+                    RecentCardExercises(recentExercises)
+                } else {
                 Text(tr("Упражнения", "Exercises"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                 if (details.exerciseStats.isEmpty()) {
                     Text(tr("Ответов пока нет", "No answers yet"), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -404,6 +416,7 @@ internal fun CardInfoDialog(
                 }
                 val writing = details.exerciseStats.firstOrNull { it.exerciseType == ExerciseType.WRITE_HANZI.name }
                 if (writing != null) Text(tr("Письмо: ${writing.correct} верно, ${writing.errors} ошибок", "Writing: ${writing.correct} correct, ${writing.errors} errors"))
+                }
                 if (!safeForExercise) {
                     HorizontalDivider()
                     Text(tr("Связанные фразы", "Related phrases"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
@@ -433,6 +446,43 @@ internal fun CardInfoDialog(
         text = { Text(tr("Озвучивание не включено. В Android откройте: Настройки → Система → Язык и ввод → Синтез речи, затем установите или выберите голос «китайский (упрощённый)».", "Audio remains off. In Android open Settings → System → Languages & input → Text-to-speech output, then install or select a Chinese (Simplified) voice.")) },
         confirmButton = { TextButton(onClick = { showSpeechHelp = false }) { Text(tr("Понятно", "OK")) } },
     )
+}
+
+@Composable
+private fun RecentCardExercises(exercises: List<CardExerciseHistoryItem>?) {
+    Text(tr("Последние 10 упражнений", "Last 10 exercises"),
+        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+    if (exercises == null) {
+        Text(tr("Загрузка…", "Loading…"))
+        return
+    }
+    if (exercises.isEmpty()) Text(tr("Ответов пока нет", "No answers yet"))
+    exercises.forEachIndexed { index, exercise ->
+        if (index > 0) HorizontalDivider()
+        val title = ExerciseType.entries.firstOrNull { it.name == exercise.type }?.title
+            ?: exercise.type.ifBlank { tr("Тип не записан", "Exercise type unavailable") }
+        val result = if (exercise.correct) tr("Верно", "Correct") else tr("С ошибкой", "With errors")
+        val score = exercise.cycleCorrect?.toString() ?: "—"
+        val debt = exercise.debtCount?.toString() ?: "—"
+        Text("${index + 1}. $title · $result", fontWeight = FontWeight.Medium)
+        Text(tr("Баллы $score · Долги $debt", "Score $score · Debts $debt"), style = MaterialTheme.typography.bodySmall)
+        exercise.progress?.let { progress ->
+            val label = when (progress.unit) {
+                ExerciseProgressUnit.WORDS -> tr("Слова", "Words")
+                ExerciseProgressUnit.COMPONENTS -> tr("Компоненты", "Components")
+                ExerciseProgressUnit.CHARACTERS -> tr("Иероглифы", "Characters")
+                ExerciseProgressUnit.STROKES -> tr("Черты", "Strokes")
+                ExerciseProgressUnit.PAIRS -> tr("Пары", "Pairs")
+                ExerciseProgressUnit.STEPS -> tr("Шаги", "Steps")
+                ExerciseProgressUnit.TONES -> tr("Этап тонов", "Tone stage")
+            }
+            Text("$label ${progress.reached}/${progress.total}", style = MaterialTheme.typography.bodySmall)
+        }
+        exercise.phrase?.let { Text(it) }
+        exercise.dictionary?.let {
+            Text(tr("Словарь фразы · $it", "Phrase dictionary · $it"), style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
 
 @Composable

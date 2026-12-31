@@ -1,6 +1,7 @@
 package ru.kuzmin.hanzi.training
 
 import ru.kuzmin.hanzi.data.ExerciseType
+import ru.kuzmin.hanzi.data.DictionaryPhrase
 import ru.kuzmin.hanzi.data.HanziCard
 import ru.kuzmin.hanzi.data.TrainingSession
 import kotlin.random.Random
@@ -10,6 +11,17 @@ internal data class TrainingSessionController(val local: Boolean, val phrases: B
     val embedded: Boolean, val voluntary: Boolean) {
     val persistsMainSession: Boolean get() = !local && !embedded && !voluntary
     val acceptsOrdinaryRetries: Boolean get() = !embedded && !phrases && !voluntary
+
+    fun phraseFollowUp(wordIds: Set<Long>, closingPhraseDebt: Boolean,
+        matchingEnabled: Boolean, correctedPhrase: Boolean): PhraseFollowUp {
+        val destination = when {
+            closingPhraseDebt -> PhraseFollowUpStep.RESUME_WORDS
+            phrases -> PhraseFollowUpStep.NEXT_PHRASE
+            else -> PhraseFollowUpStep.PHRASE_DEBT
+        }
+        val allowMatching = !phrases || matchingEnabled && !correctedPhrase
+        return PhraseFollowUp(wordIds, allowMatching, destination)
+    }
 
     fun snapshot(session: TrainingSession, activeIds: List<Long>): TrainingSession =
         session.copy(activeCardIds = session.activeCardIds ?: activeIds)
@@ -44,6 +56,34 @@ internal data class TrainingSessionController(val local: Boolean, val phrases: B
         return queue().corrections.firstOrNull() ?: if (!phrases) {
             pendingRepair()?.let { CardCorrection(it, ExerciseType.HANZI_TO_TRANSLATION) }
         } else null
+    }
+}
+
+internal enum class PhraseFollowUpStep {
+    WORDS, MATCHING, INDIVIDUAL_DEBTS, EXTRA_WORDS, PHRASE_DEBT, NEXT_PHRASE, RESUME_WORDS
+}
+
+internal data class PhraseFollowUp(
+    val wordIds: Set<Long>,
+    val allowMatching: Boolean,
+    val destination: PhraseFollowUpStep,
+    val step: PhraseFollowUpStep = PhraseFollowUpStep.WORDS,
+    val fieldIds: Set<Long> = emptySet(),
+    val sourcePhrase: DictionaryPhrase? = null,
+) {
+    fun advance(matchedFieldIds: Set<Long> = fieldIds): PhraseFollowUp {
+        val next = when (step) {
+            PhraseFollowUpStep.WORDS -> when {
+                destination == PhraseFollowUpStep.RESUME_WORDS -> destination
+                allowMatching -> PhraseFollowUpStep.MATCHING
+                else -> PhraseFollowUpStep.INDIVIDUAL_DEBTS
+            }
+            PhraseFollowUpStep.MATCHING -> PhraseFollowUpStep.INDIVIDUAL_DEBTS
+            PhraseFollowUpStep.INDIVIDUAL_DEBTS -> PhraseFollowUpStep.EXTRA_WORDS
+            PhraseFollowUpStep.EXTRA_WORDS -> destination
+            else -> error("Phrase follow-up already completed at $step")
+        }
+        return copy(step = next, fieldIds = matchedFieldIds)
     }
 }
 

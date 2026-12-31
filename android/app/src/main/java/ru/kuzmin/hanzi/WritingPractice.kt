@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -250,9 +251,17 @@ internal fun WritingAnswerField(
     startWithHint: Boolean = false,
     startWithVerification: Boolean = false,
     phraseWriting: Boolean = false,
+    tracingOnly: Boolean? = null,
+    onTracingStarted: () -> Unit = {},
+    allowSkip: Boolean = true,
 ) {
-    var guidedMode by remember(character.hanzi) { mutableStateOf(startWithHint) }
-    var guidedVerification by remember(character.hanzi) { mutableStateOf(startWithHint && startWithVerification) }
+    var guidedMode by remember(character.hanzi) { mutableStateOf(tracingOnly != null || startWithHint) }
+    var guidedVerification by remember(character.hanzi) {
+        mutableStateOf(tracingOnly == false || startWithHint && startWithVerification)
+    }
+    LaunchedEffect(guidedMode, guidedVerification) {
+        if (guidedMode && !guidedVerification) onTracingStarted()
+    }
     var completed by remember(character.hanzi) { mutableStateOf(false) }
     var lines by remember(character.hanzi) { mutableStateOf(emptyList<List<Offset>>()) }
     var activeLine by remember(character.hanzi) { mutableStateOf(emptyList<Offset>()) }
@@ -271,7 +280,7 @@ internal fun WritingAnswerField(
         if (matchesExpectedStroke(points, stroke, canvasSize)) {
             lines = lines + listOf(points)
             if (lines.size == targetMedians.size) {
-                if (phraseWriting) {
+                if (phraseWriting || tracingOnly == true) {
                     completed = true
                     onCompleted(-1)
                 } else if (!guidedVerification) {
@@ -284,6 +293,9 @@ internal fun WritingAnswerField(
                     onCompleted(-1)
                 }
             } else feedback = "Next stroke"
+        } else if (guidedVerification && tracingOnly == false) {
+            completed = true
+            onCompleted(0)
         } else if (guidedVerification) {
             clear()
             guidedVerification = false
@@ -433,7 +445,7 @@ internal fun WritingAnswerField(
             Text(if (guidedVerification) tr("Напишите иероглиф самостоятельно. После каждой черты появится образец.",
                 "Write the character yourself. Each stroke appears after you draw it.")
             else tr("Подсказка: обведите иероглиф по трафарету.", "Hint: trace the whole character."), color = MaterialTheme.colorScheme.primary)
-            if (!phraseWriting) OutlinedButton(onClick = ::skip, modifier = Modifier.fillMaxWidth()) { Text(tr("Пропустить", "Skip")) }
+            if (!phraseWriting && allowSkip) OutlinedButton(onClick = ::skip, modifier = Modifier.fillMaxWidth()) { Text(tr("Пропустить", "Skip")) }
         }
         if (feedback.isNotBlank() && !completed) Text(when (feedback) {
             "Stroke error" -> tr("Ошибка. Посмотрите на черту и попробуйте снова.", "Incorrect stroke. Look at it and try again.")

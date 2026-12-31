@@ -7,8 +7,245 @@ import org.junit.Assert.*
 import org.junit.Test
 import ru.kuzmin.hanzi.data.*
 import ru.kuzmin.hanzi.training.CardStatus
+import ru.kuzmin.hanzi.training.CardScheduler
+import ru.kuzmin.hanzi.training.PhraseVocabulary
+import ru.kuzmin.hanzi.training.SchedulerConfig
+import ru.kuzmin.hanzi.training.SentenceOrderTask
+import ru.kuzmin.hanzi.training.choosePhraseExercise
+import ru.kuzmin.hanzi.training.makeSentenceOrderTask
+import ru.kuzmin.hanzi.training.phraseAssemblyWords
 
 class SentenceOrderProgressInstrumentedTest {
+    @Test fun cleanChainEqualsFullAssemblyForPhraseLearnedness() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            val set = db.createSet("Chain learned phrase ${System.nanoTime()}", "")
+            val hanzi = listOf("我", "想", "喝", "茶")
+            val ids = hanzi.map { db.addCard(set, it, "p$it", "перевод $it", "") }
+            db.savePhrase(DictionaryPhrase(setId = set, textKey = "chain-learned", number = 1,
+                content = "我想喝茶", pinyin = "", translation = "Я хочу пить чай", construction = "",
+                exerciseData = mapOf(ExerciseType.SENTENCE_ORDER to PhraseExerciseData("", "我想喝茶", orderingTokens = hanzi))),
+                ids)
+            val phrase = db.getPhrases(set).single()
+            val config = SchedulerConfig()
+            val scheduler = CardScheduler(config)
+            val now = System.currentTimeMillis()
+            db.saveScheduledCards(ids.map { id ->
+                db.getScheduledCardsByIds(listOf(id)).single().copy(status = CardStatus.REVIEW_WAITING, nextReviewAt = now + 3_600_000L)
+            })
+            val steps = ids.map { id ->
+                val card = db.getCardsByIds(listOf(id)).single()
+                SequentialPhraseStep(card, listOf(card))
+            }
+            val q = TrainingQuestion(steps.first().target, ExerciseType.SENTENCE_STEPS, phrase.translation,
+                phrase.content, emptyList(), phrase = phrase, sequentialSteps = steps, sequentialAudioPrompt = true)
+            fun commit(type: ExerciseType, sequentialErrors: Boolean, phraseSet: Long?) {
+                db.recordTrainingAnswer(TrainingAnswer(question = q.copy(type = type, sequentialAudioPrompt = type == ExerciseType.SENTENCE_STEPS),
+                    exerciseType = type, selected = q.correctAnswer, ok = true, correctCredit = 1, neutralWriting = false,
+                    skippedWriting = false, now = now, previousStates = db.getScheduledCardsByIds(ids).associateBy { it.cardId },
+                    activeIds = ids, isWordDrill = false, voluntaryReview = false, phraseTrainingSetId = phraseSet,
+                    phraseInterludeKey = "chain-learned", coverPhraseCycle = false, correctionAttempt = false,
+                    keyboardEnabled = true, sequentialErrors = sequentialErrors, sequentialDebtWords = emptySet(),
+                    sequentialSuccessfulIds = ids.toSet(), writingStrokeCount = null, assemblyQuestionCycle = 0L,
+                    history = ExerciseHistoryContext(phrase), admitNewPhraseWords = false), scheduler, config)
+            }
+
+            db.recordSentenceOrderAnswer(phrase.id, false, true)
+            assertTrue(db.getLearnedPhraseIds(listOf(phrase.id)).isEmpty())
+
+            commit(ExerciseType.SENTENCE_STEPS, sequentialErrors = true, phraseSet = set)
+            assertTrue(db.getLearnedPhraseIds(listOf(phrase.id)).isEmpty())
+
+            db.recordSentenceOrderAnswer(phrase.id, true, false)
+            val levelBefore = db.getSentenceOrderLevels()[phrase.id]
+            commit(ExerciseType.SENTENCE_STEPS, sequentialErrors = false, phraseSet = set)
+            assertEquals(levelBefore, db.getSentenceOrderLevels()[phrase.id])
+            assertEquals(setOf(phrase.id), db.getLearnedPhraseIds(listOf(phrase.id)))
+
+            db.recordSentenceOrderAnswer(phrase.id, false, true)
+            assertTrue(db.getLearnedPhraseIds(listOf(phrase.id)).isEmpty())
+            commit(ExerciseType.SENTENCE_WRITING, sequentialErrors = false, phraseSet = null)
+            assertEquals(setOf(phrase.id), db.getLearnedPhraseIds(listOf(phrase.id)))
+        } finally { sql.endTransaction(); db.close() }
+    }
+    @Test fun keyboardPhraseHintPenalizesAndDebtsOnlyHintedWordAndProjectsBeforeCommit() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            val set = db.createSet("Keyboard hint debt ${System.nanoTime()}", "")
+            val daoId = db.addCard(set, "到", "dào", "до", "")
+            val xueId = db.addCard(set, "学", "xué", "учиться", "")
+            db.savePhrase(DictionaryPhrase(setId = set, textKey = "kb-hint", number = 1,
+                content = "到学。", pinyin = "", translation = "До учиться", construction = "",
+                exerciseData = mapOf(ExerciseType.SENTENCE_ORDER to PhraseExerciseData("", "到学", orderingTokens = listOf("到", "学")))),
+                listOf(daoId, xueId))
+            val phrase = db.getPhrases(set).single()
+            val config = SchedulerConfig(correctAnswersPerCycle = 5, reviewStartingCorrectAnswers = 3)
+            val scheduler = CardScheduler(config)
+            val dao0 = db.getScheduledCardsByIds(listOf(daoId)).single().copy(status = CardStatus.LEARNING, cycleCorrect = 4)
+            val xue0 = db.getScheduledCardsByIds(listOf(xueId)).single().copy(status = CardStatus.LEARNING, cycleCorrect = 2)
+            db.saveScheduledCards(listOf(dao0, xue0))
+            val task = SentenceOrderTask(listOf("到", "学"), setOf(0, 1), listOf("0|到", "1|学"), "到学")
+            val q = TrainingQuestion(db.getCardsByIds(listOf(daoId)).single(), ExerciseType.KEYBOARD_PHRASE,
+                phrase.translation, "到 学", emptyList(), phrase = phrase, sentenceOrderTask = task)
+            val now = System.currentTimeMillis()
+            db.recordTrainingAnswer(TrainingAnswer(question = q, exerciseType = q.type,
+                selected = q.correctAnswer, ok = true, correctCredit = 1, neutralWriting = false,
+                skippedWriting = false, now = now, previousStates = mapOf(daoId to dao0, xueId to xue0),
+                activeIds = listOf(daoId, xueId), isWordDrill = false, voluntaryReview = false,
+                phraseTrainingSetId = set, phraseInterludeKey = "test-kb-hint", coverPhraseCycle = false,
+                correctionAttempt = false, keyboardEnabled = true, sequentialErrors = false,
+                sequentialDebtWords = emptySet(), sequentialSuccessfulIds = emptySet(), writingStrokeCount = null,
+                assemblyQuestionCycle = 0L, history = ExerciseHistoryContext(phrase), admitNewPhraseWords = false,
+                keyboardPhraseHintedWords = setOf("到")), scheduler, config)
+
+            val states = db.getScheduledCardsByIds(listOf(daoId, xueId)).associateBy { it.cardId }
+            val hinted = states.getValue(daoId)
+            assertEquals(CardStatus.LEARNING, hinted.status)
+            assertEquals(3, hinted.cycleCorrect)
+            assertTrue(ExerciseType.KEYBOARD_PHRASE in hinted.exerciseDebts)
+            assertTrue(db.readTrainingReviewList(false).any { it.cardId == daoId })
+            assertTrue(db.loadDebtScenarios().entries.any { it.cardId == daoId && it.type == ExerciseType.KEYBOARD_PHRASE })
+            assertFalse(ExerciseType.KEYBOARD_PHRASE in states.getValue(xueId).exerciseDebts)
+            assertEquals(3, states.getValue(xueId).cycleCorrect)
+
+            val learnedTimer = db.getScheduledCardsByIds(listOf(daoId)).single().copy(
+                status = CardStatus.REVIEW_WAITING, cycleCorrect = 0, nextReviewAt = now + 3_600_000L,
+                reviewIntervalMillis = 3_600_000L, exerciseDebts = emptyList())
+            db.saveScheduledCards(listOf(learnedTimer))
+            val storedBefore = db.getScheduledCardsByIds(listOf(daoId)).single()
+            val projected = db.headerAnswerStates(
+                HeaderAnswer(q, q.correctAnswer, phraseOnly = true, hintedWords = setOf("到")), config, now).second.getValue(daoId)
+            assertEquals(CardStatus.LEARNING, projected.status)
+            assertEquals(0L, projected.nextReviewAt)
+            assertEquals(3, projected.cycleCorrect)
+            assertTrue(ExerciseType.KEYBOARD_PHRASE in projected.exerciseDebts)
+            assertEquals(storedBefore, db.getScheduledCardsByIds(listOf(daoId)).single())
+        } finally { sql.endTransaction(); db.close() }
+    }
+    @Test fun phraseNewWordLimitCountsDistinctWordsAndOnlyAnsweredGapsStartLearning() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            val suffix = System.nanoTime()
+            val set = db.createSet("New words in phrases $suffix", "")
+            val known = db.addCard(set, "甲", "jiǎ $suffix", "первый", "")
+            val gap = db.addCard(set, "乙", "yǐ $suffix", "второй", "")
+            val fixed = db.addCard(set, "丙", "bǐng $suffix", "третий", "")
+            db.savePhrase(DictionaryPhrase(setId = set, textKey = "word-limit", number = 1,
+                content = "甲乙甲乙丙。", pinyin = "", translation = "Порядок", construction = ""),
+                listOf(known, gap, fixed))
+            val phrase = db.getPhrases(set).single()
+            val card = db.getCardsByIds(listOf(known)).single()
+            val config = SchedulerConfig()
+            val scheduler = CardScheduler(config)
+            val knownState = scheduler.beginCycle(db.getScheduledCardsByIds(listOf(known)).single())
+            db.saveScheduledCards(listOf(knownState))
+            assertNull(phraseAssemblyWords(phrase, PhraseVocabulary(listOf("甲"))))
+            assertNull(phraseAssemblyWords(phrase, PhraseVocabulary(listOf("甲"), 1)))
+            val vocabulary = PhraseVocabulary(listOf("甲"), 2)
+            val words = checkNotNull(phraseAssemblyWords(phrase, vocabulary))
+            assertEquals(listOf("甲", "乙", "甲", "乙", "丙"), words)
+            assertEquals(listOf("甲"), vocabulary.distractorWords)
+
+            val task = SentenceOrderTask(words, setOf(1, 3), emptyList(), phrase.content)
+            val q = TrainingQuestion(card, ExerciseType.KEYBOARD_PHRASE, phrase.translation,
+                "乙 | 乙", emptyList(), phrase = phrase, sentenceOrderTask = task)
+            val answer = TrainingAnswer(question = q, exerciseType = q.type,
+                selected = q.correctAnswer, ok = true, correctCredit = 1, neutralWriting = false,
+                skippedWriting = false, now = 100L, previousStates = mapOf(known to knownState),
+                activeIds = listOf(known), isWordDrill = false, voluntaryReview = false,
+                phraseTrainingSetId = set, phraseInterludeKey = "test-word-limit", coverPhraseCycle = false,
+                correctionAttempt = false, keyboardEnabled = true, sequentialErrors = false,
+                sequentialDebtWords = emptySet(), sequentialSuccessfulIds = emptySet(), writingStrokeCount = null,
+                assemblyQuestionCycle = 0L, history = ExerciseHistoryContext(phrase), admitNewPhraseWords = true)
+            db.recordTrainingAnswer(answer, scheduler, config)
+            val after = db.getScheduledCardsByIds(listOf(gap, fixed)).associateBy { it.cardId }
+            assertEquals(CardStatus.LEARNING, after.getValue(gap).status)
+            assertEquals(1, after.getValue(gap).cycleCorrect)
+            assertEquals(CardStatus.NEW, after.getValue(fixed).status)
+            assertEquals(words, phraseAssemblyWords(phrase, PhraseVocabulary(listOf("甲", "乙"), 1)))
+
+            val translation = q.copy(type = ExerciseType.SENTENCE_TRANSLATION, sentenceOrderTask = null)
+            db.recordTrainingAnswer(answer.copy(question = translation, exerciseType = translation.type, phraseTrainingSetId = null),
+                scheduler, config)
+            assertEquals(CardStatus.NEW, db.getScheduledCardsByIds(listOf(fixed)).single().status)
+        } finally {
+            sql.endTransaction()
+            db.close()
+        }
+    }
+
+    @Test fun drawingAndKeyboardCanRotateBeforeBoostsAndKeyboardProgressPersists() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            val set = db.createSet("Phrase keyboard before assembly ${System.nanoTime()}", "")
+            val first = db.addCard(set, "好", "hǎo", "хороший", "")
+            val second = db.addCard(set, "人", "rén", "человек", "")
+            val phraseId = db.savePhrase(DictionaryPhrase(setId = set, textKey = "early-keyboard",
+                number = 1, content = "好人", pinyin = "hǎo rén", translation = "хороший человек", construction = ""),
+                listOf(first, second))
+            val candidates = listOf(ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_STEPS,
+                ExerciseType.SENTENCE_WRITING, ExerciseType.KEYBOARD_PHRASE)
+            val seen = mutableMapOf(ExerciseType.SENTENCE_ORDER to 10L, ExerciseType.SENTENCE_STEPS to 20L,
+                ExerciseType.SENTENCE_WRITING to 30L)
+            fun next() = choosePhraseExercise(candidates, emptyList(), { seen[it] ?: 0L })
+
+            assertEquals(ExerciseType.KEYBOARD_PHRASE, next())
+            db.recordKeyboardPhraseAnswer(phraseId, used = 1, total = 2, correct = true)
+            assertEquals(2, db.getKeyboardPhraseLevels()[phraseId])
+            assertFalse(phraseId in db.getFullAssemblyPhraseIds())
+            seen[ExerciseType.KEYBOARD_PHRASE] = 50L
+            seen[ExerciseType.SENTENCE_ORDER] = 40L
+            seen[ExerciseType.SENTENCE_STEPS] = 45L
+            assertEquals(ExerciseType.SENTENCE_WRITING, next())
+        } finally {
+            sql.endTransaction()
+            db.close()
+        }
+    }
+
+    @Test fun learnedWordsUnlockFullAssemblyWithoutConfirmingIt() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            val set = db.createSet("Automatic full assembly", "")
+            val words = listOf("甲乙", "丙丁", "戊己", "庚辛", "壬癸")
+            val ids = words.map { db.addCard(set, it, "test", "test", "") }
+            val source = words.joinToString("")
+            val phraseId = db.savePhrase(DictionaryPhrase(setId = set, textKey = "automatic", number = 1,
+                content = source, pinyin = "", translation = "", construction = ""), ids)
+            val phrase = db.getPhrases(set).single()
+            val vocabulary = PhraseVocabulary(words)
+            val states = db.getScheduledCardsByIds(ids)
+            db.saveScheduledCards(states.dropLast(1).map { it.copy(status = CardStatus.MASTERED) })
+            assertEquals(0, db.sentenceOrderLevelFor(phrase, vocabulary, words))
+
+            db.saveScheduledCards(listOf(states.last().copy(status = CardStatus.MASTERED)))
+            val level = db.sentenceOrderLevelFor(phrase, vocabulary, words)
+            val task = makeSentenceOrderTask(words, words.first(), level, emptyList(), source)
+            assertTrue(task.isFullAssembly)
+            assertEquals(2, db.getSentenceOrderLevels()[phraseId])
+            assertFalse(phraseId in db.getFullAssemblyPhraseIds())
+            assertEquals(0, db.getSentenceOrderStreaks()[phraseId])
+            assertFalse(phraseId in db.getLearnedPhraseIds(listOf(phraseId)))
+            db.recordSentenceOrderAnswer(phraseId, true, task.isFullAssembly, words.size, level)
+            assertTrue(phraseId in db.getLearnedPhraseIds(listOf(phraseId)))
+
+            db.recordSentenceOrderAnswer(phraseId, false, true, words.size, level)
+            db.recordSentenceOrderAnswer(phraseId, true, false, words.size, 0)
+            assertEquals(1, db.sentenceOrderLevelFor(phrase, vocabulary, words))
+            assertFalse(phraseId in db.getFullAssemblyPhraseIds())
+        } finally { sql.endTransaction(); db.close() }
+    }
+
     @Test fun fullCorrectionRestoresMasteryWithoutAdvancingDifficultyOrStreak() {
         val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
         val sql = db.writableDatabase

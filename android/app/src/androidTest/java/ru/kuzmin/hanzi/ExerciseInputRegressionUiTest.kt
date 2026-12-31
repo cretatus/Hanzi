@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import ru.kuzmin.hanzi.data.DictionaryPhrase
 import ru.kuzmin.hanzi.data.ExerciseType
 import ru.kuzmin.hanzi.data.HanziCard
 import ru.kuzmin.hanzi.data.TrainingQuestion
@@ -19,6 +22,17 @@ import ru.kuzmin.hanzi.training.makeWordAssemblyTask
 
 /** Input forms are the same composables used by ordinary and educational practice. */
 class ExerciseInputRegressionUiTest {
+    @Test fun keyboardPhraseAfterCheckShowsOnlyAnswerLine() {
+        val task = SentenceOrderTask(listOf("到", "学"), setOf(0), listOf("0|到"), "到学")
+        val phrase = DictionaryPhrase(setId = 1, textKey = "kb-ui", number = 1, content = "到学",
+            pinyin = "", translation = "", construction = "")
+        val question = TrainingQuestion(card, ExerciseType.KEYBOARD_PHRASE, "Перевод", "到 学", emptyList(),
+            phrase = phrase, sentenceOrderTask = task)
+        rule.setContent { MaterialTheme { KeyboardAnswerField(question, question.correctAnswer) {} } }
+        rule.onNodeWithTag("training.keyboardPhrase.template").assertDoesNotExist()
+        rule.onNodeWithTag("training.keyboardPhrase.input").assertDoesNotExist()
+        rule.onNodeWithText("Правильный ответ: 到").assertIsDisplayed()
+    }
     @get:Rule val rule = createComposeRule()
     private val card = HanziCard(1, "你好", "nǐ hǎo", "здравствуйте")
 
@@ -71,11 +85,22 @@ class ExerciseInputRegressionUiTest {
         val question = TrainingQuestion(card, ExerciseType.KEYBOARD_PHRASE, "Я люблю чай", "我喜欢茶", emptyList(), sentenceOrderTask = task)
         var result: String? = null
         rule.setContent { MaterialTheme { KeyboardAnswerField(question, null) { result = it } } }
-        rule.onAllNodes(hasSetTextAction()).assertCountEquals(2)
-        rule.onAllNodes(hasSetTextAction())[0].performTextInput("我")
-        rule.onNodeWithText("Проверить").assertIsNotEnabled()
-        rule.onAllNodes(hasSetTextAction())[1].performTextInput("茶")
-        rule.onNodeWithText("Проверить").performClick()
+        val input = rule.onNodeWithTag("training.keyboardPhrase.input")
+        val first = rule.onNodeWithTag("training.keyboardPhrase.gap.0")
+        val second = rule.onNodeWithTag("training.keyboardPhrase.gap.2")
+        val check = rule.onNodeWithTag("training.keyboardPhrase.check")
+        rule.onAllNodes(hasSetTextAction()).assertCountEquals(1)
+        first.assertIsSelected()
+        input.performTextInput("我")
+        first.assertTextContains("我")
+        check.assertIsNotEnabled()
+        second.performClick().assertIsSelected()
+        input.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        input.performTextInput("茶")
+        second.assertTextContains("茶")
+        first.performClick().performClick().assertIsSelected()
+        input.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("我")))
+        check.performClick()
         rule.runOnIdle { assertEquals(question.correctAnswer, result) }
     }
 

@@ -32,6 +32,9 @@ internal fun HanziDatabase.readTrainingSettings(): TrainingSettings? = readableD
         (studyValue("matching-distractors")?.toIntOrNull() ?: 2).coerceIn(1,7),
         learnedWordWritingEnabled(),
         studyValue("guided-after-error") != "0",
+        debtDelayMinutes(),
+        skipNewPhrasesWithLearnedWords = studyValue("skip-new-phrases-with-learned-words") == "1",
+        newWordsPerPhrase = (studyValue("new-words-per-phrase")?.toIntOrNull() ?: 0).coerceIn(0, 3),
     )
 }
 
@@ -44,6 +47,9 @@ internal fun HanziDatabase.writeTrainingSettings(settings: TrainingSettings) {
         }
         saveAiPromptTemplates(settings.aiPromptTemplates)
         saveStudyValue("keyboard-enabled", if (settings.keyboardExercisesEnabled) "1" else "0")
+        saveStudyValue("skip-new-phrases-with-learned-words", if (settings.skipNewPhrasesWithLearnedWords) "1" else "0")
+        saveStudyValue("new-words-per-phrase", settings.newWordsPerPhrase.coerceIn(0, 3).toString())
+        saveStudyValue("debt-delay-minutes", settings.debtDelayMinutes.coerceIn(0, 60).toString())
         saveStudyValue("guided-after-error", if (settings.guidedAfterErrorEnabled) "1" else "0")
         if (!settings.guidedAfterErrorEnabled) {
             val scenarios = loadDebtScenarios()

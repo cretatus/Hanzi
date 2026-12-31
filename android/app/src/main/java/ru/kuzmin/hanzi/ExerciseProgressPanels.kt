@@ -8,7 +8,8 @@ import ru.kuzmin.hanzi.training.*
 
 internal data class HeaderAnswer(val question: TrainingQuestion,val selected: String,val credit: Int=1,
     val phraseOnly: Boolean=false,val voluntary: Boolean=false,
-    val mode: CardAnswerMode = if(voluntary) CardAnswerMode.VOLUNTARY else CardAnswerMode.ORDINARY) {
+    val mode: CardAnswerMode = if(voluntary) CardAnswerMode.VOLUNTARY else CardAnswerMode.ORDINARY,
+    val phraseCorrection: Boolean = false, val hintedWords: Set<String> = emptySet()) {
     val correct get()=selected==question.correctAnswer
 }
 
@@ -21,13 +22,20 @@ internal fun HanziDatabase.headerAnswerStates(answer: HeaderAnswer?,config: Sche
         if(q.type==ExerciseType.SENTENCE_ORDER || q.type==ExerciseType.KEYBOARD_PHRASE) getSentenceOrderCreditedCardIds(q.phrase.id,checkNotNull(q.sentenceOrderTask).missingWords)
         else q.phrase.linkedCardIds
     } else listOf(q.card.id)
+    val hintedIds=if(q.type==ExerciseType.KEYBOARD_PHRASE && q.phrase!=null && answer.hintedWords.isNotEmpty())
+        getSentenceOrderCreditedCardIds(q.phrase.id,answer.hintedWords).toSet() else emptySet()
     val confused=if(!answer.correct && q.phrase==null && answer.mode!=CardAnswerMode.CORRECTION)
         q.optionCards[answer.selected]?.takeIf { it.id!=q.card.id } else null
-    val before=getScheduledCardsByIds((ids+listOfNotNull(confused?.id)).distinct()).associateBy { it.cardId }
+    val before=getScheduledCardsByIds((ids+hintedIds+listOfNotNull(confused?.id)).distinct()).associateBy { it.cardId }
     val scheduler=CardScheduler(config)
     val after=before.mapValues { (id,original) ->
         val state=if(id==q.card.id) anchor ?: original else original
         when {
+            id in hintedIds -> {
+                val started=if(state.status==CardStatus.NEW) scheduler.beginCycle(state) else state
+                val penalized=if(started.difficultUntil>now) started else scheduler.answerMatchingError(started,now)
+                penalized.withExerciseFailure(q.type)
+            }
             id==confused?.id -> confusedChoiceResult(state,config,now).let { result ->
                 if(result != state) pauseDifficultAfterError(state,result.withExerciseFailure(q.type),now) else result
             }
@@ -36,8 +44,20 @@ internal fun HanziDatabase.headerAnswerStates(answer: HeaderAnswer?,config: Sche
             !answer.correct && answer.phraseOnly -> state
             !answer.phraseOnly && (!answer.correct || q.phrase==null) ->
                 calculateCardAnswer(scheduler,state,answer.correct,now,q.type,answer.credit,answer.mode)
-            !answer.phraseOnly && q.type==ExerciseType.KEYBOARD_PHRASE -> scheduler.answerSharedPhraseWord(state,now) { active ->
-                if(id==q.card.id) answerIndividual(scheduler,active,true,now,q.type) else scheduler.answer(scheduler.prepareExerciseAnswer(active,q.type,true),true,now)
+            q.type == ExerciseType.SENTENCE_ORDER || q.type == ExerciseType.KEYBOARD_PHRASE -> {
+                if (answer.phraseCorrection) completeReadyDebt(scheduler, state, q.type, now)
+                else {
+                    val prepared = prepareConsolidation(state)
+                    fun credit(active: ScheduledCard): ScheduledCard {
+                        if (!answer.phraseOnly && id == q.card.id) return answerIndividual(scheduler, active, true, now, q.type)
+                        return scheduler.answer(scheduler.prepareExerciseAnswer(active, q.type, true,
+                            closeDebt = q.type !in active.exerciseDebts || debtCanClose(id, q.type, now)), true, now)
+                    }
+                    if (!answer.phraseOnly) scheduler.answerSharedPhraseWord(prepared, now, ::credit)
+                    else if (state.status == CardStatus.MASTERED ||
+                        (state.status == CardStatus.REVIEW_WAITING && state.nextReviewAt > now)) state
+                    else credit(scheduler.beginCycle(prepared))
+                }
             }
             else -> scheduler.answerPhraseMatching(scheduler.prepareExerciseAnswer(state,q.type,answer.correct),answer.correct,now)
         }

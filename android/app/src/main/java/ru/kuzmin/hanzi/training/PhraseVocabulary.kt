@@ -1,7 +1,14 @@
 package ru.kuzmin.hanzi.training
 
 /** Immutable known-word snapshot with session-local, content-keyed segmentation results. */
-class PhraseVocabulary(knownWords: Collection<String> = emptyList()) {
+class PhraseVocabulary private constructor(
+    knownWords: Collection<String> = emptyList(),
+    val newWordLimit: Int = 0,
+    private val phraseOnlyWords: Set<String>,
+    private val base: PhraseVocabulary?,
+) {
+    constructor(knownWords: Collection<String> = emptyList(), newWordLimit: Int = 0) :
+        this(knownWords, newWordLimit, emptySet(), null)
     private class Node {
         val children = mutableMapOf<Char, Node>()
         var word: String? = null
@@ -10,16 +17,29 @@ class PhraseVocabulary(knownWords: Collection<String> = emptyList()) {
     private val root = Node()
     private val segments = mutableMapOf<String, List<String>?>()
     private val targetedSegments = mutableMapOf<Pair<String, String>, List<String>?>()
-    val distractorWords = knownWords.map(String::trim).filter { it.isNotBlank() && !it.all(Char::isDigit) }.distinct()
+    val distractorWords: List<String> = base?.distractorWords
+        ?: knownWords.map(String::trim).filter { it.isNotBlank() && !it.all(Char::isDigit) }.distinct()
 
     init {
         val suffix = Regex("\\d+$")
-        distractorWords.map { it.replace(suffix, "") }.filter(String::isNotBlank).forEach { word ->
+        (if (base == null) distractorWords else phraseOnlyWords).map { it.replace(suffix, "") }
+            .filter(String::isNotBlank).forEach { word ->
             var node = root
             word.forEach { character -> node = node.children.getOrPut(character) { Node() } }
             node.word = word
         }
     }
+
+    internal fun withLinkedWords(linkedWords: Collection<String>): PhraseVocabulary {
+        if (newWordLimit == 0) return this
+        val extras = linkedWords.map { it.trim().replace(Regex("\\d+$"), "") }
+            .filter { it.isNotEmpty() && !it.all(Char::isDigit) }.toSet() - knownKeys
+        return if (extras.isEmpty()) this else PhraseVocabulary(emptyList(), newWordLimit, extras, this)
+    }
+
+    private val knownKeys: Set<String> by lazy { base?.knownKeys ?: distractorWords.map { it.replace(Regex("\\d+$"), "") }.toSet() }
+    internal fun withinNewWordLimit(words: List<String>): Boolean =
+        words.asSequence().filter { it in phraseOnlyWords }.distinct().count() <= newWordLimit
 
     /** Preserves the existing greedy longest-known-word rule; unknown phrases are cached too. */
     @Synchronized
@@ -30,14 +50,9 @@ class PhraseVocabulary(knownWords: Collection<String> = emptyList()) {
         var offset = 0
         while (offset < text.length) {
             if (text[offset] !in '\u3400'..'\u9fff') { offset++; continue }
-            var node = root
-            var position = offset
-            var longest: String? = null
-            while (position < text.length) {
-                node = node.children[text[position]] ?: break
-                node.word?.let { longest = it }
-                position++
-            }
+            val known = base?.longestAt(text, offset)
+            val local = longestAt(text, offset)
+            val longest = if ((known?.length ?: 0) > (local?.length ?: 0)) known else local
             val word = longest ?: run {
                 segments[content] = null
                 return null
@@ -45,9 +60,19 @@ class PhraseVocabulary(knownWords: Collection<String> = emptyList()) {
             result += word
             offset += word.length
         }
-        val answer = result.takeIf { it.isNotEmpty() }?.toList()
+        val answer = result.takeIf { it.isNotEmpty() && withinNewWordLimit(it) }?.toList()
         segments[content] = answer
         return answer
+    }
+
+    private fun longestAt(text: String, offset: Int): String? {
+        var node = root
+        var longest: String? = null
+        for (index in offset until text.length) {
+            node = node.children[text[index]] ?: break
+            node.word?.let { longest = it }
+        }
+        return longest
     }
 
     /** A longer known word must not swallow the card being tested (e.g. 喝茶 / 茶). */
@@ -67,7 +92,8 @@ class PhraseVocabulary(knownWords: Collection<String> = emptyList()) {
             val afterText = text.substring(end)
             val after = if (afterText.none { it in '\u3400'..'\u9fff' }) emptyList() else words(afterText)
             if (before != null && after != null) {
-                return (before + target + after).also { targetedSegments[key] = it }
+                val complete = before + target + after
+                if (withinNewWordLimit(complete)) return complete.also { targetedSegments[key] = it }
             }
             start = text.indexOf(target, start + 1)
         }
@@ -91,6 +117,6 @@ class PhraseVocabulary(knownWords: Collection<String> = emptyList()) {
             result += words(fragment) ?: return null
             offset = start + fragment.length
         }
-        return result
+        return result.takeIf(::withinNewWordLimit)
     }
 }

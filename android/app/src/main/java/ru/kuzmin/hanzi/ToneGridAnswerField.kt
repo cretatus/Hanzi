@@ -19,7 +19,7 @@ import ru.kuzmin.hanzi.data.TrainingQuestion
 import ru.kuzmin.hanzi.training.toneGridSyllables
 import ru.kuzmin.hanzi.ui.tr
 
-private object ToneVoices {
+internal object ToneVoices {
     @Volatile private var cached: Map<String,String>? = null
     fun load(context: Context): Map<String,String> = cached ?: synchronized(this) {
         cached ?: runCatching {

@@ -165,7 +165,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
                 if(p==null) { session=session.copy(phase="card",phraseId=0,typeStep=session.typeStep+1); return@repeat }
                 val words = phraseAssemblyWordsForCard(p,known,card) ?: return@repeat
                 if(words.size<2) { session=session.copy(phase="card",typeStep=session.typeStep+1); return@repeat }
-                val task = makeSentenceOrderTask(words,cardHanziKey(card.hanzi),db.getSentenceOrderLevels()[p.id] ?: 0,
+                val task = makeSentenceOrderTask(words,cardHanziKey(card.hanzi),db.sentenceOrderLevelFor(p, known, words),
                     pool.map { cardHanziKey(it.hanzi) },p.content)
                 activeQuestion=TrainingQuestion(card,type,p.translation,words.joinToString(""),emptyList(),phrase=p,
                     orderingTokens=task.tokens,orderingAnswerSize=task.answerSize,sentenceOrderTask=task)
@@ -262,6 +262,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
             } else if(q.phrase!=null) {
                 val phrase = q.phrase
                 val task = checkNotNull(q.sentenceOrderTask)
+                val history = q.historyContext(chosen)
                 db.recordPhraseExerciseResult(phrase.id,q.type,correct)
                 db.recordPhraseAnswer(phrase.id,correct)
                 db.recordSentenceOrderAnswer(phrase.id,correct,task.isFullAssembly,task.words.size,task.difficultyLevel)
@@ -269,11 +270,12 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
                 if(mode.startsWith("grammar:")) db.recordStudyUnit(mode,correct)
                 val all = phraseCards
                 val missing = task.missingWords
-                if (correct) db.recordCleanPhraseRecognition(q,config,System.currentTimeMillis(),presentationKey)
+                if (correct) db.recordCleanPhraseRecognition(q,config,System.currentTimeMillis(),presentationKey,history=history)
                 if(correct) all.filter { cardHanziKey(it.hanzi) in missing }.distinctBy { it.id }.forEach {
-                    val credited=db.recordStudyAnswer(it.id,true,q.type,scheduler,System.currentTimeMillis(),presentationKey,allowNewPhraseWord=true,individual=it.id==q.card.id)
+                    val credited=db.recordStudyAnswer(it.id,true,q.type,scheduler,System.currentTimeMillis(),presentationKey,
+                        allowNewPhraseWord=true,individual=it.id==q.card.id,history=history)
                     if(mode=="repair") matchingVariety.updateStreaks(mapOf(it.id to credited.globalCorrectStreak))
-                } else db.recordStudyAnswer(q.card.id,false,q.type,scheduler,System.currentTimeMillis(),presentationKey)
+                } else db.recordStudyAnswer(q.card.id,false,q.type,scheduler,System.currentTimeMillis(),presentationKey,history=history)
                 val wrongWords = task.completedTokens(chosen).mapIndexedNotNull { i, token ->
                     token.substringAfter('|').takeIf { i in task.missingIndices && it!=task.words[i] }
                 }.toSet()
@@ -295,9 +297,14 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
                     session=session.copy(phase=if(balanced.isEmpty()) "card" else "followup",remainingWords=balanced.map { it.id },shownWords=emptyList(),board=null)
                 } else { advanceBase(correct,errors); session=session.copy(phase="card") }
             } else {
-                if(q.type==ExerciseType.WRITE_HANZI) q.writingHanzi?.let { db.recordWritingResult(q.card.id,it,writing.getValue(it).strokes.size,correct) }
+                var history = q.historyContext()
+                if (q.type == ExerciseType.WRITE_HANZI) q.writingHanzi?.let {
+                    val total = writing.getValue(it).strokes.size
+                    db.recordWritingResult(q.card.id, it, total, correct)
+                    history = history.copy(progress = db.writingHistoryProgress(it, total))
+                }
                 db.recordStudyAnswer(q.card.id,correct,q.type,scheduler,System.currentTimeMillis(),presentationKey,
-                    diagnostic=mode=="repair" && session.program.repairs.isEmpty())
+                    diagnostic=mode=="repair" && session.program.repairs.isEmpty(), history=history)
                 val confused = if(correct) null else q.optionCards[selectedLabel]?.takeIf { it.id!=q.card.id }
                 confused?.let { db.recordConfusedChoice(it.id,config,System.currentTimeMillis()) }
                 advanceBase(correct,listOfNotNull(confused?.id))

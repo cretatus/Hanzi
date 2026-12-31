@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import ru.kuzmin.hanzi.data.HanziCard
 import ru.kuzmin.hanzi.data.TrainingQuestion
+import ru.kuzmin.hanzi.training.ScheduledCard
 import ru.kuzmin.hanzi.data.cardHanziKey
 import ru.kuzmin.hanzi.training.sentenceOrderSeparators
 import ru.kuzmin.hanzi.ui.tr
@@ -27,7 +28,6 @@ internal class SequentialPhraseNavigation {
     val solved = mutableStateOf(false)
     val failed = mutableStateOf(false)
     val finished = mutableStateOf(false)
-    val detail = mutableStateOf<HanziCard?>(null)
     val balanceEvents = mutableStateListOf<ru.kuzmin.hanzi.training.MatchingBalanceEvent>()
     val previouslyLearned = mutableSetOf<Long>()
     val debtWords = mutableSetOf<Long>()
@@ -36,13 +36,11 @@ internal class SequentialPhraseNavigation {
         if (!solved.value || finished.value) return false
         if (index.intValue == lastIndex) {
             finished.value = true
-            detail.value = null
             return true
         }
         index.intValue++
         solved.value = false
         failed.value = false
-        detail.value = null
         return false
     }
 }
@@ -55,14 +53,16 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
     modifier: Modifier = Modifier, navigation: SequentialPhraseNavigation = remember(question) { SequentialPhraseNavigation() },
     writingCharacters: Map<String, WritingCharacter> = emptyMap(),
     onWrittenWord: suspend (HanziCard, List<Pair<String, Int>>, Int) -> Boolean = { _, _, _ -> false },
-    onWritingChainComplete: () -> Unit = {}) {
+    phraseWords: PhraseWordDisplay = PhraseWordDisplay(),
+    onWritingChainComplete: () -> Unit = {},
+    wordStates: Map<Long, ScheduledCard> = emptyMap(),
+    nowMillis: Long = 0L, onCardInfo: ((Long) -> Unit)? = null) {
     val steps = question.sequentialSteps
     val index by navigation.index
     var solved by navigation.solved
     var failed by navigation.failed
     var saving by remember(question) { mutableStateOf(false) }
     var saveFailed by remember(question) { mutableStateOf(false) }
-    var detail by navigation.detail
     var readingPart by remember(question, index) { mutableStateOf<Pair<Int, Boolean>?>(null) }
     val scope = rememberCoroutineScope()
     val step = steps.getOrNull(index) ?: return
@@ -104,10 +104,16 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
                             steps.take(index + if (solved) 1 else 0).forEachIndexed { i, part ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (separators[i].isNotEmpty()) Text(separators[i], fontSize = 22.sp)
-                                    SuggestionChip(onClick = { detail = part.target; pronounce(part.target.hanzi) },
-                                        colors = SuggestionChipDefaults.suggestionChipColors(containerColor = Color(0xFFD7EDDF)),
-                                        modifier = Modifier.testTag("sentence.steps.built.$i"),
-                                        label = { Text(cardHanziKey(part.target.hanzi), fontSize = 22.sp) })
+                                    val word = cardHanziKey(part.target.hanzi)
+                                    val fallback = phraseWords.info[word]
+                                    val info = wordStates[part.target.id]?.let { state ->
+                                        PhraseWordInfo(part.target.pinyin,
+                                            chainBuiltWordStatus(state, nowMillis, fallback?.status ?: PhraseWordStatus.LEARNING),
+                                            part.target.id)
+                                    } ?: fallback ?: PhraseWordInfo(part.target.pinyin, PhraseWordStatus.NEW)
+                                    PhraseWordChip(word, info, pronounce,
+                                        Modifier.testTag("sentence.steps.built.$i"),
+                                        onInfo = onCardInfo?.let { cb -> ({ cb(part.target.id) }) })
                                 }
                             }
                             if (complete && separators.last().isNotEmpty()) Text(separators.last(), fontSize = 22.sp)
@@ -122,7 +128,6 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
                                         Text(tr("Фраза", "Phrase"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
                                         OutlinedButton(onClick = { pronounce(phrase.content) }) { Text(tr("Повторить фразу", "Repeat sentence")) }
                                     }
-                                    Text(phrase.content)
                                     if (phrase.pinyin.isNotBlank()) Text(phrase.pinyin, style = MaterialTheme.typography.bodySmall)
                                 }
                                 Text(question.phrase?.translation?.takeIf { it.isNotBlank() } ?: question.question,
@@ -131,7 +136,6 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
                         }
                     }
                 }
-                detail?.let { Text("${it.hanzi} - ${it.pinyin} - ${it.translation}") }
                 if (failed && !solved) Text(tr("Неверно. Попробуйте ещё раз.", "Incorrect. Try again."),
                     color = MaterialTheme.colorScheme.error)
                 if (saveFailed) Text(tr("Не удалось сохранить ответ. Попробуйте ещё раз.", "Could not save your answer. Try again."),

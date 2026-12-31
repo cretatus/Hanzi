@@ -30,6 +30,44 @@ private fun MatchingTestScreen(content: @Composable () -> Unit) {
 }
 
 class WordMatchingUiInstrumentedTest {
+    @Test fun completedBoardCardButtonOpensInfoInsteadOfSelecting() {
+        val words = listOf("我", "你", "他", "好", "喝", "茶", "水", "猫")
+        val cards = words.mapIndexed { i, hanzi -> HanziCard(i + 1L, hanzi, "pin$i", "перевод$i") }
+        val ids = cards.map { it.id }
+        val board = mutableStateOf(WordMatchingBoard(ids, ids))
+        var infoId by mutableStateOf<Long?>(null)
+        rule.runOnUiThread { rule.activity.setContent { MatchingTestScreen {
+            WordMatchingExercise(cards, null, board.value, false, {}, {}, {}, {},
+                onPair = { _, _, after -> board.value = after; true }, onNext = {}, onUnavailable = {},
+                onCardInfo = { infoId = it.id })
+            infoId?.let { id ->
+                val minutes = if (id == 3L) 20 * 1440 + 3 * 60 + 54 else 5 * 60 + 12
+                CardInfoDialog(cards.first { it.id == id },
+                    CardLearningDetails(ScheduledCard(id, CardStatus.REVIEW_WAITING), minutes * 60_000L, emptyList()),
+                    safeForExercise = true, showCardContent = true, dismiss = { infoId = null })
+            }
+        } } }
+        rule.onNodeWithTag("matching.word.1").performClick()
+        rule.runOnIdle { assertNull(infoId) }
+        rule.onNodeWithTag("matching.word.1").performClick()
+        for (id in ids) {
+            rule.onNodeWithTag("matching.word.$id").performClick()
+            rule.onNodeWithTag("matching.translation.$id").performClick()
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag("matching.saving").fetchSemanticsNodes().isEmpty() }
+        }
+        rule.onNodeWithTag("matching.next").assertIsEnabled()
+        rule.onNodeWithTag("matching.word.3").performClick()
+        rule.runOnIdle { assertEquals(3L, infoId) }
+        fun dialogText(text: String) = rule.onNode(hasText(text) and hasAnyAncestor(isDialog()))
+        dialogText("他").assertIsDisplayed()
+        dialogText("pin2").assertIsDisplayed()
+        dialogText("перевод2").assertIsDisplayed()
+        dialogText("До повторения: 20 дней 3:54").assertIsDisplayed()
+        dialogText("Закрыть").performClick()
+        rule.onNodeWithTag("matching.word.8").performClick()
+        rule.runOnIdle { assertEquals(8L, infoId) }
+        dialogText("До повторения: 5:12").assertIsDisplayed()
+    }
     @Test fun completedDecoysRevealLeftWordAndAiKeepsBothOriginalColumns() {
         val cards = listOf(HanziCard(1,"猫","māo","кот"), HanziCard(2,"狗","gǒu","собака"),
             HanziCard(3,"牛","niú","корова"), HanziCard(4,"马","mǎ","лошадь"))

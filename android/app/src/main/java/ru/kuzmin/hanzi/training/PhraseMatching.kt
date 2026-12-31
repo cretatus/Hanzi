@@ -44,11 +44,11 @@ fun skipNewPhraseChain(isNewPhrases: Boolean, ids: Collection<Long>, states: Col
 
 /** Shared-word credit may complete several queued phrases, not just the answered one. */
 fun remainingNewPhraseIds(queue: List<Long>, assembledIds: Set<Long>, wordsByPhrase: Map<Long, List<Long>>,
-    states: Collection<ScheduledCard>, now: Long): List<Long> {
+    states: Collection<ScheduledCard>, now: Long, skipWithLearnedWords: Boolean = false): List<Long> {
     val learnedWords = learnedMatchingWordIds(states, now)
     return queue.filter { id ->
         val words = wordsByPhrase[id].orEmpty()
-        id !in assembledIds || words.isEmpty() || !learnedWords.containsAll(words)
+        (!skipWithLearnedWords && id !in assembledIds) || words.isEmpty() || !learnedWords.containsAll(words)
     }
 }
 

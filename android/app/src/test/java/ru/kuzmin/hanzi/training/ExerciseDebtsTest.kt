@@ -7,6 +7,18 @@ import org.junit.Test
 import ru.kuzmin.hanzi.data.ExerciseType.*
 
 class ExerciseDebtsTest {
+    @Test fun postMatchLimitCountsOnlyAvailableDebtsInRequestedOrder() {
+        val states = (1L..7L).associateWith { id ->
+            ScheduledCard(id, CardStatus.LEARNING, exerciseDebts = listOf(HANZI_TO_TRANSLATION),
+                difficultUntil = if (id == 2L) 12_000 else 0)
+        }
+        val waiting = DebtScenario(1, HANZI_TO_TRANSLATION, DebtStage.REPAIR, failedAt = 9_001)
+        val ready = DebtScenario(5, HANZI_TO_TRANSLATION, DebtStage.REPAIR, failedAt = 9_000)
+        val actual = postMatchDebtCardIds(listOf(1, 2, 3, 5, 5, 4, 7, 6), states, listOf(waiting, ready),
+            now = 10_000, delayMillis = 1_000) { id, _ -> id != 3L }
+
+        assertEquals(listOf(5L, 4L, 7L), actual)
+    }
     @Test fun listeningIsNeverSelectedWithoutEnabledAvailableSound() {
         assertFalse(useSequentialListening(false,true,true))
         assertFalse(useSequentialListening(true,false,true))

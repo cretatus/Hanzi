@@ -60,6 +60,7 @@ internal fun WordMatchingExercise(
     heading: String? = null,
     reviewStartingCorrectAnswers: Int = minOf(3, (correctAnswersRequired - 1).coerceAtLeast(0)),
     scheduledStates: Map<Long, ScheduledCard> = emptyMap(),
+    onCardInfo: (HanziCard) -> Unit = {},
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -250,11 +251,15 @@ internal fun WordMatchingExercise(
                             else -> MaterialTheme.colorScheme.surfaceVariant
                         }
                         Button(onClick = {
-                            readingPair = word to id
-                            if (soundEnabled && (word && !pinyinMode || !word && pinyinMode)) pronounce(byId.getValue(id).hanzi)
-                            if (!matched) select(id, word)
+                            if (working.complete && savingPair == null) {
+                                onCardInfo(displayCard)
+                            } else {
+                                readingPair = word to id
+                                if (soundEnabled && (word && !pinyinMode || !word && pinyinMode)) pronounce(byId.getValue(id).hanzi)
+                                if (!matched) select(id, word)
+                            }
                         },
-                            enabled = savingPair == null && (!working.complete || matched),
+                            enabled = savingPair == null,
                             modifier = Modifier.weight(if (word) 0.38f else 0.62f).fillMaxHeight().testTag("matching.${if (word) "word" else "translation"}.$id"),
                             shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = if (word) 4.dp else 8.dp, vertical = 4.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = background,

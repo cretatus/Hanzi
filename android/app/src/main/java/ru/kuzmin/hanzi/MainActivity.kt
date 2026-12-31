@@ -302,7 +302,7 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
                 } else uniquePhrases
                 val vocabulary = PhraseVocabulary(db.getKnownPhraseCards(
                     settings.firstLearningHskLevel, emptySet(), appLanguage.code,
-                ).map { it.hanzi })
+                ).map { it.hanzi }, settings.newWordsPerPhrase)
                 val cardsById = db.getPhraseTrainingCards(
                     set.id, appLanguage.code, settings.phraseTrainingUserTextsOnly,
                 ).associateBy { it.id }
@@ -543,7 +543,12 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
                 clock,
                 ::leaveSet,
                 {
-                    phraseTrainingCompletionMessage = "Все фразы словаря «${localTrainingSet?.name.orEmpty()}» выучены."
+                    phraseTrainingCompletionMessage = if (localTrainingMode == LocalTrainingMode.NEW_PHRASES &&
+                        settings.skipNewPhrasesWithLearnedWords) {
+                        if (appLanguage == AppLanguage.RUSSIAN)
+                            "В словаре «${localTrainingSet?.name.orEmpty()}» больше нет новых фраз с невыученными словами."
+                        else "There are no more new phrases with unlearned words in “${localTrainingSet?.name.orEmpty()}”."
+                    } else "Все фразы словаря «${localTrainingSet?.name.orEmpty()}» выучены."
                     leaveSet()
                 },
                 matchWordsAfterPhrase = settings.matchWordsAfterPhrase,
@@ -552,6 +557,8 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
                 includeUserPhrasesInMainTraining = settings.includeUserPhrasesInMainTraining,
                 hanziFontMode = settings.hanziFontMode,
                 voluntaryReview = voluntaryReview,
+                skipNewPhrasesWithLearnedWords = settings.skipNewPhrasesWithLearnedWords,
+                newWordsPerPhrase = settings.newWordsPerPhrase,
             ) }
             Screen.RESULT -> result?.let { summary -> Result(summary,
                 { trainingSettings?.let(::openTraining) },

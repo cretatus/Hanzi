@@ -106,13 +106,15 @@ fun HanziDatabase.studyLastPhrases(): Map<Long,Long> = readableDatabase.rawQuery
     "SELECT phrase_id,last_presented_at FROM phrase_presentations", null).use { c -> buildMap { while(c.moveToNext()) put(c.getLong(0),c.getLong(1)) } }
 
 fun HanziDatabase.recordStudyAnswer(id: Long, correct: Boolean, type: ExerciseType, scheduler: CardScheduler, now: Long,
-    key: String, diagnostic: Boolean = false, allowNewPhraseWord: Boolean = false, individual: Boolean = true): ScheduledCard {
+    key: String, diagnostic: Boolean = false, allowNewPhraseWord: Boolean = false, individual: Boolean = true,
+    history: ExerciseHistoryContext? = null): ScheduledCard {
     val stored = getScheduledCardsByIds(listOf(id)).single()
     require(stored.status != CardStatus.NEW || allowNewPhraseWord) { "Новые карточки не вводятся этой тренировкой" }
     val old = prepareConsolidation(if(stored.status == CardStatus.NEW) scheduler.beginCycle(stored) else stored)
     val next = calculateCardAnswer(scheduler,old,correct,now,type,
         mode=if(diagnostic) CardAnswerMode.DIAGNOSTIC else CardAnswerMode.STUDY,individual=individual)
-    saveScheduledCards(listOf(next)); recordAnswer(id, correct, exerciseType=type.name, attemptKey=key)
+    saveScheduledCards(listOf(next))
+    recordAnswer(id, correct, exerciseType=type.name, attemptKey=key, history=history)
     return next
 }
 

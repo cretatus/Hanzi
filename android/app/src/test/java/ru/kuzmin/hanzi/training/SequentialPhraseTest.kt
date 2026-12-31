@@ -119,4 +119,37 @@ class SequentialPhraseTest {
         assertTrue(steps.all { it.options.any { option -> option.id == it.target.id } && it.options.size >= 2 })
         assertEquals(null, sequentialPhraseSteps(listOf("我", "未知"), listOf(a), listOf(a, b), Random(1)))
     }
+
+    @Test fun audioChainExcludesHomophonesAndToneOnlyTwinsFromChoices() {
+        val t = HanziCard(1, "甲乙", "bù yì", "первый")
+        val h = HanziCard(2, "丙丁", "bù yì", "второй перевод")
+        val toneTwin = HanziCard(3, "戊己", "bú yí", "третий перевод")
+        val w2 = HanziCard(8, "今天", "jīntiān", "сегодня")
+        val others = listOf(
+            HanziCard(4, "学习", "xuéxí", "учиться"),
+            HanziCard(5, "工作", "gōngzuò", "работать"),
+            HanziCard(6, "朋友", "péngyou", "друг"),
+            HanziCard(7, "吃饭", "chīfàn", "есть пищу"),
+        )
+        val pool = listOf(t, h, toneTwin, w2) + others
+        for (seed in 0..15) {
+            val steps = sequentialPhraseSteps(listOf("甲乙", "今天"), listOf(t, w2), pool, Random(seed), audio = true)!!
+            for (step in steps) {
+                assertTrue(step.options.any { it.id == step.target.id })
+                assertEquals(step.options.size, step.options.map { ru.kuzmin.hanzi.data.cardReadingKey(it.pinyin) }.toSet().size)
+                assertTrue(step.options.none { it.id != step.target.id &&
+                    ru.kuzmin.hanzi.data.cardReadingKey(it.pinyin) == ru.kuzmin.hanzi.data.cardReadingKey(step.target.pinyin) })
+            }
+            assertTrue(steps.first().options.none { it.id == h.id || it.id == toneTwin.id })
+        }
+    }
+
+    @Test fun audioChainDeclinesWhenTooFewSoundDistinctDistractors() {
+        val t = HanziCard(1, "甲乙", "bù yì", "первый")
+        val h = HanziCard(2, "丙丁", "bù yì", "второй перевод")
+        val w2 = HanziCard(8, "今天", "jīntiān", "сегодня")
+        val pool = listOf(t, h, w2)
+        assertNull(sequentialPhraseSteps(listOf("甲乙", "今天"), listOf(t, w2), pool, Random(1), audio = true))
+        assertNotNull(sequentialPhraseSteps(listOf("甲乙", "今天"), listOf(t, w2), pool, Random(1), audio = false))
+    }
 }

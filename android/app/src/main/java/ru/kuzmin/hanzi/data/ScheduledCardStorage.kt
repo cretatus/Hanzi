@@ -130,7 +130,7 @@ internal fun HanziDatabase.writeScheduledCards(cards: Collection<ScheduledCard>)
                     scenarios = originalScenarios
                 }
                 scenarios = checkNotNull(scenarios).sync(card, card.totalErrors > (previous?.errors ?: 0),
-                    guidedAfterError = studyValue("guided-after-error") != "0")
+                    guidedAfterError = studyValue("guided-after-error") != "0", failedAt = now)
             }
             if (previous?.first == CardStatus.NEW.name && card.status == CardStatus.LEARNING) {
                 // A returned card can enter the stack again, but is not a

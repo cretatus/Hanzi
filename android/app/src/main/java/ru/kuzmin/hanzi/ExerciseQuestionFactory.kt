@@ -92,7 +92,7 @@ internal fun makeQuestion(
         ExerciseType.TRANSLATION_TO_PINYIN, ExerciseType.KEYBOARD_PINYIN -> { current -> current.pinyin }
         ExerciseType.AUDIO_TO_HANZI -> { current -> current.hanzi }
         ExerciseType.AUDIO_TO_TRANSLATION -> { current -> sense(current) }
-        ExerciseType.WRITE_HANZI -> { current -> current.hanzi }
+        ExerciseType.WRITE_HANZI, ExerciseType.SPEAK_HANZI -> { current -> current.hanzi }
         ExerciseType.WORD_MATCH -> { current -> current.translation }
         ExerciseType.WORD_PINYIN_MATCH -> { current -> current.pinyin }
         ExerciseType.WORD_ASSEMBLY, ExerciseType.HANZI_COMPONENTS -> { current -> current.hanzi }
@@ -107,7 +107,8 @@ internal fun makeQuestion(
     val optionCards = (listOf(card) + distractors).associateBy(answer)
     val options = completeWordAnswerOptions(correct, distractors.map(answer)) { emptySequence() }
     val question = when (type) {
-        ExerciseType.HANZI_TO_TRANSLATION, ExerciseType.HANZI_TO_PINYIN, ExerciseType.HANZI_TO_TONES, ExerciseType.HANZI_TO_TONE_GRID, ExerciseType.KEYBOARD_PINYIN -> card.hanzi
+        ExerciseType.HANZI_TO_TRANSLATION, ExerciseType.HANZI_TO_PINYIN, ExerciseType.HANZI_TO_TONES, ExerciseType.HANZI_TO_TONE_GRID,
+        ExerciseType.KEYBOARD_PINYIN, ExerciseType.SPEAK_HANZI -> card.hanzi
         ExerciseType.TRANSLATION_TO_HANZI, ExerciseType.TRANSLATION_TO_PINYIN, ExerciseType.KEYBOARD_HANZI -> sense(card)
         ExerciseType.PINYIN_TO_HANZI, ExerciseType.PINYIN_TO_TRANSLATION -> card.pinyin
         ExerciseType.AUDIO_TO_HANZI, ExerciseType.AUDIO_TO_TRANSLATION -> ""

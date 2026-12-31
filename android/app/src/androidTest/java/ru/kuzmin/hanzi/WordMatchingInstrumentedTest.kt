@@ -9,6 +9,77 @@ import ru.kuzmin.hanzi.training.*
 import java.security.MessageDigest
 
 class WordMatchingInstrumentedTest {
+    @Test fun chainStepsSettleWordDebtImmediatelyAndChainChipStatusReflectsIt() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            val set = db.createSet("Chain step debt ${System.nanoTime()}", "")
+            val a = db.addCard(set, "根据", "gēnjù", "согласно", "")
+            val b = db.addCard(set, "难免", "nánmiǎn", "неизбежно", "")
+            val config = SchedulerConfig(correctAnswersPerCycle = 5, reviewStartingCorrectAnswers = 3)
+            val scheduler = CardScheduler(config)
+            val now = System.currentTimeMillis()
+            fun put(id: Long, debts: List<ExerciseType>, score: Int) {
+                val s = db.getScheduledCardsByIds(listOf(id)).single()
+                db.saveScheduledCards(listOf(s.copy(status = CardStatus.LEARNING, cycleCorrect = score,
+                    difficultUntil = 0, exerciseDebts = debts)))
+            }
+
+            put(a, listOf(ExerciseType.SENTENCE_WRITING), 4)
+            val drawn = db.recordDrawnPhraseWord(a, emptyList(), 0, scheduler, config, now, emptySet()).first
+            assertFalse(ExerciseType.SENTENCE_WRITING in drawn.exerciseDebts)
+            assertEquals(CardStatus.REVIEW_WAITING, drawn.status)
+            assertEquals(PhraseWordStatus.LEARNED, chainBuiltWordStatus(drawn, now))
+            assertTrue(db.loadDebtScenarios().entries.none { it.cardId == a })
+
+            put(a, emptyList(), 3)
+            val hinted = db.recordDrawnPhraseWord(a, emptyList(), 1, scheduler, config, now, emptySet()).first
+            assertTrue(ExerciseType.SENTENCE_WRITING in hinted.exerciseDebts)
+            assertEquals(PhraseWordStatus.DEBT, chainBuiltWordStatus(hinted, now))
+
+            put(a, listOf(ExerciseType.HANZI_TO_TRANSLATION), 4)
+            val cleanChoice = db.recordPairWithCorrections(a, a, scheduler, now, allowLearned = true,
+                type = ExerciseType.SENTENCE_STEPS, closeStepDebt = true).first { it.cardId == a }
+            assertFalse(ExerciseType.HANZI_TO_TRANSLATION in cleanChoice.exerciseDebts)
+            assertEquals(CardStatus.REVIEW_WAITING, cleanChoice.status)
+            assertEquals(PhraseWordStatus.LEARNED, chainBuiltWordStatus(cleanChoice, now))
+
+            put(a, listOf(ExerciseType.HANZI_TO_TRANSLATION), 2)
+            db.recordPairWithCorrections(a, b, scheduler, now, type = ExerciseType.SENTENCE_STEPS)
+            val afterError = db.getScheduledCardsByIds(listOf(a)).single()
+            assertTrue(afterError.exerciseDebts.isNotEmpty())
+            assertEquals(PhraseWordStatus.DEBT, chainBuiltWordStatus(afterError, now))
+            val retried = db.recordPairWithCorrections(a, a, scheduler, now, allowLearned = true,
+                type = ExerciseType.SENTENCE_STEPS, closeStepDebt = false).first { it.cardId == a }
+            assertEquals(afterError.exerciseDebts, retried.exerciseDebts)
+            assertEquals(PhraseWordStatus.DEBT, chainBuiltWordStatus(retried, now))
+
+            put(a, emptyList(), 1)
+            assertEquals(PhraseWordStatus.LEARNING, chainBuiltWordStatus(db.getScheduledCardsByIds(listOf(a)).single(), now))
+        } finally { sql.endTransaction(); db.close() }
+    }
+    @Test fun recentMatchingCardsSurviveNewTrainingPlanAndExpireByExerciseCount() {
+        val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            db.saveStudyValue("cycle-phrase-matching-history", null)
+            db.recordPhraseMatchingHistory(ExerciseType.WORD_MATCH, listOf(11L, 12L, 13L))
+            db.clearTrainingPlan()
+            db.recordPhraseMatchingHistory(ExerciseType.WORD_PINYIN_MATCH, listOf(11L, 14L))
+            repeat(8) { db.recordPhraseMatchingHistory(ExerciseType.HANZI_TO_TRANSLATION) }
+
+            val recent = db.phraseMatchingHistory()
+            assertEquals(setOf(11L, 12L, 13L), recent.recentlyMatched(ExerciseType.WORD_MATCH))
+            assertEquals(setOf(11L, 14L), recent.recentlyMatched(ExerciseType.WORD_PINYIN_MATCH))
+
+            db.recordPhraseMatchingHistory(ExerciseType.SENTENCE_ORDER)
+            assertTrue(db.phraseMatchingHistory().recentlyMatched(ExerciseType.WORD_MATCH).isEmpty())
+            assertEquals(setOf(11L, 14L), db.phraseMatchingHistory().recentlyMatched(ExerciseType.WORD_PINYIN_MATCH))
+        } finally { sql.endTransaction(); db.close() }
+    }
+
     @Test fun correctMatchingDoesNotResumePostponedCardBeforeTimer() {
         val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
         val sql = db.writableDatabase

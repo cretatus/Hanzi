@@ -141,4 +141,49 @@ class SentenceSlotsUiInstrumentedTest {
         assertFalse(result.text.contains('|'))
         assertEquals("我喝想茶。",result.text)
     }
+
+    @Test fun phraseChipsShareSlotHeightRemoveByTapAndDoNotDuplicateAfterAnswer() {
+        val words=listOf("我","想","喝","茶")
+        val task=SentenceOrderTask(words,setOf(1,3),listOf("1|想","3|茶"),"我想喝茶")
+        val phrase=DictionaryPhrase(setId=1,textKey="phrase-chips",number=1,content="我想喝茶",
+            pinyin="",translation="Я хочу пить чай",construction="",linkedCardIds=listOf(1L))
+        val q=TrainingQuestion(HanziCard(1,"我想喝茶","wǒ xiǎng hē chá","Я хочу пить чай"),ExerciseType.SENTENCE_ORDER,
+            "Я хочу пить чай","我想喝茶",emptyList(),phrase=phrase,orderingTokens=task.tokens,
+            orderingAnswerSize=task.answerSize,sentenceOrderTask=task)
+        val display=PhraseWordDisplay(words,words.mapIndexed { i,w -> w to PhraseWordInfo("p",PhraseWordStatus.LEARNING,101L+i) }.toMap())
+        var state by mutableStateOf(SentenceSlots())
+        var checked by mutableStateOf<String?>(null)
+        var openedCard by mutableStateOf<Long?>(null)
+        rule.runOnUiThread { rule.activity.setContent { HanziTheme { Column {
+            SentenceAssemblyContent(q,state,checked,{ state=it },{},phraseWords=display,onCardInfo={ openedCard=it })
+            ExerciseAssemblyFooter(q,checked,state,{ state=it }) { answer -> checked=answer }
+        } } } }
+        val slotBounds=rule.onNodeWithTag("training.order.slot.1").fetchSemanticsNode().boundsInRoot
+        val poolBounds=rule.onNodeWithTag("training.order.token.1").fetchSemanticsNode().boundsInRoot
+        val fixedBounds=rule.onNodeWithTag("training.order.fixed.0").fetchSemanticsNode().boundsInRoot
+        assertEquals(slotBounds.height,poolBounds.height,2f)
+        assertEquals(slotBounds.height,fixedBounds.height,2f)
+        assertEquals(slotBounds.center.y,fixedBounds.center.y,2f)
+        rule.onAllNodesWithText("×").assertCountEquals(0)
+        rule.onNodeWithTag("training.order.token.1").performClick()
+        rule.runOnIdle { assertEquals("1|想",state.placed[1]) }
+        val placedBounds=rule.onNodeWithTag("training.order.slot.1").fetchSemanticsNode().boundsInRoot
+        val siblingSlotBounds=rule.onNodeWithTag("training.order.slot.3").fetchSemanticsNode().boundsInRoot
+        assertEquals(siblingSlotBounds.height,placedBounds.height,2f)
+        assertEquals(siblingSlotBounds.center.y,placedBounds.center.y,2f)
+        rule.onNodeWithTag("training.order.slot.1").performClick()
+        rule.runOnIdle { assertTrue(state.placed.isEmpty()) }
+        rule.onNodeWithTag("training.order.token.1").performClick()
+        rule.onNodeWithTag("training.order.token.3").performClick()
+        rule.onNodeWithTag("training.order.check").performClick()
+        rule.runOnIdle { assertNotNull(checked) }
+        rule.onAllNodesWithTag("training.order.token.1").assertCountEquals(0)
+        rule.onAllNodesWithTag("training.order.token.3").assertCountEquals(0)
+        rule.onAllNodesWithText("Заполните пропуски, нажимая на слова").assertCountEquals(0)
+        rule.onNodeWithTag("training.order.template.locked").assertExists()
+        rule.onNodeWithTag("training.order.fixed.0").performClick()
+        rule.runOnIdle { assertEquals(101L, openedCard) }
+        rule.onNodeWithTag("training.order.slot.1").performClick()
+        rule.runOnIdle { assertEquals(102L, openedCard); assertEquals("1|想", state.placed[1]) }
+    }
 }

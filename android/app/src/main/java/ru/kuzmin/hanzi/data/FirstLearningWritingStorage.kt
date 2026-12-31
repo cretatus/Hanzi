@@ -10,6 +10,8 @@ internal data class FirstLearningWriting(val hanzi: String, val pinyin: String, 
 
 internal fun HanziDatabase.learnedWordWritingEnabled(): Boolean = studyValue("learned-word-writing-enabled") != "0"
 
+internal fun HanziDatabase.clearFirstLearningWritingQueue() = saveStudyValue(KEY, null)
+
 internal fun HanziDatabase.firstLearningWritingQueue(): List<FirstLearningWriting> {
     if (!learnedWordWritingEnabled()) return emptyList()
     val array = JSONArray(studyValue(KEY) ?: "[]")

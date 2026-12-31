@@ -13,7 +13,7 @@ internal val exerciseReference = listOf(
     ExerciseReferenceGroup("Б. Тоны", listOf(ExerciseType.HANZI_TO_TONES, ExerciseType.HANZI_TO_TONE_GRID)),
     ExerciseReferenceGroup("В. Воспроизведение слова и графика", listOf(
         ExerciseType.WORD_ASSEMBLY, ExerciseType.HANZI_COMPONENTS, ExerciseType.WRITE_HANZI,
-        ExerciseType.KEYBOARD_HANZI, ExerciseType.KEYBOARD_PINYIN)),
+        ExerciseType.KEYBOARD_HANZI, ExerciseType.KEYBOARD_PINYIN, ExerciseType.SPEAK_HANZI)),
     ExerciseReferenceGroup("Г. Сопоставления", listOf(ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH)),
     ExerciseReferenceGroup("Д. Фразы", listOf(ExerciseType.SENTENCE_ORDER, ExerciseType.SENTENCE_STEPS,
         ExerciseType.SENTENCE_WRITING, ExerciseType.SENTENCE_TRANSLATION, ExerciseType.KEYBOARD_PHRASE)),

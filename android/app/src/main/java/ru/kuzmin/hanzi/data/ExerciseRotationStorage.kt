@@ -103,6 +103,13 @@ internal fun HanziDatabase.recordGuidedWritingCharacter(card: HanziCard, hanzi: 
     saveStudyValue("guided-writing:" + rotationAnchorKey(card), hanzi)
 }
 
+internal fun HanziDatabase.failedWritingCharacter(card: HanziCard): String? =
+    studyValue("failed-writing:" + rotationAnchorKey(card))
+
+internal fun HanziDatabase.recordFailedWritingCharacter(card: HanziCard, hanzi: String?) {
+    saveStudyValue("failed-writing:" + rotationAnchorKey(card), hanzi)
+}
+
 /** Record actual presentations without changing answer counters. Stable keys survive backup imports. */
 internal fun HanziDatabase.recordTrainingPresentation(cards: Collection<HanziCard>) {
     val now = consolidationNow()
