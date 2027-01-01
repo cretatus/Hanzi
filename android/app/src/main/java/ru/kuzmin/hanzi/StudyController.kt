@@ -351,7 +351,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
     private fun refill(before: Map<Long,ScheduledCard>) {
         val after = db.getScheduledCardsByIds(before.keys).associateBy { it.cardId }
         if(mode=="repair") matchingVariety.updateStreaks(after.values.associate { it.cardId to it.globalCorrectStreak })
-        val introduced = db.replenishLearningStackAfterAnswer(before,after,config,settings.firstLearningHskLevel,db.getLearningUserSetId(),set.id,System.currentTimeMillis())
+        val introduced = db.replenishLearningStackAfterAnswer(before,after,config,settings.firstLearningHskLevel,null,set.id,System.currentTimeMillis())
         if(introduced.isNotEmpty()) {
             pool=(pool+db.getCardsByIds(introduced.map { it.cardId })).distinctBy { it.id }
             if(mode=="repair") matchingVariety.seed(db.getMatchingLastSeen(introduced.map { it.cardId }),

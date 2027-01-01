@@ -72,6 +72,12 @@ class HanziDatabase(
             }
         }
     }
+
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.enableWriteAheadLogging()
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE card_sets (
@@ -2188,57 +2194,6 @@ class HanziDatabase(
         writableDatabase.insertWithOnConflict(
             "application_settings", null,
             valuesOf("key" to "ui_language", "value" to language.code),
-            SQLiteDatabase.CONFLICT_REPLACE,
-        )
-    }
-
-    /** One editable dictionary may be selected as the next-card priority source. */
-    fun getLearningUserSetId(): Long? {
-        val setId = readableDatabase.rawQuery("""
-        SELECT s.id
-        FROM application_settings a
-        JOIN card_sets s ON s.id = CAST(a.value AS INTEGER)
-        WHERE a.key = 'learning_user_set_id' AND s.is_read_only = 0 AND s.name != 'Extra'
-        """.trimIndent(), null).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null } ?: return null
-        val hasNewCards = readableDatabase.rawQuery("""
-            SELECT 1
-            FROM card_set_entries e
-            LEFT JOIN card_scheduler sch ON sch.card_id = e.card_id
-            WHERE e.set_id = ? AND (sch.card_id IS NULL OR (sch.status = 'NEW' AND sch.total_presentations = 0 AND sch.enqueued_at = 0 AND sch.learning_origin = 'NONE'))
-            LIMIT 1
-        """.trimIndent(), arrayOf(setId.toString())).use { it.moveToFirst() }
-        if (hasNewCards) return setId
-
-        // The priority has fulfilled its one purpose: every selected card is
-        // now in learning or waiting for review. Restore normal HSK intake.
-        writableDatabase.delete("application_settings", "key = 'learning_user_set_id'", null)
-        return null
-    }
-
-    fun setLearningUserSetId(setId: Long?) {
-        val db = writableDatabase
-        if (setId == null) {
-            db.delete("application_settings", "key = 'learning_user_set_id'", null)
-            return
-        }
-        val isEditable = db.rawQuery(
-            """
-            SELECT 1
-            FROM card_sets s
-            WHERE s.id = ? AND s.is_read_only = 0 AND s.name != 'Extra'
-              AND EXISTS (
-                  SELECT 1
-                  FROM card_set_entries e
-                  LEFT JOIN card_scheduler sch ON sch.card_id = e.card_id
-                  WHERE e.set_id = s.id AND (sch.card_id IS NULL OR (sch.status = 'NEW' AND sch.total_presentations = 0 AND sch.enqueued_at = 0 AND sch.learning_origin = 'NONE'))
-              )
-            """.trimIndent(),
-            arrayOf(setId.toString()),
-        ).use { it.moveToFirst() }
-        require(isEditable) { "Можно включить только пользовательский словарь с ещё не введёнными в обучение словами." }
-        db.insertWithOnConflict(
-            "application_settings", null,
-            valuesOf("key" to "learning_user_set_id", "value" to setId.toString()),
             SQLiteDatabase.CONFLICT_REPLACE,
         )
     }

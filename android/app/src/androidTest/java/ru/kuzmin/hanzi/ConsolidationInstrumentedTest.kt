@@ -21,7 +21,7 @@ class ConsolidationInstrumentedTest {
         try { block(db,clock,context) } finally { db.close();directory.deleteRecursively() }
     }
 
-    @Test fun sequentialWrongChoiceResetsBothWordsAndHalvesBothIntervals() = fixture { db,clock,_ ->
+    @Test fun sequentialWrongChoiceDecrementsBothWordsAndHalvesBothIntervals() = fixture { db,clock,_ ->
         val set = db.createSet("Sequential answers", "")
         val first = db.addCard(set,"看","kàn","смотреть","")
         val second = db.addCard(set,"听","tīng","слушать","")
@@ -31,8 +31,8 @@ class ConsolidationInstrumentedTest {
             ScheduledCard(second,CardStatus.LEARNING,cycleCorrect=2,reviewIntervalMillis=4*hour)))
         val result = db.recordWordMatchingPair(first,second,CardScheduler(),clock.nowMillis(),allowLearned=true,
             exerciseType=ExerciseType.SENTENCE_STEPS).associateBy { it.cardId }
-        assertEquals(0,result.getValue(first).cycleCorrect)
-        assertEquals(0,result.getValue(second).cycleCorrect)
+        assertEquals(2,result.getValue(first).cycleCorrect)
+        assertEquals(1,result.getValue(second).cycleCorrect)
         assertEquals(4*hour,result.getValue(first).reviewIntervalMillis)
         assertEquals(2*hour,result.getValue(second).reviewIntervalMillis)
     }
@@ -178,7 +178,7 @@ class ConsolidationInstrumentedTest {
         db.recordSentenceOrderAnswer(first, true, fullAssembly=false)
         assertEquals(initial.earned, db.cardMastery(card).earned)
         db.recordSentenceOrderAnswer(first, true, fullAssembly=true)
-        assertEquals(initial.earned, db.cardMastery(card).earned)
+        assertEquals(initial.earned + 1, db.cardMastery(card).earned)
         assertTrue(db.cardMastery(card).unfinishedPhraseIds.isEmpty())
         val strokes=loadWritingCharacters(context).single { it.hanzi=="木" }.strokes.size
         repeat(strokes) { db.recordWritingResult("木", strokes, true) }
@@ -281,7 +281,7 @@ class ConsolidationInstrumentedTest {
         db.close()
         val upgraded=HanziDatabase(context,clock)
         try {
-            assertEquals(58,upgraded.readableDatabase.version)
+            assertEquals(61,upgraded.readableDatabase.version)
             val saved=upgraded.getScheduledCardsByIds(listOf(first)).single()
             assertEquals(CardStatus.REVIEW_WAITING,saved.status)
             assertEquals(year,saved.reviewIntervalMillis);assertEquals(now+year,saved.nextReviewAt)
@@ -377,7 +377,7 @@ class ConsolidationInstrumentedTest {
         assertEquals(1,db.getDashboardStats().todayTimersExpired)
         val stats=db.getDashboardStats()
         val snapshot=db.exportProgressSnapshot()
-        assertEquals(28,JSONObject(snapshot).getInt("version"))
+        assertEquals(30,JSONObject(snapshot).getInt("version"))
         assertTrue(snapshot.length<200_000)
         db.importProgressSnapshot(snapshot)
         assertEquals(stats,db.getDashboardStats())
@@ -463,7 +463,7 @@ class ConsolidationInstrumentedTest {
         db.close()
         val upgraded=HanziDatabase(context,clock)
         try {
-            assertEquals(58,upgraded.readableDatabase.version)
+            assertEquals(61,upgraded.readableDatabase.version)
             val saved=upgraded.getScheduledCards(upgraded.getSets().single { it.name=="Migration fixture" }.id).single()
             assertEquals(after,saved)
         } finally { upgraded.close() }

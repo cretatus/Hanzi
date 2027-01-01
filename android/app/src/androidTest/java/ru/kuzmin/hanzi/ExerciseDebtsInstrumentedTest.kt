@@ -51,13 +51,21 @@ class ExerciseDebtsInstrumentedTest {
             assertEquals(debts+ExerciseType.HANZI_TO_TRANSLATION,failed.exerciseDebts)
             assertEquals(0,failed.cycleCorrect)
             assertTrue(db.recoverPendingCardFailure().isEmpty())
-            // A correct answer in a different session pays the debt before the threshold.
+            val debtPauseMillis = 10 * 60_000L
+            clock.advanceBy(debtPauseMillis - 1)
+            db.checkpointCardFailure(question,card.translation,1,CardAnswerMode.ORDINARY,SchedulerConfig(),clock.nowMillis())
+            val early = db.recoverPendingCardFailure().single()
+            assertEquals("Debt remains 1 ms before the pause ends", failed.exerciseDebts, early.exerciseDebts)
+            assertEquals(1,early.cycleCorrect)
+            assertTrue(db.recoverPendingCardFailure().isEmpty())
+
+            clock.advanceBy(1)
             db.checkpointCardFailure(question,card.translation,1,CardAnswerMode.ORDINARY,SchedulerConfig(),clock.nowMillis())
             db.close()
             db = HanziDatabase(context,clock)
             val repaired = db.recoverPendingCardFailure().single()
-            assertEquals(debts,repaired.exerciseDebts)
-            assertEquals(1,repaired.cycleCorrect)
+            assertEquals("Only the answered debt closes at the end of the pause", debts, repaired.exerciseDebts)
+            assertEquals(2,repaired.cycleCorrect)
             assertTrue(db.recoverPendingCardFailure().isEmpty())
         } finally {
             db.close()

@@ -194,9 +194,6 @@ internal fun sentenceOrderAnswerText(
     }
     append(separators.lastOrNull().orEmpty())
 }
-
-
-
 @Composable
 internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.TrainingClock) {
     // Owned by the app, not Home: navigating away must not discard scroll.
@@ -265,30 +262,27 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
         if (!progressExportInProgress) reloadSets()
         screen = Screen.HOME
     }
-    fun openTraining(settings: TrainingSettings) {
+    fun resetTrainingState(voluntary: Boolean = false) {
         db.clearTrainingPlan()
-        voluntaryReview = false
+        voluntaryReview = voluntary
         localTrainingSet = null
         localTrainingMode = LocalTrainingMode.WORDS
         localTrainingPhrases = emptyList()
         localPhraseKnownCards = PhraseVocabulary()
+    }
+    fun openTraining(settings: TrainingSettings) {
+        resetTrainingState()
         trainingCards = db.getTrainingCards(settings.firstLearningHskLevel, appLanguage.code, learningUserSetId)
         screen = Screen.TRAINING
     }
     fun openLocalTraining(set: CardSet, settings: TrainingSettings) {
-        db.clearTrainingPlan()
-        voluntaryReview = false
+        resetTrainingState()
         localTrainingSet = set
-        localTrainingMode = LocalTrainingMode.WORDS
-        localTrainingPhrases = emptyList()
-        localPhraseKnownCards = PhraseVocabulary()
         trainingCards = db.getLocalTrainingCards(set.id, appLanguage.code)
         screen = Screen.TRAINING
     }
     fun openPhraseTraining(set: CardSet, settings: TrainingSettings, newOnly: Boolean = false) {
-        db.clearTrainingPlan()
-        voluntaryReview = false
-        voluntaryReview = false
+        resetTrainingState()
         scope.launch {
             val prepared = withContext(Dispatchers.IO) {
                 // Choose one stable representative BEFORE applying New phrases thresholds:
@@ -331,15 +325,10 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
         }
     }
     fun openReview(set: CardSet? = null) {
-        db.clearTrainingPlan()
+        resetTrainingState(voluntary = true)
         val ids = db.getVoluntaryReviewCardIds(set?.id)
         val byId = db.getCardsByIds(ids, appLanguage.code).associateBy { it.id }
         trainingCards = ids.mapNotNull(byId::get)
-        localTrainingSet = null
-        localTrainingMode = LocalTrainingMode.WORDS
-        localTrainingPhrases = emptyList()
-        localPhraseKnownCards = PhraseVocabulary()
-        voluntaryReview = true
         if (trainingSettings == null) trainingSettings = TrainingSettings(0, 20)
         screen = Screen.TRAINING
     }
@@ -725,20 +714,6 @@ internal fun HanziApp(db: HanziDatabase, clock: ru.kuzmin.hanzi.training.Trainin
 
 
 
-
-internal fun formatReviewInterval(intervalMillis: Long): String = when {
-    intervalMillis <= 0 -> "ещё не запускался"
-    intervalMillis % (24L * 60 * 60 * 1000) == 0L -> "${intervalMillis / (24L * 60 * 60 * 1000)} дн."
-    intervalMillis % (60L * 60 * 1000) == 0L -> "${intervalMillis / (60L * 60 * 1000)} ч"
-    else -> "${intervalMillis / (60 * 1000)} мин."
-}
-
-internal fun formatReviewIntervalEnglish(intervalMillis: Long): String = when {
-    intervalMillis <= 0 -> "not started"
-    intervalMillis < 60L * 60 * 1000 -> "${intervalMillis / (60 * 1000)} min"
-    intervalMillis < 24L * 60 * 60 * 1000 -> "${intervalMillis / (60 * 60 * 1000)} h"
-    else -> "${intervalMillis / (24 * 60 * 60 * 1000)} d"
-}
 
 
 
