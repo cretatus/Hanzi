@@ -42,7 +42,7 @@ internal fun HanziDatabase.answerHistoryDetails(state: ScheduledCard?, context: 
         }
     }.toString()
 
-internal fun HanziDatabase.recentCardExercises(cardId: Long): List<CardExerciseHistoryItem> =
+private fun HanziDatabase.recentCardExerciseRows(cardId: Long) =
     readableDatabase.rawQuery("""
         WITH answers AS (
             SELECT id, exercise_type, is_correct, answer_details,
@@ -54,21 +54,44 @@ internal fun HanziDatabase.recentCardExercises(cardId: Long): List<CardExerciseH
         )
         SELECT answers.exercise_type, latest.correct, answers.answer_details
         FROM latest JOIN answers ON answers.id=latest.last_id ORDER BY latest.last_id DESC
-    """.trimIndent(), arrayOf(cardId.toString())).use { cursor ->
+    """.trimIndent(), arrayOf(cardId.toString()))
+
+internal fun HanziDatabase.recentMatchingTypesByCard(cardIds: Collection<Long>): Map<Long, Set<ExerciseType>> =
+    buildMap {
+        cardIds.distinct().forEach { cardId ->
+            val types = recentCardExerciseRows(cardId).use { cursor ->
+                buildSet {
+                    while (cursor.moveToNext()) {
+                        when (cursor.getString(0)) {
+                            ExerciseType.WORD_MATCH.name -> add(ExerciseType.WORD_MATCH)
+                            ExerciseType.WORD_PINYIN_MATCH.name -> add(ExerciseType.WORD_PINYIN_MATCH)
+                        }
+                    }
+                }
+            }
+            if (types.isNotEmpty()) put(cardId, types)
+        }
+    }
+
+internal fun HanziDatabase.recentCardExercises(cardId: Long): List<CardExerciseHistoryItem> =
+    recentCardExerciseRows(cardId).use { cursor ->
         buildList {
             while (cursor.moveToNext()) {
                 val details = runCatching { JSONObject(cursor.getString(2)) }.getOrNull()
-                add(CardExerciseHistoryItem(
-                    cursor.getString(0), cursor.getInt(1) != 0,
-                    details?.optInt("score", -1)?.takeIf { it >= 0 },
-                    details?.optInt("debt", -1)?.takeIf { it >= 0 },
-                    details?.exerciseProgressSnapshot(),
-                    details?.optString("phrase")?.takeIf(String::isNotBlank),
-                    details?.optString("dictionary")?.takeIf(String::isNotBlank),
-                ))
+                add(cardExerciseHistoryItem(cursor.getString(0), cursor.getInt(1) != 0, details))
             }
         }
     }
+
+private fun cardExerciseHistoryItem(type: String, correct: Boolean, details: JSONObject?) =
+    CardExerciseHistoryItem(
+        type, correct,
+        details?.optInt("score", -1)?.takeIf { it >= 0 },
+        details?.optInt("debt", -1)?.takeIf { it >= 0 },
+        details?.exerciseProgressSnapshot(),
+        details?.optString("phrase")?.takeIf(String::isNotBlank),
+        details?.optString("dictionary")?.takeIf(String::isNotBlank),
+    )
 
 internal fun JSONObject.exerciseProgressSnapshot(): ExerciseProgressSnapshot? {
     val unit = ExerciseProgressUnit.entries.firstOrNull { it.name == optString("unit") } ?: return null

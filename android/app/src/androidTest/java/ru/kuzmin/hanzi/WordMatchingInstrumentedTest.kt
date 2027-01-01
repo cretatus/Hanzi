@@ -59,24 +59,35 @@ class WordMatchingInstrumentedTest {
             assertEquals(PhraseWordStatus.LEARNING, chainBuiltWordStatus(db.getScheduledCardsByIds(listOf(a)).single(), now))
         } finally { sql.endTransaction(); db.close() }
     }
-    @Test fun recentMatchingCardsSurviveNewTrainingPlanAndExpireByExerciseCount() {
+    @Test fun recentMatchingExpiresByThatCardsExercisesAndSeparatesTypes() {
         val db = HanziDatabase(InstrumentationRegistry.getInstrumentation().targetContext)
         val sql = db.writableDatabase
         sql.beginTransaction()
         try {
-            db.saveStudyValue("cycle-phrase-matching-history", null)
-            db.recordPhraseMatchingHistory(ExerciseType.WORD_MATCH, listOf(11L, 12L, 13L))
+            val suffix = System.nanoTime()
+            val set = db.createSet("Per-card matching history $suffix", "")
+            val word = db.addCard(set, "砸", "zá $suffix", "ударить", "")
+            val other = db.addCard(set, "茶", "chá $suffix", "чай", "")
+            val ids = listOf(word, other)
+            val board = ExerciseHistoryContext(group = "translation-board")
+            db.recordAnswer(word, false, exerciseType = ExerciseType.WORD_MATCH.name, history = board)
+            db.recordAnswer(word, true, exerciseType = ExerciseType.WORD_MATCH.name, history = board)
             db.clearTrainingPlan()
-            db.recordPhraseMatchingHistory(ExerciseType.WORD_PINYIN_MATCH, listOf(11L, 14L))
-            repeat(8) { db.recordPhraseMatchingHistory(ExerciseType.HANZI_TO_TRANSLATION) }
+            repeat(12) { db.recordAnswer(other, true, exerciseType = ExerciseType.HANZI_TO_TRANSLATION.name) }
+            assertEquals(mapOf(word to setOf(ExerciseType.WORD_MATCH)), db.recentMatchingTypesByCard(ids))
+            assertEquals(1, db.recentCardExercises(word).size)
+            assertTrue(word in db.getStandaloneMatchingEligibleIds(ids, ExerciseType.WORD_PINYIN_MATCH))
 
-            val recent = db.phraseMatchingHistory()
-            assertEquals(setOf(11L, 12L, 13L), recent.recentlyMatched(ExerciseType.WORD_MATCH))
-            assertEquals(setOf(11L, 14L), recent.recentlyMatched(ExerciseType.WORD_PINYIN_MATCH))
-
-            db.recordPhraseMatchingHistory(ExerciseType.SENTENCE_ORDER)
-            assertTrue(db.phraseMatchingHistory().recentlyMatched(ExerciseType.WORD_MATCH).isEmpty())
-            assertEquals(setOf(11L, 14L), db.phraseMatchingHistory().recentlyMatched(ExerciseType.WORD_PINYIN_MATCH))
+            db.recordAnswer(word, true, exerciseType = ExerciseType.WORD_PINYIN_MATCH.name)
+            assertTrue(word in db.getStandaloneMatchingEligibleIds(ids, ExerciseType.WORD_MATCH))
+            repeat(8) { db.recordAnswer(word, true, exerciseType = ExerciseType.HANZI_TO_TRANSLATION.name) }
+            db.recordAnswer(word, false, exerciseType = "CHOICE_CONFUSION")
+            assertEquals(setOf(ExerciseType.WORD_MATCH, ExerciseType.WORD_PINYIN_MATCH), db.recentMatchingTypesByCard(ids)[word])
+            db.recordAnswer(word, true, exerciseType = ExerciseType.SENTENCE_ORDER.name)
+            assertEquals(mapOf(word to setOf(ExerciseType.WORD_PINYIN_MATCH)), db.recentMatchingTypesByCard(ids))
+            assertEquals(10, db.recentCardExercises(word).size)
+            db.recordAnswer(word, true, exerciseType = ExerciseType.HANZI_TO_PINYIN.name)
+            assertTrue(db.recentMatchingTypesByCard(ids).isEmpty())
         } finally { sql.endTransaction(); db.close() }
     }
 

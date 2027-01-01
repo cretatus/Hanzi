@@ -111,11 +111,14 @@ class SentenceOrderTemplateUiInstrumentedTest {
                 if(rule.onAllNodesWithTag("sentence.steps.option.${cards.first().id}").fetchSemanticsNodes().isEmpty()) return
                 cards.forEachIndexed { index,card ->
                     rule.onNodeWithTag("sentence.steps.option.${card.id}").performClick()
-                    rule.waitUntil(20_000) { rule.onAllNodesWithTag("sentence.steps.next").fetchSemanticsNodes().isNotEmpty() }
-                    rule.onNodeWithTag("sentence.steps.next").performClick()
                     if(index<cards.lastIndex) {
+                        rule.waitUntil(20_000) { rule.onAllNodesWithTag("sentence.steps.next").fetchSemanticsNodes().isNotEmpty() }
+                        rule.onNodeWithTag("sentence.steps.next").performClick()
                         rule.waitUntil(20_000) { rule.onAllNodesWithTag("sentence.steps.option.${cards[index+1].id}").fetchSemanticsNodes().isNotEmpty() }
                     }
+                }
+                rule.waitUntil(20_000) {
+                    rule.onAllNodes(hasTestTag("training.next") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
                 }
                 rule.onNodeWithTag("training.next").performClick()
                 rule.waitUntil(20_000) {

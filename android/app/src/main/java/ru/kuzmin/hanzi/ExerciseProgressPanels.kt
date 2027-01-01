@@ -9,14 +9,23 @@ import ru.kuzmin.hanzi.training.*
 internal data class HeaderAnswer(val question: TrainingQuestion,val selected: String,val credit: Int=1,
     val phraseOnly: Boolean=false,val voluntary: Boolean=false,
     val mode: CardAnswerMode = if(voluntary) CardAnswerMode.VOLUNTARY else CardAnswerMode.ORDINARY,
-    val phraseCorrection: Boolean = false, val hintedWords: Set<String> = emptySet()) {
+    val phraseCorrection: Boolean = false, val hintedWords: Set<String> = emptySet(),
+    val committed: Boolean = false) {
     val correct get()=selected==question.correctAnswer
+
+    fun masteryPreview() = MasteryPreview(question.type, correct, question.phrase?.id,
+        question.sentenceOrderTask?.isFullAssembly == true, question.writingHanzi, credit)
 }
+
+internal data class TrainingCardInfo(
+    val details: CardLearningDetails,
+    val exercises: List<CardExerciseHistoryItem>,
+)
 
 /** Read-only projection. Header rendering never enrols words or records an answer. */
 internal fun HanziDatabase.headerAnswerStates(answer: HeaderAnswer?,config: SchedulerConfig,now: Long,
     anchor: ScheduledCard?=null): Pair<Map<Long,ScheduledCard>,Map<Long,ScheduledCard>> {
-    if(answer==null) return emptyMap<Long,ScheduledCard>() to emptyMap()
+    if(answer==null || answer.committed) return emptyMap<Long,ScheduledCard>() to emptyMap()
     val q=answer.question
     val ids=if(answer.correct && q.phrase!=null) {
         if(q.type==ExerciseType.SENTENCE_ORDER || q.type==ExerciseType.KEYBOARD_PHRASE) getSentenceOrderCreditedCardIds(q.phrase.id,checkNotNull(q.sentenceOrderTask).missingWords)
@@ -75,8 +84,7 @@ internal fun rememberCardProgressPanel(db: HanziDatabase,question: TrainingQuest
         value=withContext(Dispatchers.IO) {
             val card=question.card
             val base=db.getScheduledCardsByIds(listOf(card.id)).firstOrNull() ?: ScheduledCard(card.id)
-            val preview=answer?.let { MasteryPreview(question.type,it.correct,question.phrase?.id,
-                question.sentenceOrderTask?.isFullAssembly==true,question.writingHanzi,it.credit) }
+            val preview=answer?.takeUnless { it.committed }?.masteryPreview()
             val mastery=if(preview==null) db.cachedCardMastery(card.id) else db.cardMastery(card.id,preview=preview)
             val prepared=base.copy(practicePending=!mastery.complete,masteryComplete=mastery.complete)
             val after=db.headerAnswerStates(answer,config,now,prepared).second[card.id] ?: base
@@ -117,7 +125,7 @@ internal fun rememberDailyProgressPanel(db: HanziDatabase,revision: Any?,now: Lo
             var progress=db.getDailyWordProgress(now)
             var pending=db.getTodayPendingReviewIds(now)
             progress=progress.copy(expired=progress.expired+db.getTodayEarlyReviewReturnIds(now))
-            if(answer != null) {
+            if(answer != null && !answer.committed) {
                 val (before,baseAfter)=db.headerAnswerStates(answer,config,now)
                 pending=pendingReviewsAfterAnswer(pending,baseAfter,now,StatisticsPeriods(now).tomorrowStart)
                 if (!answer.correct) progress=progress.withReviewReturns(before,baseAfter,now)
@@ -177,7 +185,7 @@ internal fun rememberPhraseSeriesPanel(db: HanziDatabase,wordIds: Map<Long,List<
                 val states=db.getScheduledCardsByIds(wordIds.values.flatten().distinct()).associateBy { it.cardId }+
                     db.headerAnswerStates(answer,config,now).second
                 val full=db.getFullAssemblyPhraseIds().toMutableSet()
-                answer?.takeIf { it.question.type==ExerciseType.SENTENCE_ORDER }?.let {
+                answer?.takeIf { !it.committed && it.question.type==ExerciseType.SENTENCE_ORDER }?.let {
                     it.question.phrase?.id?.let { id ->
                         if(!it.correct) full.remove(id) else if(it.question.sentenceOrderTask?.isFullAssembly==true) full.add(id)
                     }
@@ -203,15 +211,19 @@ internal fun rememberPhraseStatusPanel(db: HanziDatabase,q: TrainingQuestion,rev
                 val words=q.sentenceOrderTask.words.size
                 if (q.type == ExerciseType.KEYBOARD_PHRASE) {
                     val used = q.sentenceOrderTask.answerSize
-                    val next = answer?.let { nextKeyboardGapCount(used,words,it.correct) } ?: used
+                    val next = when {
+                        answer?.committed == true -> db.getKeyboardPhraseLevels()[phrase.id] ?: used
+                        answer != null -> nextKeyboardGapCount(used,words,answer.correct)
+                        else -> used
+                    }
                     return@withContext ProgressPanel("$next/$words", "Ввод пропущенных слов",
                         "Пропусков в текущем упражнении: $used\nПропусков в следующем: $next\nВсего слов: $words")
                 }
                 val base=db.getSentenceOrderLevels()[phrase.id] ?: 0
-                val level=if(answer==null) base else sentenceOrderLevelAfterAnswer(q.sentenceOrderTask.difficultyLevel,words,
+                val level=if(answer==null || answer.committed) base else sentenceOrderLevelAfterAnswer(q.sentenceOrderTask.difficultyLevel,words,
                     answer.correct,if(answer.correct) (db.getSentenceOrderStreaks()[phrase.id] ?: 0)+1 else 0)
                 var full=phrase.id in db.getFullAssemblyPhraseIds()
-                answer?.let { if(!it.correct) full=false else if(q.sentenceOrderTask.isFullAssembly) full=true }
+                answer?.takeUnless { it.committed }?.let { if(!it.correct) full=false else if(q.sentenceOrderTask.isFullAssembly) full=true }
                 val u=phraseHeaderProgress(level,words,full)
                 ProgressPanel("$u/$words","Прогресс фразы",
                     "${phrase.content}\n${phrase.translation}\n\nШкала освоения: $u / $words\n"+

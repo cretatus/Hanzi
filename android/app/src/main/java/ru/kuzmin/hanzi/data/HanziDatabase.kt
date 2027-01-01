@@ -2857,8 +2857,7 @@ class HanziDatabase(
                 }
                 if (row.optString("key") == DEBT_SCENARIO_SETTINGS_KEY)
                     row.put("value",remapDebtScenarios(row.getString("value"),::mapCardId))
-                if (row.optString("key") == PHRASE_MATCHING_HISTORY_SETTINGS_KEY)
-                    row.put("value", remapPhraseMatchingHistory(row.getString("value"), ::mapCardId))
+                if (row.optString("key") == "study:cycle-phrase-matching-history") return@insertRows null
                 if (row.optString("key") == DEFERRED_DRILL_KEY) {
                     val queue = parseDeferredDrillQueue(row.getString("value"))
                     fun remap(items: List<ru.kuzmin.hanzi.training.DeferredDrillItem>) = items.mapNotNull { item ->
@@ -3312,9 +3311,11 @@ class HanziDatabase(
         } finally { sql.endTransaction() }
     }
 
-    /** The latest real answer, not the latest successful answer or a scheduler counter. */
-    fun getStandaloneMatchingEligibleIds(cardIds: Collection<Long>): Set<Long> =
-        getLatestNonMatchingAnswerIds(cardIds, requireCorrect = true)
+    /** A correct latest answer in the other matching mode is also eligible. */
+    fun getStandaloneMatchingEligibleIds(
+        cardIds: Collection<Long>,
+        type: ExerciseType = ExerciseType.WORD_MATCH,
+    ): Set<Long> = getLatestNonMatchingAnswerIds(cardIds, requireCorrect = true, matchingType = type)
 
     /** Phrase fillers prefer another exercise regardless of whether its last answer was correct. */
     fun getPhraseMatchingPreferredIds(cardIds: Collection<Long>): Set<Long> =
@@ -3334,7 +3335,11 @@ class HanziDatabase(
             }
         }.toSet()
 
-    private fun getLatestNonMatchingAnswerIds(cardIds: Collection<Long>, requireCorrect: Boolean): Set<Long> = cardIds.distinct().chunked(900)
+    private fun getLatestNonMatchingAnswerIds(
+        cardIds: Collection<Long>,
+        requireCorrect: Boolean,
+        matchingType: ExerciseType? = null,
+    ): Set<Long> = cardIds.distinct().chunked(900)
         .flatMap { ids ->
             readableDatabase.rawQuery("""
                 SELECT a.card_id FROM training_answers a
@@ -3342,7 +3347,7 @@ class HanziDatabase(
                       WHERE card_id IN (${ids.joinToString(",") { "?" }}) GROUP BY card_id) last_answer
                     ON a.id = last_answer.last_id
                 WHERE ${if (requireCorrect) "a.is_correct = 1 AND" else ""}
-                    a.exercise_type NOT IN ('WORD_MATCH', 'WORD_PINYIN_MATCH', '')
+                    a.exercise_type NOT IN (${matchingType?.let { "'${it.name}', ''" } ?: "'WORD_MATCH', 'WORD_PINYIN_MATCH', ''"})
             """.trimIndent(), ids.map(Long::toString).toTypedArray()).use { cursor ->
                 buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) }
             }

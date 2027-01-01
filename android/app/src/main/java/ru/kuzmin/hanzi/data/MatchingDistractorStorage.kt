@@ -56,9 +56,15 @@ internal fun HanziDatabase.addMatchingDistractors(board: WordMatchingBoard, card
     val queued=matchingReviewCards(introduced.map { it.id },consolidationNow(),language=language)
     val eligibleDecoyIds = schedules.values.filter { it.status == CardStatus.LEARNING && it.cycleCorrect < 5 && it.difficultUntil == 0L }
         .map { it.cardId }
-    val decoys = matchingSelectionCards((getCardsByIds(eligibleDecoyIds,language) + queued).distinctBy { it.id }.shuffled(),pinyinMode)
+    val type = if (pinyinMode) ExerciseType.WORD_PINYIN_MATCH else ExerciseType.WORD_MATCH
+    val recent = recentMatchingTypesByCard(board.wordOrder + introduced.map { it.id } + eligibleDecoyIds + queued.map { it.id })
+    fun fresh(id: Long) = type !in recent[id].orEmpty()
+    if (board.wordOrder.any { !fresh(it) }) return board
+    val decoys = matchingSelectionCards((getCardsByIds(eligibleDecoyIds,language) + queued)
+        .distinctBy { it.id }.filter { fresh(it.id) }.shuffled(),pinyinMode)
     fun build(pool: List<HanziCard>): WordMatchingBoard? {
-        val choices=matchingSelectionCards(pool.distinctBy { it.id }.filter { it.id !in paused || it.id in board.wordOrder },pinyinMode)
+        val choices=matchingSelectionCards(pool.distinctBy { it.id }
+            .filter { fresh(it.id) && (it.id !in paused || it.id in board.wordOrder) },pinyinMode)
         val base=fillWordMatchingBoard(board,choices,pairCount=targetCount) ?: return null
         val trueCards=choices.filter { it.id in base.wordOrder }
         return base.withDistractors(trueCards+decoys,requested).takeIf { it.leftOrder.size==WORD_MATCHING_PAIR_COUNT && it.distractorCount==requested }

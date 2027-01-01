@@ -110,6 +110,7 @@ internal fun ComponentStudy(db: HanziDatabase,set: CardSet,onBack: () -> Unit) {
         else -> true
     } } }
     val entry = if(kind==null) focused else trainingCharacters.getOrNull(index)?.let(data::get)
+    val answerCorrect = selected != null && selected == if (kind == "assemble") entry?.hanzi else "correct"
     val choice = remember(entry,kind,version) {
         if(entry==null) null else {
             val correct = if(kind=="component") entry.leaves.randomOrNull().orEmpty() else entry.radical
@@ -156,12 +157,12 @@ internal fun ComponentStudy(db: HanziDatabase,set: CardSet,onBack: () -> Unit) {
                         ExerciseType.HANZI_COMPONENTS,prompt,entry.hanzi,emptyList(),
                         orderingTokens=task.tokens,orderingAnswerSize=task.answerSize,sentenceOrderTask=task) }
                     SentenceAssemblyContent(question,slots,selected,{ slots=it },{},vocabulary)
-                    if(selected==null) Button(onClick={ selected=if(task.isCorrect(slots.chosen)) "correct" else "wrong" },enabled=slots.chosen.size==task.answerSize) { Text("Проверить") }
+                    if(selected==null) Button(onClick={ selected=if(task.isCorrect(slots.chosen)) question.correctAnswer else "wrong" },enabled=slots.chosen.size==task.answerSize) { Text("Проверить") }
                 } else if(choice!=null) choice.second.forEach { value ->
                     OutlinedButton(onClick={ selected=if(value==choice.first) "correct" else "wrong" },enabled=selected==null,modifier=Modifier.fillMaxWidth()) { Text(value,fontSize=30.sp) }
                 }
                 if(selected!=null) {
-                    Text(if(selected=="correct") "Верно" else "Неверно. Ключ: ${entry.radical}; структура: ${entry.decomposition}")
+                    Text(if(answerCorrect) "Верно" else "Неверно. Ключ: ${entry.radical}; структура: ${entry.decomposition}")
                 }
             }
             }
@@ -169,11 +170,10 @@ internal fun ComponentStudy(db: HanziDatabase,set: CardSet,onBack: () -> Unit) {
                     Button(onClick={
                         if(saving) return@Button
                         saving=true
-                        val correct=selected=="correct"
                         scope.launch {
                             try {
-                                withContext(Dispatchers.IO) { db.recordStudyUnit("component:${entry.hanzi}",correct) }
-                                if(correct) index++
+                                withContext(Dispatchers.IO) { db.recordStudyUnit("component:${entry.hanzi}",answerCorrect) }
+                                if(answerCorrect) index++
                                 selected=null; slots=SentenceSlots(); version++
                                 if(index>=trainingCharacters.size) { kind=null; index=0; focused=null }
                             } catch(e: Exception) { error=e.message }

@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
@@ -280,7 +281,7 @@ internal fun WritingAnswerField(
         if (matchesExpectedStroke(points, stroke, canvasSize)) {
             lines = lines + listOf(points)
             if (lines.size == targetMedians.size) {
-                if (phraseWriting || tracingOnly == true) {
+                if (tracingOnly == true) {
                     completed = true
                     onCompleted(-1)
                 } else if (!guidedVerification) {
@@ -354,7 +355,7 @@ internal fun WritingAnswerField(
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Box(
                 Modifier.fillMaxWidth().height(if (phraseWriting) 235.dp else 290.dp).padding(10.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(14.dp)).testTag("writing.canvas")
                     .onSizeChanged { canvasSize = it }
                     .pointerInput(character.hanzi, guidedMode, guidedVerification, completed, lines.size, failedStroke, phraseWriting) {
                         detectDragGestures(

@@ -133,7 +133,7 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
             if(type==null) { session=session.copy(program=session.program.rootCorrect(),typeStep=0); return@repeat }
             if(type.isWordMatching()) {
                 if(session.board==null) {
-                    val eligible = matchingEligible(if(mode=="family") pool.filter { it.hanzi.contains(family) } else pool)
+                    val eligible = matchingEligible(if(mode=="family") pool.filter { it.hanzi.contains(family) } else pool, type)
                     if (eligible.none { it.id == card.id }) {
                         session=if(mode=="repair") session.copy(program=session.program.success(),rotatePending=true)
                             else session.copy(typeStep=session.typeStep+1)
@@ -195,10 +195,12 @@ internal class StudyController(val db: HanziDatabase, context: Context, val set:
     }
     fun boardCards(): List<HanziCard> = db.getCardsByIds(session.board?.displayIds.orEmpty())
     fun boardPinyin(): Boolean = session.boardType==ExerciseType.WORD_PINYIN_MATCH
-    private fun matchingEligible(cards: List<HanziCard>): List<HanziCard> {
+    private fun matchingEligible(cards: List<HanziCard>, type: ExerciseType = ExerciseType.WORD_MATCH): List<HanziCard> {
         val counts = matchingCycleCorrectCounts(db.getScheduledCardsByIds(cards.map { it.id }),
             settings.wordCorrectAnswersRequired, System.currentTimeMillis(), settings.reviewStartingCorrectAnswers)
-        return cards.filter { (counts[it.id] ?: 0) < 5 }
+        val candidates = cards.filter { (counts[it.id] ?: 0) < 5 }
+        val recent = db.recentMatchingTypesByCard(candidates.map { it.id })
+        return candidates.filter { type !in recent[it.id].orEmpty() }
     }
     private fun matchingFillers(): List<HanziCard> {
         if(mode!="repair") return matchingEligible(pool)

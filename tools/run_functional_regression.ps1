@@ -15,7 +15,7 @@ $scenarios = @(
     'PhraseImportUiInstrumentedTest#userCanCopyPromptPastePreparedPhrasesAndImport'
     'ReviewSettingsUiInstrumentedTest#reviewStartsAtThreeAndSliderFollowsTheWordThreshold'
     'StudyShareUiInstrumentedTest#applySavesShareReturnsHomeAndReopeningShowsSavedValue'
-    'ExerciseHeaderUiInstrumentedTest#dailySeriesUpdatesImmediatelyAfterCorrectAnswerBeforeNext'
+    'ExerciseHeaderUiInstrumentedTest#checkedAnswersPersistBeforeNextAndNextDoesNotCreditAgain'
     'ExerciseHeaderUiInstrumentedTest#cardStatusShowsExerciseResultsStrokesAndExpandableLinkedPhrases'
     'ExerciseHeaderUiInstrumentedTest#compactHeaderFitsWithFourControlsAndLivePanelDetails'
     'SentenceSlotsUiInstrumentedTest#slotsToggleReleaseTokensAndUndoLastInsertionWithoutChangingEarlierPositions'

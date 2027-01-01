@@ -2,3 +2,4 @@ Make Me a Hanzi dictionary.txt metadata: https://github.com/skishore/makemeahanz
 Data licence: LGPL-3.0-or-later; see licenses/Make-Me-a-Hanzi-COPYING.txt and Make-Me-a-Hanzi-LGPL.txt.
 Transform: tools/build_hanzi_components.py retains character, radical, decomposition, definition and pinyin.
 No stroke graphics are included in this resource. Upstream dictionary SHA-256: 744bb05d5b0742e9ee35c37791f94d56a173349b3367569e7ca11e510364d203
+Supplement to hanzi_component_meanings_ru.json: Russian glosses translated from the corresponding Make Me a Hanzi definitions (LGPL-3.0-or-later). Argos Translate en→ru 1.9 was used for draft translations. Descriptions of components without definitions use their decomposition or examples from the same data. The Unicode CJK Radicals Supplement chart was consulted for radical forms: https://www.unicode.org/charts/nameslist/n_2E80.html

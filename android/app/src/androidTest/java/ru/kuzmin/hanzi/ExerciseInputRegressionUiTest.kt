@@ -22,6 +22,65 @@ import ru.kuzmin.hanzi.training.makeWordAssemblyTask
 
 /** Input forms are the same composables used by ordinary and educational practice. */
 class ExerciseInputRegressionUiTest {
+    @Test fun phraseWritingTracesThenAllowsCanvasDrawAndRepeatsOnError() {
+        val character = WritingCharacter("二",
+            listOf("M 150 760 L 874 760", "M 150 500 L 874 500"),
+            listOf(listOf(150f, 331f, 512f, 693f, 874f).map { androidx.compose.ui.geometry.Offset(it, 760f) },
+                listOf(150f, 331f, 512f, 693f, 874f).map { androidx.compose.ui.geometry.Offset(it, 500f) }))
+        val credits = mutableListOf<Int>()
+        val gen = mutableIntStateOf(0)
+        rule.setContent { MaterialTheme { Column {
+            key(gen.intValue) {
+                WritingAnswerField(character, character.strokes.size, phraseWriting = true,
+                    onCompleted = { credits.add(it) })
+            }
+        } } }
+
+        fun canvasSize() = rule.onNodeWithTag("writing.canvas").fetchSemanticsNode().size
+        fun canvasStroke(points: List<androidx.compose.ui.geometry.Offset>) {
+            val cs = canvasSize()
+            rule.onNodeWithTag("writing.canvas").performTouchInput {
+                val mapped = points.map { androidx.compose.ui.geometry.Offset(
+                    it.x / 1024f * cs.width, (900f - it.y) / 1024f * cs.height) }
+                down(mapped.first())
+                mapped.drop(1).forEach { p -> moveTo(p) }
+                up()
+            }
+        }
+        fun wrongStroke() {
+            val cs = canvasSize()
+            rule.onNodeWithTag("writing.canvas").performTouchInput {
+                val a = androidx.compose.ui.geometry.Offset(cs.width * 0.1f, cs.height * 0.92f)
+                val b = androidx.compose.ui.geometry.Offset(cs.width * 0.9f, cs.height * 0.92f)
+                down(a); moveTo(androidx.compose.ui.geometry.Offset((a.x + b.x) / 2, a.y)); moveTo(b); up()
+            }
+        }
+        fun traceAll() {
+            character.medians.forEach { canvasStroke(it) }
+        }
+
+        repeat(3) { attempt ->
+            wrongStroke()
+            if (attempt < 2) rule.onNodeWithText("Снова").performClick()
+        }
+        rule.onNodeWithText("Подсказка: обведите иероглиф по трафарету.").assertExists()
+        traceAll()
+        assertEquals(emptyList<Int>(), credits)
+        rule.onNodeWithText("Напишите иероглиф самостоятельно. После каждой черты появится образец.").assertExists()
+
+        wrongStroke()
+        assertEquals(emptyList<Int>(), credits)
+        rule.onNodeWithText("Подсказка: обведите иероглиф по трафарету.").assertExists()
+
+        traceAll()
+        assertEquals(emptyList<Int>(), credits)
+        character.medians.forEach { canvasStroke(it) }
+        assertEquals(listOf(-1), credits)
+
+        rule.runOnUiThread { credits.clear(); gen.intValue++ }
+        character.medians.forEach { canvasStroke(it) }
+        assertEquals(listOf(1), credits)
+    }
     @Test fun keyboardPhraseAfterCheckShowsOnlyAnswerLine() {
         val task = SentenceOrderTask(listOf("到", "学"), setOf(0), listOf("0|到"), "到学")
         val phrase = DictionaryPhrase(setId = 1, textKey = "kb-ui", number = 1, content = "到学",
@@ -135,22 +194,27 @@ class ExerciseInputRegressionUiTest {
         val vocabulary = listOf(HanziCard(3,"日","rì","солнце"),HanziCard(4,"木","mù","дерево"))
         rule.setContent { MaterialTheme { Column(Modifier.fillMaxSize()) {
             var slots by remember { mutableStateOf(SentenceSlots()) }
-            ExerciseAnswerBody(question,null,slots,{ slots=it },{},{},false,componentVocabulary=vocabulary)
+            var checked by remember { mutableStateOf<String?>(null) }
+            ExerciseAnswerBody(question,checked,slots,{ slots=it },{ checked=it },{},false,componentVocabulary=vocabulary)
+            ExerciseAssemblyFooter(question,checked,slots,{ slots=it }) { checked=it }
         } } }
         rule.onNodeWithTag("training.question").assertTextEquals("светлый")
         rule.onNodeWithTag("training.component.pinyin").assertTextEquals("míng")
         rule.onNodeWithTag("training.component.word").assertTextEquals("＿")
         rule.onNodeWithText("明").assertDoesNotExist()
         rule.onNodeWithTag("training.order.token.0").performScrollTo().performClick()
-        rule.onNodeWithTag("training.component.hint").performScrollTo()
-        rule.onNodeWithText("rì").assertExists()
-        rule.onNodeWithText("солнце",substring=true).assertExists()
+        val hintTag = hasTestTag("training.component.hint")
+        val hint = hintTag or hasAnyAncestor(hintTag)
+        val sun = hint and hasText("солнце", substring = true)
+        val tree = hint and hasText("дерево", substring = true)
+        val moon = hint and hasText("луна", substring = true)
+        rule.onNode(sun, useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("training.order.token.x0").performScrollTo().performClick()
-        rule.onNodeWithTag("training.component.hint").performScrollTo()
-        rule.onNodeWithText("mù").assertExists()
-        rule.onNodeWithText("дерево",substring=true).assertExists()
-        rule.onNodeWithTag("training.order.slot.0").performScrollTo().performClick()
-        rule.onNodeWithTag("training.component.hint").performScrollTo()
-        rule.onNodeWithText("rì").assertExists()
+        rule.onNode(tree, useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("training.order.check").performClick()
+        rule.onNodeWithTag("training.component.correctKeys").assertTextContains("日 月", substring = true)
+        rule.onNode(sun, useUnmergedTree = true).assertExists()
+        rule.onNode(moon, useUnmergedTree = true).assertExists()
+        rule.onNode(tree, useUnmergedTree = true).assertDoesNotExist()
     }
 }

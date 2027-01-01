@@ -11,7 +11,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.kuzmin.hanzi.data.*
@@ -97,9 +99,9 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
         selected=label; credit=writingCredit; savingAnswer=true; error=null
         val chosen = slots.chosen
         c.selectedLabel=label
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                withContext(Dispatchers.IO) { c.commit(label==q.correctAnswer,chosen,writingCredit) }
+                withContext(NonCancellable + Dispatchers.IO) { c.commit(label==q.correctAnswer,chosen,writingCredit) }
                 snapshot=c.session
                 answerSaved=true
             } catch(e: Exception) { error="Ответ не сохранён: ${e.message}" }
@@ -170,10 +172,11 @@ internal fun StudyScreen(db: HanziDatabase, set: CardSet, settings: TrainingSett
                     db, SystemTrainingClock, onBack, {}, matchWordsAfterPhrase = false, wordExercisesAfterMatching = false,
                     wordDrillIds = listOf(debtId), hanziFontMode = settings.hanziFontMode, correctionExerciseType = debtType,
                     correctionSeriesProgress = { _, _ -> snapshot?.let(::studySeries) ?: EmptyStatusPanel },
-                    onCorrectionAnswer = { answer, correct, _ ->
+                    saveCorrectionAnswer = { answer, correct, _ ->
                         val now = System.currentTimeMillis()
                         db.recordPostMatchDebtAnswer(answer, correct, scheduler, now)
-                        continueAfterLearnedWriting { nextDebt() }
+                        val continueSeries: () -> Unit = { continueAfterLearnedWriting { nextDebt() } }
+                        continueSeries
                     })
             }
         }

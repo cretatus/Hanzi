@@ -35,23 +35,40 @@ internal class ChineseSpeechSession {
     var pending by mutableStateOf(false)
         private set
     private var activeId: String? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var watchdog: Runnable? = null
 
     fun speak(text: String, warmup: Boolean): Boolean {
         val current = engine ?: return false
         val id = "hanzi-${System.nanoTime()}"
+        watchdog?.let { mainHandler.removeCallbacks(it) }
         activeId = id
         pending = true
-        return speakChinese(current,text,warmup,id).also { if(!it) finish(id) }
+        val started = speakChinese(current,text,warmup,id)
+        if (!started) {
+            finish(id)
+            return false
+        }
+        val guard = Runnable { finish(id) }
+        watchdog = guard
+        mainHandler.postDelayed(guard, (5000L + text.codePointCount(0, text.length) * 400L).coerceAtMost(45_000L))
+        return true
     }
 
     internal fun finish(id: String) {
-        if(id == activeId || id == "warmup-$activeId" && activeId != null) {
+        if(id == activeId) {
+            watchdog?.let { mainHandler.removeCallbacks(it) }
+            watchdog = null
             activeId = null
             pending = false
         }
     }
 
-    internal fun dispose() { activeId=null; pending=false; engine=null }
+    internal fun dispose() {
+        watchdog?.let { mainHandler.removeCallbacks(it) }
+        watchdog = null
+        activeId=null; pending=false; engine=null
+    }
 }
 
 @Composable
@@ -79,7 +96,13 @@ internal fun rememberChineseSpeech(): ChineseSpeechSession {
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                if(utteranceId!=null) main.post { if(!disposed) voice.finish(utteranceId) }
+                if(utteranceId!=null && !utteranceId.startsWith("warmup-")) main.post { if(!disposed) voice.finish(utteranceId) }
+            }
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                if(utteranceId!=null && !utteranceId.startsWith("warmup-")) main.post { if(!disposed) voice.finish(utteranceId) }
+            }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                if(utteranceId!=null && !utteranceId.startsWith("warmup-")) main.post { if(!disposed) voice.finish(utteranceId) }
             }
         })
         onDispose { disposed=true; voice.dispose(); candidate?.stop(); candidate?.shutdown() }

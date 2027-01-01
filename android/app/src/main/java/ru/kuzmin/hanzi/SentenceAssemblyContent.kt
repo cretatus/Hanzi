@@ -21,7 +21,7 @@ import ru.kuzmin.hanzi.ui.tr
 internal fun SentenceAssemblyContent(question: TrainingQuestion,slots: SentenceSlots,selected: String?,
     onChange: (SentenceSlots)->Unit,pronounce: (String)->Unit,
     componentVocabulary: List<HanziCard> = listOf(question.card),
-    guided: Boolean = false, phraseWords: PhraseWordDisplay = PhraseWordDisplay(),
+    phraseWords: PhraseWordDisplay = PhraseWordDisplay(),
     onCardInfo: ((Long) -> Unit)? = null) {
     val task=question.sentenceOrderTask ?: return
     val context = LocalContext.current
@@ -56,14 +56,16 @@ internal fun SentenceAssemblyContent(question: TrainingQuestion,slots: SentenceS
         else sentenceOrderAnswerText(task.completedTokens(slots.chosen),task.correctTokens,question.correctAnswer,task.sourceText),
         modifier=Modifier.fillMaxWidth().padding(vertical=8.dp).testTag("training.order.template"),
         style=MaterialTheme.typography.titleLarge.copy(fontSize=22.sp,textAlign=TextAlign.Center))
-    if(question.type==ExerciseType.HANZI_COMPONENTS && selected!=null &&
-        selected!=question.correctAnswer && !guided) {
-        val keys=task.missingIndices.sorted().joinToString(" "){ task.words[it] }
+    val showCorrectComponents = question.type == ExerciseType.HANZI_COMPONENTS &&
+        selected != null && selected != question.correctAnswer
+    if(showCorrectComponents) {
+        val keys = task.words.joinToString(" ")
         Text(tr("Правильные ключи: $keys","Correct components: $keys"),
             style=MaterialTheme.typography.titleMedium.copy(fontSize=22.sp,textAlign=TextAlign.Center),
             modifier=Modifier.fillMaxWidth().padding(vertical=4.dp).testTag("training.component.correctKeys"))
     }
-    componentHints.forEach { glyph -> ComponentHint(glyph, components[glyph],
+    val describedComponents = if (showCorrectComponents) task.words.distinct() else componentHints
+    describedComponents.forEach { glyph -> ComponentHint(glyph, components[glyph],
         componentVocabulary.filter { cardHanziKey(it.hanzi) == glyph }) }
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()) {
         slots.availableTokens(question.orderingTokens).forEach { token ->

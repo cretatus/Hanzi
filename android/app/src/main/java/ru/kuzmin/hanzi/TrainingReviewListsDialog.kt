@@ -34,7 +34,6 @@ internal fun TrainingReviewListsDialog(kind: TrainingReviewList, db: HanziDataba
             rows = withContext(Dispatchers.IO) {
                 val difficult = kind == TrainingReviewList.DIFFICULT
                 val stored = db.readTrainingReviewList(difficult).associateBy { it.cardId }.toMutableMap()
-                // Answers shown on screen are committed on Next; include their read-only projection.
                 db.headerAnswerStates(answer, config, now).second.forEach { (id, state) ->
                     if (if (difficult) state.difficultUntil > 0 else state.exerciseDebts.isNotEmpty()) stored[id] = state
                     else stored.remove(id)

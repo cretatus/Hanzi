@@ -4,13 +4,6 @@ import ru.kuzmin.hanzi.data.ExerciseType
 import ru.kuzmin.hanzi.data.ExerciseType.*
 import kotlin.random.Random
 
-internal data class PhraseCycleAttempt(val type: ExerciseType, val cards: Set<Long>)
-
-internal const val PHRASE_MATCHING_HISTORY_SIZE = 10
-
-internal fun List<PhraseCycleAttempt>.recentlyMatched(type: ExerciseType): Set<Long> =
-    takeLast(PHRASE_MATCHING_HISTORY_SIZE).filter { it.type == type }.flatMap { it.cards }.toSet()
-
 internal fun ExerciseType.isIndividualCycleExercise(): Boolean =
     !descriptor.contextual && !isWordMatching() && this != KEYBOARD_PHRASE
 

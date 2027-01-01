@@ -31,7 +31,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import ru.kuzmin.hanzi.data.HanziCard
+import ru.kuzmin.hanzi.data.ExerciseType
 import ru.kuzmin.hanzi.data.addMatchingDistractors
+import ru.kuzmin.hanzi.data.recentMatchingTypesByCard
 import ru.kuzmin.hanzi.training.*
 import ru.kuzmin.hanzi.ui.tr
 import ru.kuzmin.hanzi.ui.HandwrittenHanziFont
@@ -71,12 +73,15 @@ internal fun WordMatchingExercise(
     val byId = remember(cards,savedDecoys) { (cards+savedDecoys).associateBy { it.id } }
     val distractorPairs = remember(database) { if(database==null) 0 else database.getTrainingSettings()?.matchingDistractorPairs ?: 2 }
     val targetCount = matchingTargetPairCount(distractorPairs)
-    val eligibleCards = remember(cards, board, correctAnswersRequired) {
-        if (board != null || database == null) cards else {
+    val eligibleCards = remember(cards, board, correctAnswersRequired, pinyinMode, database) {
+        if (board?.leftLayout?.isNotEmpty() == true || database == null) cards else {
             val now = database.consolidationNow()
             val schedules = database.getScheduledCardsByIds(cards.map { it.id })
             val counts = matchingCycleCorrectCounts(schedules, correctAnswersRequired, now, reviewStartingCorrectAnswers)
-            cards.filter { (counts[it.id] ?: 0) < 5 }
+            val candidates = cards.filter { it.id in board?.wordOrder.orEmpty() || (counts[it.id] ?: 0) < 5 }
+            val type = if (pinyinMode) ExerciseType.WORD_PINYIN_MATCH else ExerciseType.WORD_MATCH
+            val recent = database.recentMatchingTypesByCard(candidates.map { it.id })
+            candidates.filter { it.id in board?.wordOrder.orEmpty() || type !in recent[it.id].orEmpty() }
         }
     }
     val selectionCards = remember(eligibleCards, pinyinMode) { matchingSelectionCards(eligibleCards, pinyinMode) }

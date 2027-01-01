@@ -326,7 +326,7 @@ internal fun ColumnScope.ExerciseAnswerBody(
     } else if (type.isAssemblyExercise() && question.sentenceOrderTask != null) {
         SentenceAssemblyContent(question, sentenceSlots, selected, onSlotsChanged, pronounce = {
             if(soundEnabled) pronounce(it)
-        }, componentVocabulary=componentVocabulary, guided=guided, phraseWords = phraseWords, onCardInfo = onCardInfo)
+        }, componentVocabulary=componentVocabulary, phraseWords = phraseWords, onCardInfo = onCardInfo)
     } else question.options.forEachIndexed { index, answer ->
         val color = when {
             selected == null -> MaterialTheme.colorScheme.surfaceVariant
@@ -370,13 +370,13 @@ internal fun ExerciseResultLine(
         Modifier.fillMaxWidth().then(if (fixedWordChoices || type.isSequential) Modifier.height(32.dp) else Modifier.heightIn(min = 32.dp)).testTag("training.result"),
         contentAlignment = Alignment.Center,
     ) {
-        if (isAdvancing) Text(
-            "Подготавливаем следующую карточку…",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-        ) else if (advanceError != null) Text(
+        if (advanceError != null) Text(
             advanceError!!,
             color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+        ) else if (selected == null && isAdvancing) Text(
+            tr("Подготавливаем следующую карточку…", "Preparing the next card…"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         ) else if (selected != null) Text(
             when {

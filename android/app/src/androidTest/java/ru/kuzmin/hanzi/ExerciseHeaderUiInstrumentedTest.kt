@@ -25,27 +25,51 @@ import ru.kuzmin.hanzi.training.*
 
 class ExerciseHeaderUiInstrumentedTest {
     @get:Rule val rule=createAndroidComposeRule<MainActivity>()
-    @Test fun dailySeriesUpdatesImmediatelyAfterCorrectAnswerBeforeNext() {
+    @Test fun checkedAnswersPersistBeforeNextAndNextDoesNotCreditAgain() {
         val target=InstrumentationRegistry.getInstrumentation().targetContext
         val dir=File(target.cacheDir,"daily-preview-${System.nanoTime()}").apply { mkdirs() }
         val db=HanziDatabase(object:ContextWrapper(target) { override fun getDatabasePath(name:String)=File(dir,name) })
         try {
             val set=db.createSet("Preview","")
             val id=db.addCard(set,"龘","dá","дракон","")
-            val state=ScheduledCard(id,CardStatus.LEARNING,cycleCorrect=4,learningOrigin=LearningOrigin.NEW)
+            val state=ScheduledCard(id,CardStatus.LEARNING,cycleCorrect=3,learningOrigin=LearningOrigin.NEW)
             db.saveScheduledCards(listOf(state))
-            db.saveTrainingSession(TrainingSession(ExerciseType.HANZI_TO_TRANSLATION,listOf(id),0,activeCardIds=listOf(id)))
-            val cards=db.getCards(set)
-            rule.runOnUiThread { rule.activity.setContent { MaterialTheme {
-                Training(cards,listOf(state),1,null,null,null,LocalTrainingMode.WORDS,false,emptyList(),PhraseVocabulary(),
-                    SchedulerConfig(workingStackSize=1),3,false,"ru",db,SystemTrainingClock,{}, {})
-            } } }
-            rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.answer.correct").fetchSemanticsNodes().isNotEmpty() }
+            fun openQuestion() {
+                val cards = db.getCards(set)
+                val schedule = db.getScheduledCardsByIds(listOf(id))
+                db.saveTrainingSession(TrainingSession(ExerciseType.HANZI_TO_TRANSLATION,listOf(id),0,activeCardIds=listOf(id)))
+                rule.runOnUiThread { rule.activity.setContent { MaterialTheme {
+                    var inTraining by remember { mutableStateOf(true) }
+                    if (inTraining) Training(cards,schedule,1,null,null,null,LocalTrainingMode.WORDS,false,emptyList(),PhraseVocabulary(),
+                        SchedulerConfig(workingStackSize=1),3,false,"ru",db,SystemTrainingClock,{ inTraining = false }, {})
+                    else Text("Вышли из обучения")
+                } } }
+                rule.waitUntil(20_000) { rule.onAllNodesWithTag("training.answer.correct").fetchSemanticsNodes().isNotEmpty() }
+            }
+            openQuestion()
             rule.onNodeWithTag("training.answer.correct").performClick()
             rule.waitUntil(20_000) {
-                rule.onAllNodesWithText("0+1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                rule.onAllNodes(hasTestTag("training.next") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
-            assertEquals(CardStatus.LEARNING,db.getScheduledCardsByIds(listOf(id)).single().status)
+            assertEquals(4, db.getScheduledCardsByIds(listOf(id)).single().cycleCorrect)
+            assertEquals(1, db.recentCardExercises(id).size)
+            rule.waitUntil(20_000) {
+                rule.onAllNodes(hasTestTag("training.wordCycleCounter") and hasText("4"), useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onNodeWithTag("training.next").performClick()
+            rule.waitForIdle()
+            assertEquals(4, db.getScheduledCardsByIds(listOf(id)).single().cycleCorrect)
+            assertEquals(1, db.recentCardExercises(id).size)
+
+            rule.runOnUiThread { rule.activity.setContent {} }
+            rule.waitForIdle()
+            openQuestion()
+            rule.onNodeWithTag("training.answer.correct").performClick()
+            rule.onNodeWithTag("training.back").performClick()
+            rule.waitUntil(20_000) { rule.onAllNodesWithText("Вышли из обучения").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(CardStatus.REVIEW_WAITING, db.getScheduledCardsByIds(listOf(id)).single().status)
+            assertEquals(2, db.recentCardExercises(id).size)
         } finally { rule.runOnUiThread { rule.activity.setContent {} };rule.waitForIdle();db.close();dir.deleteRecursively() }
     }
     @Test fun cardStatusShowsExerciseResultsStrokesAndExpandableLinkedPhrases() {

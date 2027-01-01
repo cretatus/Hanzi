@@ -54,7 +54,7 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
     writingCharacters: Map<String, WritingCharacter> = emptyMap(),
     onWrittenWord: suspend (HanziCard, List<Pair<String, Int>>, Int) -> Boolean = { _, _, _ -> false },
     phraseWords: PhraseWordDisplay = PhraseWordDisplay(),
-    onWritingChainComplete: () -> Unit = {},
+    onChainComplete: (() -> Unit)? = null,
     wordStates: Map<Long, ScheduledCard> = emptyMap(),
     nowMillis: Long = 0L, onCardInfo: ((Long) -> Unit)? = null) {
     val steps = question.sequentialSteps
@@ -156,7 +156,7 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
                                 if (onWrittenWord(step.target, successful.toList(), hints)) {
                                     pronounce(step.target.hanzi)
                                     solved = true
-                                    if (navigation.next(steps.lastIndex)) onWritingChainComplete()
+                                    if (navigation.next(steps.lastIndex)) onChainComplete?.invoke()
                                 } else saveFailed = true
                             } catch (cancelled: CancellationException) { throw cancelled }
                             catch (_: Exception) { saveFailed = true }
@@ -206,6 +206,9 @@ internal fun SequentialPhraseContent(question: TrainingQuestion, pronounce: (Str
                                     if (onAttempt(step.target, option)) {
                                         if (correct) {
                                             solved = true
+                                            if (index == steps.lastIndex && onChainComplete != null && navigation.next(steps.lastIndex)) {
+                                                onChainComplete()
+                                            }
                                         } else {
                                             rejected.add(option.id)
                                             failed = true
